@@ -81,6 +81,8 @@ type SnapshotCustomer struct {
 type SnapshotVendor struct {
 	ID          string `json:"id"`
 	DisplayName string `json:"display_name"`
+	// Inactive is true for a vendor that Books refuses on a purchase order.
+	Inactive bool `json:"inactive"`
 }
 
 // SnapshotProduct is one Books product of the snapshot.
@@ -89,6 +91,10 @@ type SnapshotProduct struct {
 	Name     string `json:"name"`
 	Type     string `json:"type"`
 	Inactive bool   `json:"inactive"`
+	// OpeningValue is the opening value in cents of an Inventory item, which
+	// Books posted to AssetAccount against Opening Balance Equity.
+	OpeningValue int64  `json:"opening_value"`
+	AssetAccount string `json:"asset_account"`
 }
 
 // SnapshotOrder is one Books purchase order that an earlier import made.

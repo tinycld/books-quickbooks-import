@@ -29,7 +29,7 @@ type Planner struct {
 // planLater are the planners that run after the list kinds, in order. A
 // later kind (opening balances, purchase orders) reads the accounts, vendors
 // and products the lists planned through the run.
-var planLater []func(r *run)
+var planLater = []func(r *run){planBalances, planOrders}
 
 // The row texts that more than one planner uses.
 const (
@@ -45,19 +45,30 @@ const (
 // maxNameLength is the Books bound of a name and a display name.
 const maxNameLength = 200
 
-// The notes of the plan, in the order the Notes block lists them.
+// The notes of the plan.
 const (
-	noteOpenBalances = "Open balances of customers and vendors are not imported: Accounts receivable and Accounts payable come in as one total each."
-	noteNoValuation  = "No Inventory Valuation Summary: opening values are quantity times purchase cost."
-	noteCostingLockF = "Importing inventory locks the costing method (%s)."
+	noteOpenBalances     = "Open balances of customers and vendors are not imported: Accounts receivable and Accounts payable come in as one total each."
+	noteNoValuation      = "No Inventory Valuation Summary: opening values are quantity times purchase cost."
+	noteCostingLockF     = "Importing inventory locks the costing method (%s)."
+	noteOpeningExistsF   = "Opening balances exist in Books (as of %s). The import leaves them."
+	noteInventoryDiffF   = "%s: the trial balance has %s, the items have %s, the difference is %s."
+	inventoryDiffMarker  = ": the trial balance has "
+	openingExistsStarter = "Opening balances exist in Books"
 )
 
-// noteOrder ranks each note by the start of its text; a note that starts with
-// none of them comes after these, in the order the planners added it.
-var noteOrder = []string{
-	noteOpenBalances,
-	noteNoValuation,
-	strings.SplitN(noteCostingLockF, "(", 2)[0],
+// noteOrder is the order the Notes block lists the notes in: each test
+// matches the notes of one rank. A note that none matches comes after these,
+// in the order the planners added it.
+var noteOrder = []func(note string) bool{
+	startsWith(openingExistsStarter),
+	startsWith(strings.SplitN(noteCostingLockF, "(", 2)[0]),
+	startsWith(noteNoValuation),
+	func(note string) bool { return strings.Contains(note, inventoryDiffMarker) },
+	startsWith(noteOpenBalances),
+}
+
+func startsWith(start string) func(string) bool {
+	return func(note string) bool { return strings.HasPrefix(note, start) }
 }
 
 // runTotalOrder is the order of PlanResponse.RunTotals: the order Import
@@ -95,7 +106,8 @@ type accountRef struct {
 }
 
 type productRef struct {
-	id, typ string
+	id, typ  string
+	inactive bool
 }
 
 // run is the working state of one plan.
@@ -119,9 +131,14 @@ type run struct {
 	// vendors and products are those of Books and of the plan by folded name.
 	vendors  map[string]string
 	products map[string]productRef
+	// inactiveVendors is the ids of the vendors that are inactive in Books.
+	inactiveVendors map[string]bool
 	// openingValues is inventory asset account id → the sum of the opening
-	// values of the Ready items on it.
+	// values of the items in Books on it and of the Ready items on it.
 	openingValues map[string]int64
+	// hasIncomeExpenses is true when a trial balance row names an income or
+	// expense account.
+	hasIncomeExpenses bool
 }
 
 // Plan reads the files and answers the plan. It answers an error only for a
@@ -225,16 +242,17 @@ func knownDateFormat(format string) bool {
 
 func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *run {
 	r := &run{
-		req:           req,
-		newID:         newID,
-		sheets:        sheets,
-		kinds:         map[string]*api.PlanKind{},
-		accounts:      map[string]accountRef{},
-		leaves:        map[string]map[string]accountRef{},
-		blocked:       map[string]bool{},
-		vendors:       map[string]string{},
-		products:      map[string]productRef{},
-		openingValues: map[string]int64{},
+		req:             req,
+		newID:           newID,
+		sheets:          sheets,
+		kinds:           map[string]*api.PlanKind{},
+		accounts:        map[string]accountRef{},
+		leaves:          map[string]map[string]accountRef{},
+		blocked:         map[string]bool{},
+		vendors:         map[string]string{},
+		products:        map[string]productRef{},
+		inactiveVendors: map[string]bool{},
+		openingValues:   map[string]int64{},
 	}
 	for id := range sheets {
 		r.kinds[id] = &api.PlanKind{Kind: id, Rows: []api.PlanRow{}}
@@ -244,9 +262,18 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 	}
 	for _, v := range req.Snapshot.Vendors {
 		r.vendors[Fold(v.DisplayName)] = v.ID
+		if v.Inactive {
+			r.inactiveVendors[v.ID] = true
+		}
 	}
 	for _, p := range req.Snapshot.Products {
-		r.products[Fold(p.Name)] = productRef{id: p.ID, typ: p.Type}
+		r.products[Fold(p.Name)] = productRef{id: p.ID, typ: p.Type, inactive: p.Inactive}
+		// Books posted the opening stock of an item in Books already
+		// (../books/server/stock_posting.go); a products file row of the item
+		// is "already exists", so the plan never counts it a second time.
+		if p.AssetAccount != "" && p.OpeningValue != 0 {
+			r.openingValues[p.AssetAccount] += p.OpeningValue
+		}
 	}
 	return r
 }
@@ -366,10 +393,11 @@ func (r *run) productByName(name string) (id string, typ string, ok bool) {
 
 func (r *run) response() api.PlanResponse {
 	resp := api.PlanResponse{
-		Kinds:     []api.PlanKind{},
-		Notes:     r.sortedNotes(),
-		RunTotals: []api.KindCount{},
-		Writes:    append([]api.WriteGroup{}, r.groups...),
+		Kinds:             []api.PlanKind{},
+		Notes:             r.sortedNotes(),
+		HasIncomeExpenses: r.hasIncomeExpenses,
+		RunTotals:         []api.KindCount{},
+		Writes:            append([]api.WriteGroup{}, r.groups...),
 	}
 	for _, kind := range Kinds() {
 		if k, ok := r.kinds[kind.ID]; ok {
@@ -393,8 +421,8 @@ func (r *run) response() api.PlanResponse {
 
 func (r *run) sortedNotes() []string {
 	rank := func(note string) int {
-		for i, start := range noteOrder {
-			if strings.HasPrefix(note, start) {
+		for i, matches := range noteOrder {
+			if matches(note) {
 				return i
 			}
 		}

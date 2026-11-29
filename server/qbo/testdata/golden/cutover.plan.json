@@ -1,0 +1,2676 @@
+{
+  "kinds": [
+    {
+      "kind": "accounts",
+      "ready": 89,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 5,
+          "name": "Checking",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 6,
+          "name": "Savings",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 7,
+          "name": "Accounts Receivable (A/R)",
+          "detail": "Detail type Accounts Receivable (A/R) is not in Books: set to Accounts receivable.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 8,
+          "name": "Inventory Asset",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 9,
+          "name": "Prepaid Expenses",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 10,
+          "name": "Uncategorized Asset",
+          "detail": "Detail type Other Current Assets is not in Books: set to Other current asset.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 11,
+          "name": "Undeposited Funds",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 12,
+          "name": "Service Van",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 13,
+          "name": "Service Van:Depreciation",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 14,
+          "name": "Service Van:Original Cost",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 15,
+          "name": "Accounts Payable (A/P)",
+          "detail": "Detail type Accounts Payable (A/P) is not in Books: set to Accounts payable.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 16,
+          "name": "Mastercard",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 17,
+          "name": "Visa",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 18,
+          "name": "State Dept. of Revenue Payable",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 19,
+          "name": "County Sales Tax Payable",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 20,
+          "name": "Loan Payable",
+          "detail": "Detail type Other Current Liabilities is not in Books: set to Other current liability.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 21,
+          "name": "Notes Payable",
+          "detail": "Detail type Other Long Term Liabilities is not in Books: set to Other long-term liability.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 22,
+          "name": "Opening Balance Equity",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 23,
+          "name": "Retained Earnings",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 24,
+          "name": "Billable Expense Income",
+          "detail": "Detail type Service/Fee Income is not in Books: set to Other primary income.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 25,
+          "name": "Consulting income",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 26,
+          "name": "Discounts given",
+          "detail": "Detail type Discounts/Refunds Given is not in Books: set to Other primary income.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 27,
+          "name": "Fees Billed",
+          "detail": "Detail type Service/Fee Income is not in Books: set to Other primary income.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 28,
+          "name": "Pool Services",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 29,
+          "name": "Pool Services:Job Materials",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 30,
+          "name": "Pool Services:Job Materials:Decks and Coping",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 31,
+          "name": "Pool Services:Job Materials:Filters and Pool Lights",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 32,
+          "name": "Pool Services:Job Materials:Chemicals and Salt",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 33,
+          "name": "Pool Services:Job Materials:Pumps and Plumbing",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 34,
+          "name": "Pool Services:Labor",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 35,
+          "name": "Pool Services:Labor:Installation",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 36,
+          "name": "Pool Services:Labor:Maintenance and Repair",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 37,
+          "name": "Other Income",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 38,
+          "name": "Leak Detection Services",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 39,
+          "name": "Refunds-Allowances",
+          "detail": "Detail type Discounts/Refunds Given is not in Books: set to Other primary income.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 40,
+          "name": "Sales of Product Income",
+          "detail": "Detail type Sales of Product Income is not in Books: set to Other primary income.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 41,
+          "name": "Services",
+          "detail": "Detail type Service/Fee Income is not in Books: set to Other primary income.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 42,
+          "name": "Unapplied Cash Payment Income",
+          "detail": "Detail type Unapplied Cash Payment Income is not in Books: set to Other primary income.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 43,
+          "name": "Uncategorized Income",
+          "detail": "Detail type Service/Fee Income is not in Books: set to Other primary income.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 44,
+          "name": "Cost of Goods Sold",
+          "detail": "Detail type Supplies \u0026 Materials - COGS is not in Books: set to Other costs of sales.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 45,
+          "name": "Advertising",
+          "detail": "Detail type Advertising/Promotional is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 46,
+          "name": "Automobile",
+          "detail": "Detail type Auto is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 47,
+          "name": "Automobile:Fuel",
+          "detail": "Detail type Auto is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 48,
+          "name": "Bank Charges",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 49,
+          "name": "Commissions \u0026 fees",
+          "detail": "Detail type Other Miscellaneous Service Cost is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 50,
+          "name": "Disposal Fees",
+          "detail": "Detail type Other Miscellaneous Service Cost is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 51,
+          "name": "Dues \u0026 Subscriptions",
+          "detail": "Detail type Dues \u0026 subscriptions is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 52,
+          "name": "Equipment Rental",
+          "detail": "Detail type Equipment Rental is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 53,
+          "name": "Insurance",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 54,
+          "name": "Insurance:Workers Compensation",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 55,
+          "name": "Job Expenses",
+          "detail": "Detail type Other Miscellaneous Service Cost is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 56,
+          "name": "Job Expenses:Cost of Labor",
+          "detail": "Detail type Other Miscellaneous Service Cost is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 57,
+          "name": "Job Expenses:Cost of Labor:Installation",
+          "detail": "Detail type Other Miscellaneous Service Cost is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 58,
+          "name": "Job Expenses:Cost of Labor:Maintenance and Repairs",
+          "detail": "Detail type Other Miscellaneous Service Cost is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 59,
+          "name": "Job Expenses:Equipment Rental",
+          "detail": "Detail type Equipment Rental is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 60,
+          "name": "Job Expenses:Job Materials",
+          "detail": "Detail type Supplies \u0026 Materials is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 61,
+          "name": "Job Expenses:Job Materials:Decks and Coping",
+          "detail": "Detail type Supplies \u0026 Materials is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 62,
+          "name": "Job Expenses:Job Materials:Filter and Pool Lights",
+          "detail": "Detail type Supplies \u0026 Materials is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 63,
+          "name": "Job Expenses:Job Materials:Chemicals and Salt",
+          "detail": "Detail type Supplies \u0026 Materials is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 64,
+          "name": "Job Expenses:Job Materials:Pumps and Plumbing",
+          "detail": "Detail type Supplies \u0026 Materials is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 65,
+          "name": "Job Expenses:Permits",
+          "detail": "Detail type Other Miscellaneous Service Cost is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 66,
+          "name": "Legal \u0026 Professional Fees",
+          "detail": "Detail type Legal \u0026 Professional Fees is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 67,
+          "name": "Legal \u0026 Professional Fees:Accounting",
+          "detail": "Detail type Legal \u0026 Professional Fees is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 68,
+          "name": "Legal \u0026 Professional Fees:Bookkeeper",
+          "detail": "Detail type Legal \u0026 Professional Fees is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 69,
+          "name": "Legal \u0026 Professional Fees:Lawyer",
+          "detail": "Detail type Legal \u0026 Professional Fees is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 70,
+          "name": "Maintenance and Repair",
+          "detail": "Detail type Repair \u0026 Maintenance is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 71,
+          "name": "Maintenance and Repair:Building Repairs",
+          "detail": "Detail type Repair \u0026 Maintenance is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 72,
+          "name": "Maintenance and Repair:Computer Repairs",
+          "detail": "Detail type Repair \u0026 Maintenance is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 73,
+          "name": "Maintenance and Repair:Equipment Repairs",
+          "detail": "Detail type Repair \u0026 Maintenance is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 74,
+          "name": "Meals and Entertainment",
+          "detail": "Detail type Entertainment Meals is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 75,
+          "name": "Office Expenses",
+          "detail": "Detail type Office/General Administrative Expenses is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 76,
+          "name": "Promotional",
+          "detail": "Detail type Advertising/Promotional is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 77,
+          "name": "Purchases",
+          "detail": "Detail type Supplies \u0026 Materials is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 78,
+          "name": "Rent or Lease",
+          "detail": "Detail type Rent or Lease of Buildings is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 79,
+          "name": "Stationery \u0026 Printing",
+          "detail": "Detail type Office/General Administrative Expenses is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 80,
+          "name": "Supplies",
+          "detail": "Detail type Supplies \u0026 Materials is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 81,
+          "name": "Taxes \u0026 Licenses",
+          "detail": "Detail type Taxes Paid is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 82,
+          "name": "Travel",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 83,
+          "name": "Travel Meals",
+          "detail": "Detail type Travel Meals is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 84,
+          "name": "Unapplied Cash Bill Payment Expense",
+          "detail": "Detail type Unapplied Cash Bill Payment Expense is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 85,
+          "name": "Uncategorized Expense",
+          "detail": "Detail type Other Miscellaneous Service Cost is not in Books: set to Other business expenses.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 86,
+          "name": "Utilities",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 87,
+          "name": "Utilities:Gas and Electric",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 88,
+          "name": "Utilities:Telephone",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 89,
+          "name": "Interest Earned",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 90,
+          "name": "Other Portfolio Income",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 91,
+          "name": "Depreciation",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 92,
+          "name": "Miscellaneous",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 93,
+          "name": "Penalties \u0026 Settlements",
+          "detail": "Detail type Penalties \u0026 Settlements is not in Books: set to Other miscellaneous expense.",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "products",
+      "ready": 18,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 2,
+          "name": "Plaster",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 3,
+          "name": "Consulting",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 4,
+          "name": "Pool Cleaning",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 5,
+          "name": "Hours",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 6,
+          "name": "Installation",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 7,
+          "name": "Pool Lights",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 8,
+          "name": "Maintenance \u0026 Repair",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 9,
+          "name": "Leak Detection",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 10,
+          "name": "Pump",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 11,
+          "name": "Refunds \u0026 Allowances",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 12,
+          "name": "Sand Filter",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 13,
+          "name": "Tiles",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 14,
+          "name": "Services",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 15,
+          "name": "Salt",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 16,
+          "name": "Chlorine",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 17,
+          "name": "Return Jets",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 18,
+          "name": "PVC Pipes",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 19,
+          "name": "Skimming",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "inventory",
+      "ready": 4,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 8,
+          "name": "Pump",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 9,
+          "name": "Sand Filter",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 14,
+          "name": "Return Jets",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 15,
+          "name": "PVC Pipes",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "balances",
+      "ready": 46,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 6,
+          "name": "Checking",
+          "detail": "1,201.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 7,
+          "name": "Savings",
+          "detail": "800.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 8,
+          "name": "Accounts Receivable (A/R)",
+          "detail": "5,281.52 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 9,
+          "name": "Inventory Asset",
+          "detail": "596.25 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 10,
+          "name": "Undeposited Funds",
+          "detail": "2,062.52 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 11,
+          "name": "Service Van:Original Cost",
+          "detail": "13,495.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 12,
+          "name": "Accounts Payable (A/P)",
+          "detail": "1,602.67 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 13,
+          "name": "Mastercard",
+          "detail": "157.72 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 14,
+          "name": "State Dept. of Revenue Payable",
+          "detail": "0.00",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 15,
+          "name": "County Sales Tax Payable",
+          "detail": "370.94 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 16,
+          "name": "Loan Payable",
+          "detail": "4,000.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 17,
+          "name": "Notes Payable",
+          "detail": "25,000.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 18,
+          "name": "Opening Balance Equity",
+          "detail": "9,337.50 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 19,
+          "name": "Consulting income",
+          "detail": "2,250.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 20,
+          "name": "Discounts given",
+          "detail": "89.50 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 21,
+          "name": "Pool Services",
+          "detail": "1,477.50 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 22,
+          "name": "Pool Services:Job Materials:Filters and Pool Lights",
+          "detail": "2,246.50 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 23,
+          "name": "Pool Services:Job Materials:Chemicals and Salt",
+          "detail": "2,351.97 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 24,
+          "name": "Pool Services:Job Materials:Pumps and Plumbing",
+          "detail": "138.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 25,
+          "name": "Pool Services:Labor:Installation",
+          "detail": "250.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 26,
+          "name": "Pool Services:Labor:Maintenance and Repair",
+          "detail": "50.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 27,
+          "name": "Leak Detection Services",
+          "detail": "110.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 28,
+          "name": "Sales of Product Income",
+          "detail": "912.75 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 29,
+          "name": "Services",
+          "detail": "503.55 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 30,
+          "name": "Cost of Goods Sold",
+          "detail": "405.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 31,
+          "name": "Advertising",
+          "detail": "74.86 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 32,
+          "name": "Automobile",
+          "detail": "113.96 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 33,
+          "name": "Automobile:Fuel",
+          "detail": "349.41 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 34,
+          "name": "Equipment Rental",
+          "detail": "112.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 35,
+          "name": "Insurance",
+          "detail": "241.23 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 36,
+          "name": "Job Expenses",
+          "detail": "155.07 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 37,
+          "name": "Job Expenses:Job Materials:Decks and Coping",
+          "detail": "234.04 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 38,
+          "name": "Job Expenses:Job Materials:Chemicals and Salt",
+          "detail": "353.12 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 39,
+          "name": "Job Expenses:Job Materials:Pumps and Plumbing",
+          "detail": "215.66 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 40,
+          "name": "Legal \u0026 Professional Fees",
+          "detail": "75.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 41,
+          "name": "Legal \u0026 Professional Fees:Accounting",
+          "detail": "640.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 42,
+          "name": "Legal \u0026 Professional Fees:Bookkeeper",
+          "detail": "55.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 43,
+          "name": "Legal \u0026 Professional Fees:Lawyer",
+          "detail": "400.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 44,
+          "name": "Maintenance and Repair",
+          "detail": "185.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 45,
+          "name": "Maintenance and Repair:Equipment Repairs",
+          "detail": "755.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 46,
+          "name": "Meals and Entertainment",
+          "detail": "28.49 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 47,
+          "name": "Office Expenses",
+          "detail": "18.08 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 48,
+          "name": "Rent or Lease",
+          "detail": "900.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 49,
+          "name": "Utilities:Gas and Electric",
+          "detail": "200.53 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 50,
+          "name": "Utilities:Telephone",
+          "detail": "130.86 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 51,
+          "name": "Miscellaneous",
+          "detail": "2,916.00 debit",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "purchase-orders",
+      "ready": 1,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 7,
+          "name": "1002",
+          "detail": "Ken Albers Masonry, Sand Filter, 1 at 125.00",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Importing inventory locks the costing method (FIFO)."
+  ],
+  "has_income_expenses": true,
+  "ready_total": 158,
+  "run_totals": [
+    {
+      "kind": "accounts",
+      "rows": 89
+    },
+    {
+      "kind": "products",
+      "rows": 18
+    },
+    {
+      "kind": "inventory",
+      "rows": 4
+    },
+    {
+      "kind": "balances",
+      "rows": 13
+    },
+    {
+      "kind": "income-expenses",
+      "rows": 33
+    },
+    {
+      "kind": "purchase-orders",
+      "rows": 1
+    }
+  ],
+  "writes": [
+    {
+      "kind": "accounts",
+      "done": [
+        {
+          "kind": "accounts",
+          "rows": 89
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000001",
+          "body": "{\"detail_type\":\"checking\",\"id\":\"id0000000000001\",\"name\":\"Checking\",\"type\":\"bank\"}",
+          "row": 5,
+          "name": "Checking",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000002",
+          "body": "{\"detail_type\":\"savings\",\"id\":\"id0000000000002\",\"name\":\"Savings\",\"type\":\"bank\"}",
+          "row": 6,
+          "name": "Savings",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000003",
+          "body": "{\"detail_type\":\"accounts_receivable\",\"id\":\"id0000000000003\",\"name\":\"Accounts Receivable (A/R)\",\"type\":\"accounts_receivable\"}",
+          "row": 7,
+          "name": "Accounts Receivable (A/R)",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000004",
+          "body": "{\"detail_type\":\"inventory\",\"id\":\"id0000000000004\",\"name\":\"Inventory Asset\",\"type\":\"other_current_asset\"}",
+          "row": 8,
+          "name": "Inventory Asset",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000005",
+          "body": "{\"detail_type\":\"prepaid_expenses\",\"id\":\"id0000000000005\",\"name\":\"Prepaid Expenses\",\"type\":\"other_current_asset\"}",
+          "row": 9,
+          "name": "Prepaid Expenses",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000006",
+          "body": "{\"detail_type\":\"other_current_asset\",\"id\":\"id0000000000006\",\"name\":\"Uncategorized Asset\",\"type\":\"other_current_asset\"}",
+          "row": 10,
+          "name": "Uncategorized Asset",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000007",
+          "body": "{\"detail_type\":\"undeposited_funds\",\"id\":\"id0000000000007\",\"name\":\"Undeposited Funds\",\"type\":\"other_current_asset\"}",
+          "row": 11,
+          "name": "Undeposited Funds",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000008",
+          "body": "{\"detail_type\":\"vehicles\",\"id\":\"id0000000000008\",\"name\":\"Service Van\",\"type\":\"fixed_asset\"}",
+          "row": 12,
+          "name": "Service Van",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000009",
+          "body": "{\"detail_type\":\"accumulated_depreciation\",\"id\":\"id0000000000009\",\"name\":\"Depreciation\",\"parent\":\"id0000000000008\",\"type\":\"fixed_asset\"}",
+          "row": 13,
+          "name": "Service Van:Depreciation",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000010",
+          "body": "{\"detail_type\":\"vehicles\",\"id\":\"id0000000000010\",\"name\":\"Original Cost\",\"parent\":\"id0000000000008\",\"type\":\"fixed_asset\"}",
+          "row": 14,
+          "name": "Service Van:Original Cost",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000011",
+          "body": "{\"detail_type\":\"accounts_payable\",\"id\":\"id0000000000011\",\"name\":\"Accounts Payable (A/P)\",\"type\":\"accounts_payable\"}",
+          "row": 15,
+          "name": "Accounts Payable (A/P)",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000012",
+          "body": "{\"detail_type\":\"credit_card\",\"id\":\"id0000000000012\",\"name\":\"Mastercard\",\"type\":\"credit_card\"}",
+          "row": 16,
+          "name": "Mastercard",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000013",
+          "body": "{\"detail_type\":\"credit_card\",\"id\":\"id0000000000013\",\"name\":\"Visa\",\"type\":\"credit_card\"}",
+          "row": 17,
+          "name": "Visa",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000014",
+          "body": "{\"detail_type\":\"sales_tax_payable\",\"id\":\"id0000000000014\",\"name\":\"State Dept. of Revenue Payable\",\"type\":\"other_current_liability\"}",
+          "row": 18,
+          "name": "State Dept. of Revenue Payable",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000015",
+          "body": "{\"detail_type\":\"sales_tax_payable\",\"id\":\"id0000000000015\",\"name\":\"County Sales Tax Payable\",\"type\":\"other_current_liability\"}",
+          "row": 19,
+          "name": "County Sales Tax Payable",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000016",
+          "body": "{\"detail_type\":\"other_current_liability\",\"id\":\"id0000000000016\",\"name\":\"Loan Payable\",\"type\":\"other_current_liability\"}",
+          "row": 20,
+          "name": "Loan Payable",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000017",
+          "body": "{\"detail_type\":\"other_long_term_liability\",\"id\":\"id0000000000017\",\"name\":\"Notes Payable\",\"type\":\"long_term_liability\"}",
+          "row": 21,
+          "name": "Notes Payable",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000018",
+          "body": "{\"detail_type\":\"opening_balance_equity\",\"id\":\"id0000000000018\",\"name\":\"Opening Balance Equity\",\"type\":\"equity\"}",
+          "row": 22,
+          "name": "Opening Balance Equity",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000019",
+          "body": "{\"detail_type\":\"retained_earnings\",\"id\":\"id0000000000019\",\"name\":\"Retained Earnings\",\"type\":\"equity\"}",
+          "row": 23,
+          "name": "Retained Earnings",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000020",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000020\",\"name\":\"Billable Expense Income\",\"type\":\"income\"}",
+          "row": 24,
+          "name": "Billable Expense Income",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000021",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000021\",\"name\":\"Consulting income\",\"type\":\"income\"}",
+          "row": 25,
+          "name": "Consulting income",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000022",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000022\",\"name\":\"Discounts given\",\"type\":\"income\"}",
+          "row": 26,
+          "name": "Discounts given",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000023",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000023\",\"name\":\"Fees Billed\",\"type\":\"income\"}",
+          "row": 27,
+          "name": "Fees Billed",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000024",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000024\",\"name\":\"Pool Services\",\"type\":\"income\"}",
+          "row": 28,
+          "name": "Pool Services",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000025",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000025\",\"name\":\"Job Materials\",\"parent\":\"id0000000000024\",\"type\":\"income\"}",
+          "row": 29,
+          "name": "Pool Services:Job Materials",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000026",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000026\",\"name\":\"Decks and Coping\",\"parent\":\"id0000000000025\",\"type\":\"income\"}",
+          "row": 30,
+          "name": "Pool Services:Job Materials:Decks and Coping",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000027",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000027\",\"name\":\"Filters and Pool Lights\",\"parent\":\"id0000000000025\",\"type\":\"income\"}",
+          "row": 31,
+          "name": "Pool Services:Job Materials:Filters and Pool Lights",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000028",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000028\",\"name\":\"Chemicals and Salt\",\"parent\":\"id0000000000025\",\"type\":\"income\"}",
+          "row": 32,
+          "name": "Pool Services:Job Materials:Chemicals and Salt",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000029",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000029\",\"name\":\"Pumps and Plumbing\",\"parent\":\"id0000000000025\",\"type\":\"income\"}",
+          "row": 33,
+          "name": "Pool Services:Job Materials:Pumps and Plumbing",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000030",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000030\",\"name\":\"Labor\",\"parent\":\"id0000000000024\",\"type\":\"income\"}",
+          "row": 34,
+          "name": "Pool Services:Labor",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000031",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000031\",\"name\":\"Installation\",\"parent\":\"id0000000000030\",\"type\":\"income\"}",
+          "row": 35,
+          "name": "Pool Services:Labor:Installation",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000032",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000032\",\"name\":\"Maintenance and Repair\",\"parent\":\"id0000000000030\",\"type\":\"income\"}",
+          "row": 36,
+          "name": "Pool Services:Labor:Maintenance and Repair",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000033",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000033\",\"name\":\"Other Income\",\"type\":\"income\"}",
+          "row": 37,
+          "name": "Other Income",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000034",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000034\",\"name\":\"Leak Detection Services\",\"type\":\"income\"}",
+          "row": 38,
+          "name": "Leak Detection Services",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000035",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000035\",\"name\":\"Refunds-Allowances\",\"type\":\"income\"}",
+          "row": 39,
+          "name": "Refunds-Allowances",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000036",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000036\",\"name\":\"Sales of Product Income\",\"type\":\"income\"}",
+          "row": 40,
+          "name": "Sales of Product Income",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000037",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000037\",\"name\":\"Services\",\"type\":\"income\"}",
+          "row": 41,
+          "name": "Services",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000038",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000038\",\"name\":\"Unapplied Cash Payment Income\",\"type\":\"income\"}",
+          "row": 42,
+          "name": "Unapplied Cash Payment Income",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000039",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000039\",\"name\":\"Uncategorized Income\",\"type\":\"income\"}",
+          "row": 43,
+          "name": "Uncategorized Income",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000040",
+          "body": "{\"detail_type\":\"other_costs\",\"id\":\"id0000000000040\",\"name\":\"Cost of Goods Sold\",\"type\":\"cost_of_goods_sold\"}",
+          "row": 44,
+          "name": "Cost of Goods Sold",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000041",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000041\",\"name\":\"Advertising\",\"type\":\"expense\"}",
+          "row": 45,
+          "name": "Advertising",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000042",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000042\",\"name\":\"Automobile\",\"type\":\"expense\"}",
+          "row": 46,
+          "name": "Automobile",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000043",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000043\",\"name\":\"Fuel\",\"parent\":\"id0000000000042\",\"type\":\"expense\"}",
+          "row": 47,
+          "name": "Automobile:Fuel",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000044",
+          "body": "{\"detail_type\":\"bank_charges\",\"id\":\"id0000000000044\",\"name\":\"Bank Charges\",\"type\":\"expense\"}",
+          "row": 48,
+          "name": "Bank Charges",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000045",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000045\",\"name\":\"Commissions \\u0026 fees\",\"type\":\"expense\"}",
+          "row": 49,
+          "name": "Commissions \u0026 fees",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000046",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000046\",\"name\":\"Disposal Fees\",\"type\":\"expense\"}",
+          "row": 50,
+          "name": "Disposal Fees",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000047",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000047\",\"name\":\"Dues \\u0026 Subscriptions\",\"type\":\"expense\"}",
+          "row": 51,
+          "name": "Dues \u0026 Subscriptions",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000048",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000048\",\"name\":\"Equipment Rental\",\"type\":\"expense\"}",
+          "row": 52,
+          "name": "Equipment Rental",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000049",
+          "body": "{\"detail_type\":\"insurance\",\"id\":\"id0000000000049\",\"name\":\"Insurance\",\"type\":\"expense\"}",
+          "row": 53,
+          "name": "Insurance",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000050",
+          "body": "{\"detail_type\":\"insurance\",\"id\":\"id0000000000050\",\"name\":\"Workers Compensation\",\"parent\":\"id0000000000049\",\"type\":\"expense\"}",
+          "row": 54,
+          "name": "Insurance:Workers Compensation",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000051",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000051\",\"name\":\"Job Expenses\",\"type\":\"expense\"}",
+          "row": 55,
+          "name": "Job Expenses",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000052",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000052\",\"name\":\"Cost of Labor\",\"parent\":\"id0000000000051\",\"type\":\"expense\"}",
+          "row": 56,
+          "name": "Job Expenses:Cost of Labor",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000053",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000053\",\"name\":\"Installation\",\"parent\":\"id0000000000052\",\"type\":\"expense\"}",
+          "row": 57,
+          "name": "Job Expenses:Cost of Labor:Installation",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000054",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000054\",\"name\":\"Maintenance and Repairs\",\"parent\":\"id0000000000052\",\"type\":\"expense\"}",
+          "row": 58,
+          "name": "Job Expenses:Cost of Labor:Maintenance and Repairs",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000055",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000055\",\"name\":\"Equipment Rental\",\"parent\":\"id0000000000051\",\"type\":\"expense\"}",
+          "row": 59,
+          "name": "Job Expenses:Equipment Rental",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000056",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000056\",\"name\":\"Job Materials\",\"parent\":\"id0000000000051\",\"type\":\"expense\"}",
+          "row": 60,
+          "name": "Job Expenses:Job Materials",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000057",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000057\",\"name\":\"Decks and Coping\",\"parent\":\"id0000000000056\",\"type\":\"expense\"}",
+          "row": 61,
+          "name": "Job Expenses:Job Materials:Decks and Coping",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000058",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000058\",\"name\":\"Filter and Pool Lights\",\"parent\":\"id0000000000056\",\"type\":\"expense\"}",
+          "row": 62,
+          "name": "Job Expenses:Job Materials:Filter and Pool Lights",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000059",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000059\",\"name\":\"Chemicals and Salt\",\"parent\":\"id0000000000056\",\"type\":\"expense\"}",
+          "row": 63,
+          "name": "Job Expenses:Job Materials:Chemicals and Salt",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000060",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000060\",\"name\":\"Pumps and Plumbing\",\"parent\":\"id0000000000056\",\"type\":\"expense\"}",
+          "row": 64,
+          "name": "Job Expenses:Job Materials:Pumps and Plumbing",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000061",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000061\",\"name\":\"Permits\",\"parent\":\"id0000000000051\",\"type\":\"expense\"}",
+          "row": 65,
+          "name": "Job Expenses:Permits",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000062",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000062\",\"name\":\"Legal \\u0026 Professional Fees\",\"type\":\"expense\"}",
+          "row": 66,
+          "name": "Legal \u0026 Professional Fees",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000063",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000063\",\"name\":\"Accounting\",\"parent\":\"id0000000000062\",\"type\":\"expense\"}",
+          "row": 67,
+          "name": "Legal \u0026 Professional Fees:Accounting",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000064",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000064\",\"name\":\"Bookkeeper\",\"parent\":\"id0000000000062\",\"type\":\"expense\"}",
+          "row": 68,
+          "name": "Legal \u0026 Professional Fees:Bookkeeper",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000065",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000065\",\"name\":\"Lawyer\",\"parent\":\"id0000000000062\",\"type\":\"expense\"}",
+          "row": 69,
+          "name": "Legal \u0026 Professional Fees:Lawyer",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000066",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000066\",\"name\":\"Maintenance and Repair\",\"type\":\"expense\"}",
+          "row": 70,
+          "name": "Maintenance and Repair",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000067",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000067\",\"name\":\"Building Repairs\",\"parent\":\"id0000000000066\",\"type\":\"expense\"}",
+          "row": 71,
+          "name": "Maintenance and Repair:Building Repairs",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000068",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000068\",\"name\":\"Computer Repairs\",\"parent\":\"id0000000000066\",\"type\":\"expense\"}",
+          "row": 72,
+          "name": "Maintenance and Repair:Computer Repairs",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000069",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000069\",\"name\":\"Equipment Repairs\",\"parent\":\"id0000000000066\",\"type\":\"expense\"}",
+          "row": 73,
+          "name": "Maintenance and Repair:Equipment Repairs",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000070",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000070\",\"name\":\"Meals and Entertainment\",\"type\":\"expense\"}",
+          "row": 74,
+          "name": "Meals and Entertainment",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000071",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000071\",\"name\":\"Office Expenses\",\"type\":\"expense\"}",
+          "row": 75,
+          "name": "Office Expenses",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000072",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000072\",\"name\":\"Promotional\",\"type\":\"expense\"}",
+          "row": 76,
+          "name": "Promotional",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000073",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000073\",\"name\":\"Purchases\",\"type\":\"expense\"}",
+          "row": 77,
+          "name": "Purchases",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000074",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000074\",\"name\":\"Rent or Lease\",\"type\":\"expense\"}",
+          "row": 78,
+          "name": "Rent or Lease",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000075",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000075\",\"name\":\"Stationery \\u0026 Printing\",\"type\":\"expense\"}",
+          "row": 79,
+          "name": "Stationery \u0026 Printing",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000076",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000076\",\"name\":\"Supplies\",\"type\":\"expense\"}",
+          "row": 80,
+          "name": "Supplies",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000077",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000077\",\"name\":\"Taxes \\u0026 Licenses\",\"type\":\"expense\"}",
+          "row": 81,
+          "name": "Taxes \u0026 Licenses",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000078",
+          "body": "{\"detail_type\":\"travel\",\"id\":\"id0000000000078\",\"name\":\"Travel\",\"type\":\"expense\"}",
+          "row": 82,
+          "name": "Travel",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000079",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000079\",\"name\":\"Travel Meals\",\"type\":\"expense\"}",
+          "row": 83,
+          "name": "Travel Meals",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000080",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000080\",\"name\":\"Unapplied Cash Bill Payment Expense\",\"type\":\"expense\"}",
+          "row": 84,
+          "name": "Unapplied Cash Bill Payment Expense",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000081",
+          "body": "{\"detail_type\":\"other_business_expenses\",\"id\":\"id0000000000081\",\"name\":\"Uncategorized Expense\",\"type\":\"expense\"}",
+          "row": 85,
+          "name": "Uncategorized Expense",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000082",
+          "body": "{\"detail_type\":\"utilities\",\"id\":\"id0000000000082\",\"name\":\"Utilities\",\"type\":\"expense\"}",
+          "row": 86,
+          "name": "Utilities",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000083",
+          "body": "{\"detail_type\":\"utilities\",\"id\":\"id0000000000083\",\"name\":\"Gas and Electric\",\"parent\":\"id0000000000082\",\"type\":\"expense\"}",
+          "row": 87,
+          "name": "Utilities:Gas and Electric",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000084",
+          "body": "{\"detail_type\":\"utilities\",\"id\":\"id0000000000084\",\"name\":\"Telephone\",\"parent\":\"id0000000000082\",\"type\":\"expense\"}",
+          "row": 88,
+          "name": "Utilities:Telephone",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000085",
+          "body": "{\"detail_type\":\"interest_earned\",\"id\":\"id0000000000085\",\"name\":\"Interest Earned\",\"type\":\"other_income\"}",
+          "row": 89,
+          "name": "Interest Earned",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000086",
+          "body": "{\"detail_type\":\"other_misc_income\",\"id\":\"id0000000000086\",\"name\":\"Other Portfolio Income\",\"type\":\"other_income\"}",
+          "row": 90,
+          "name": "Other Portfolio Income",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000087",
+          "body": "{\"detail_type\":\"depreciation\",\"id\":\"id0000000000087\",\"name\":\"Depreciation\",\"type\":\"other_expense\"}",
+          "row": 91,
+          "name": "Depreciation",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000088",
+          "body": "{\"detail_type\":\"other_misc_expense\",\"id\":\"id0000000000088\",\"name\":\"Miscellaneous\",\"type\":\"other_expense\"}",
+          "row": 92,
+          "name": "Miscellaneous",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000089",
+          "body": "{\"detail_type\":\"other_misc_expense\",\"id\":\"id0000000000089\",\"name\":\"Penalties \\u0026 Settlements\",\"type\":\"other_expense\"}",
+          "row": 93,
+          "name": "Penalties \u0026 Settlements",
+          "kind": "accounts"
+        }
+      ]
+    },
+    {
+      "kind": "products",
+      "done": [
+        {
+          "kind": "products",
+          "rows": 18
+        },
+        {
+          "kind": "inventory",
+          "rows": 4
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000090",
+          "body": "{\"id\":\"id0000000000090\",\"income_account\":\"id0000000000027\",\"name\":\"Plaster\",\"type\":\"service\"}",
+          "row": 2,
+          "name": "Plaster",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000091",
+          "body": "{\"id\":\"id0000000000091\",\"income_account\":\"id0000000000021\",\"name\":\"Consulting\",\"price\":7500,\"type\":\"service\"}",
+          "row": 3,
+          "name": "Consulting",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000092",
+          "body": "{\"id\":\"id0000000000092\",\"income_account\":\"id0000000000024\",\"name\":\"Pool Cleaning\",\"type\":\"service\"}",
+          "row": 4,
+          "name": "Pool Cleaning",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000093",
+          "body": "{\"id\":\"id0000000000093\",\"income_account\":\"id0000000000037\",\"name\":\"Hours\",\"type\":\"service\"}",
+          "row": 5,
+          "name": "Hours",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000094",
+          "body": "{\"id\":\"id0000000000094\",\"income_account\":\"id0000000000031\",\"name\":\"Installation\",\"price\":5000,\"type\":\"service\"}",
+          "row": 6,
+          "name": "Installation",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000095",
+          "body": "{\"id\":\"id0000000000095\",\"income_account\":\"id0000000000027\",\"name\":\"Pool Lights\",\"type\":\"service\"}",
+          "row": 7,
+          "name": "Pool Lights",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000096",
+          "body": "{\"id\":\"id0000000000096\",\"income_account\":\"id0000000000032\",\"name\":\"Maintenance \\u0026 Repair\",\"type\":\"service\"}",
+          "row": 8,
+          "name": "Maintenance \u0026 Repair",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000097",
+          "body": "{\"id\":\"id0000000000097\",\"income_account\":\"id0000000000034\",\"name\":\"Leak Detection\",\"price\":3500,\"type\":\"service\"}",
+          "row": 9,
+          "name": "Leak Detection",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000098",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":1000,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000098\",\"income_account\":\"id0000000000036\",\"name\":\"Pump\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":25,\"opening_value\":25000,\"price\":1500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"P238-04\"}",
+          "row": 10,
+          "name": "Pump",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000099",
+          "body": "{\"id\":\"id0000000000099\",\"income_account\":\"id0000000000033\",\"name\":\"Refunds \\u0026 Allowances\",\"type\":\"service\"}",
+          "row": 11,
+          "name": "Refunds \u0026 Allowances",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000100",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":12500,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000100\",\"income_account\":\"id0000000000036\",\"name\":\"Sand Filter\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":2,\"opening_value\":25000,\"price\":27500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"F512-31\"}",
+          "row": 12,
+          "name": "Sand Filter",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000101",
+          "body": "{\"id\":\"id0000000000101\",\"income_account\":\"id0000000000027\",\"name\":\"Tiles\",\"type\":\"service\"}",
+          "row": 13,
+          "name": "Tiles",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000102",
+          "body": "{\"id\":\"id0000000000102\",\"income_account\":\"id0000000000037\",\"name\":\"Services\",\"type\":\"service\"}",
+          "row": 14,
+          "name": "Services",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000103",
+          "body": "{\"id\":\"id0000000000103\",\"income_account\":\"id0000000000028\",\"name\":\"Salt\",\"type\":\"service\"}",
+          "row": 15,
+          "name": "Salt",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000104",
+          "body": "{\"cost\":650,\"expense_account\":\"id0000000000059\",\"id\":\"id0000000000104\",\"income_account\":\"id0000000000028\",\"name\":\"Chlorine\",\"price\":1000,\"purchases\":true,\"type\":\"service\"}",
+          "row": 16,
+          "name": "Chlorine",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000105",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":75,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000105\",\"income_account\":\"id0000000000036\",\"name\":\"Return Jets\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":25,\"opening_value\":1875,\"price\":200,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"J720-15\"}",
+          "row": 17,
+          "name": "Return Jets",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000106",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":250,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000106\",\"income_account\":\"id0000000000036\",\"name\":\"PVC Pipes\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":31,\"opening_value\":7750,\"price\":400,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"V720-28\"}",
+          "row": 18,
+          "name": "PVC Pipes",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000107",
+          "body": "{\"id\":\"id0000000000107\",\"income_account\":\"id0000000000024\",\"name\":\"Skimming\",\"price\":3500,\"type\":\"service\"}",
+          "row": 19,
+          "name": "Skimming",
+          "kind": "products"
+        }
+      ]
+    },
+    {
+      "kind": "balances",
+      "done": [],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_journal_entries",
+          "id": "id0000000000108",
+          "body": "{\"date\":\"2026-11-29\",\"doc_type\":\"journal\",\"id\":\"id0000000000108\",\"memo\":\"QuickBooks import: opening balances\",\"origin\":\"opening_balance\",\"status\":\"draft\"}",
+          "row": 6,
+          "name": "QuickBooks import: opening balances",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000109",
+          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":120100,\"entry\":\"id0000000000108\",\"id\":\"id0000000000109\",\"position\":1}",
+          "row": 6,
+          "name": "Checking",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000110",
+          "body": "{\"account\":\"id0000000000002\",\"credit\":0,\"debit\":80000,\"entry\":\"id0000000000108\",\"id\":\"id0000000000110\",\"position\":2}",
+          "row": 7,
+          "name": "Savings",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000111",
+          "body": "{\"account\":\"id0000000000003\",\"credit\":0,\"debit\":528152,\"entry\":\"id0000000000108\",\"id\":\"id0000000000111\",\"position\":3}",
+          "row": 8,
+          "name": "Accounts Receivable (A/R)",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000112",
+          "body": "{\"account\":\"id0000000000007\",\"credit\":0,\"debit\":206252,\"entry\":\"id0000000000108\",\"id\":\"id0000000000112\",\"position\":4}",
+          "row": 10,
+          "name": "Undeposited Funds",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000113",
+          "body": "{\"account\":\"id0000000000010\",\"credit\":0,\"debit\":1349500,\"entry\":\"id0000000000108\",\"id\":\"id0000000000113\",\"position\":5}",
+          "row": 11,
+          "name": "Service Van:Original Cost",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000114",
+          "body": "{\"account\":\"id0000000000011\",\"credit\":160267,\"debit\":0,\"entry\":\"id0000000000108\",\"id\":\"id0000000000114\",\"position\":6}",
+          "row": 12,
+          "name": "Accounts Payable (A/P)",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000115",
+          "body": "{\"account\":\"id0000000000012\",\"credit\":15772,\"debit\":0,\"entry\":\"id0000000000108\",\"id\":\"id0000000000115\",\"position\":7}",
+          "row": 13,
+          "name": "Mastercard",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000116",
+          "body": "{\"account\":\"id0000000000015\",\"credit\":37094,\"debit\":0,\"entry\":\"id0000000000108\",\"id\":\"id0000000000116\",\"position\":8}",
+          "row": 15,
+          "name": "County Sales Tax Payable",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000117",
+          "body": "{\"account\":\"id0000000000016\",\"credit\":400000,\"debit\":0,\"entry\":\"id0000000000108\",\"id\":\"id0000000000117\",\"position\":9}",
+          "row": 16,
+          "name": "Loan Payable",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000118",
+          "body": "{\"account\":\"id0000000000017\",\"credit\":2500000,\"debit\":0,\"entry\":\"id0000000000108\",\"id\":\"id0000000000118\",\"position\":10}",
+          "row": 17,
+          "name": "Notes Payable",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000119",
+          "body": "{\"account\":\"id0000000000018\",\"credit\":0,\"debit\":829129,\"entry\":\"id0000000000108\",\"id\":\"id0000000000119\",\"position\":11}",
+          "row": 18,
+          "name": "Opening Balance Equity",
+          "kind": "balances"
+        }
+      ]
+    },
+    {
+      "kind": "balances",
+      "done": [
+        {
+          "kind": "balances",
+          "rows": 13
+        }
+      ],
+      "writes": [
+        {
+          "op": "update",
+          "collection": "books_journal_entries",
+          "id": "id0000000000108",
+          "body": "{\"revision\":2,\"status\":\"posted\"}",
+          "row": 6,
+          "name": "QuickBooks import: opening balances",
+          "kind": "balances"
+        }
+      ]
+    },
+    {
+      "kind": "income-expenses",
+      "done": [],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_journal_entries",
+          "id": "id0000000000120",
+          "body": "{\"date\":\"2026-11-29\",\"doc_type\":\"journal\",\"id\":\"id0000000000120\",\"memo\":\"QuickBooks import: income and expenses through 2026-11-29\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "row": 19,
+          "name": "QuickBooks import: income and expenses through 2026-11-29",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000121",
+          "body": "{\"account\":\"id0000000000021\",\"credit\":225000,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000121\",\"position\":1}",
+          "row": 19,
+          "name": "Consulting income",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000122",
+          "body": "{\"account\":\"id0000000000022\",\"credit\":0,\"debit\":8950,\"entry\":\"id0000000000120\",\"id\":\"id0000000000122\",\"position\":2}",
+          "row": 20,
+          "name": "Discounts given",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000123",
+          "body": "{\"account\":\"id0000000000024\",\"credit\":147750,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000123\",\"position\":3}",
+          "row": 21,
+          "name": "Pool Services",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000124",
+          "body": "{\"account\":\"id0000000000027\",\"credit\":224650,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000124\",\"position\":4}",
+          "row": 22,
+          "name": "Pool Services:Job Materials:Filters and Pool Lights",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000125",
+          "body": "{\"account\":\"id0000000000028\",\"credit\":235197,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000125\",\"position\":5}",
+          "row": 23,
+          "name": "Pool Services:Job Materials:Chemicals and Salt",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000126",
+          "body": "{\"account\":\"id0000000000029\",\"credit\":13800,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000126\",\"position\":6}",
+          "row": 24,
+          "name": "Pool Services:Job Materials:Pumps and Plumbing",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000127",
+          "body": "{\"account\":\"id0000000000031\",\"credit\":25000,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000127\",\"position\":7}",
+          "row": 25,
+          "name": "Pool Services:Labor:Installation",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000128",
+          "body": "{\"account\":\"id0000000000032\",\"credit\":5000,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000128\",\"position\":8}",
+          "row": 26,
+          "name": "Pool Services:Labor:Maintenance and Repair",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000129",
+          "body": "{\"account\":\"id0000000000034\",\"credit\":11000,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000129\",\"position\":9}",
+          "row": 27,
+          "name": "Leak Detection Services",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000130",
+          "body": "{\"account\":\"id0000000000036\",\"credit\":91275,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000130\",\"position\":10}",
+          "row": 28,
+          "name": "Sales of Product Income",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000131",
+          "body": "{\"account\":\"id0000000000037\",\"credit\":50355,\"debit\":0,\"entry\":\"id0000000000120\",\"id\":\"id0000000000131\",\"position\":11}",
+          "row": 29,
+          "name": "Services",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000132",
+          "body": "{\"account\":\"id0000000000040\",\"credit\":0,\"debit\":40500,\"entry\":\"id0000000000120\",\"id\":\"id0000000000132\",\"position\":12}",
+          "row": 30,
+          "name": "Cost of Goods Sold",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000133",
+          "body": "{\"account\":\"id0000000000041\",\"credit\":0,\"debit\":7486,\"entry\":\"id0000000000120\",\"id\":\"id0000000000133\",\"position\":13}",
+          "row": 31,
+          "name": "Advertising",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000134",
+          "body": "{\"account\":\"id0000000000042\",\"credit\":0,\"debit\":11396,\"entry\":\"id0000000000120\",\"id\":\"id0000000000134\",\"position\":14}",
+          "row": 32,
+          "name": "Automobile",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000135",
+          "body": "{\"account\":\"id0000000000043\",\"credit\":0,\"debit\":34941,\"entry\":\"id0000000000120\",\"id\":\"id0000000000135\",\"position\":15}",
+          "row": 33,
+          "name": "Automobile:Fuel",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000136",
+          "body": "{\"account\":\"id0000000000048\",\"credit\":0,\"debit\":11200,\"entry\":\"id0000000000120\",\"id\":\"id0000000000136\",\"position\":16}",
+          "row": 34,
+          "name": "Equipment Rental",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000137",
+          "body": "{\"account\":\"id0000000000049\",\"credit\":0,\"debit\":24123,\"entry\":\"id0000000000120\",\"id\":\"id0000000000137\",\"position\":17}",
+          "row": 35,
+          "name": "Insurance",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000138",
+          "body": "{\"account\":\"id0000000000051\",\"credit\":0,\"debit\":15507,\"entry\":\"id0000000000120\",\"id\":\"id0000000000138\",\"position\":18}",
+          "row": 36,
+          "name": "Job Expenses",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000139",
+          "body": "{\"account\":\"id0000000000057\",\"credit\":0,\"debit\":23404,\"entry\":\"id0000000000120\",\"id\":\"id0000000000139\",\"position\":19}",
+          "row": 37,
+          "name": "Job Expenses:Job Materials:Decks and Coping",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000140",
+          "body": "{\"account\":\"id0000000000059\",\"credit\":0,\"debit\":35312,\"entry\":\"id0000000000120\",\"id\":\"id0000000000140\",\"position\":20}",
+          "row": 38,
+          "name": "Job Expenses:Job Materials:Chemicals and Salt",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000141",
+          "body": "{\"account\":\"id0000000000060\",\"credit\":0,\"debit\":21566,\"entry\":\"id0000000000120\",\"id\":\"id0000000000141\",\"position\":21}",
+          "row": 39,
+          "name": "Job Expenses:Job Materials:Pumps and Plumbing",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000142",
+          "body": "{\"account\":\"id0000000000062\",\"credit\":0,\"debit\":7500,\"entry\":\"id0000000000120\",\"id\":\"id0000000000142\",\"position\":22}",
+          "row": 40,
+          "name": "Legal \u0026 Professional Fees",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000143",
+          "body": "{\"account\":\"id0000000000063\",\"credit\":0,\"debit\":64000,\"entry\":\"id0000000000120\",\"id\":\"id0000000000143\",\"position\":23}",
+          "row": 41,
+          "name": "Legal \u0026 Professional Fees:Accounting",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000144",
+          "body": "{\"account\":\"id0000000000064\",\"credit\":0,\"debit\":5500,\"entry\":\"id0000000000120\",\"id\":\"id0000000000144\",\"position\":24}",
+          "row": 42,
+          "name": "Legal \u0026 Professional Fees:Bookkeeper",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000145",
+          "body": "{\"account\":\"id0000000000065\",\"credit\":0,\"debit\":40000,\"entry\":\"id0000000000120\",\"id\":\"id0000000000145\",\"position\":25}",
+          "row": 43,
+          "name": "Legal \u0026 Professional Fees:Lawyer",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000146",
+          "body": "{\"account\":\"id0000000000066\",\"credit\":0,\"debit\":18500,\"entry\":\"id0000000000120\",\"id\":\"id0000000000146\",\"position\":26}",
+          "row": 44,
+          "name": "Maintenance and Repair",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000147",
+          "body": "{\"account\":\"id0000000000069\",\"credit\":0,\"debit\":75500,\"entry\":\"id0000000000120\",\"id\":\"id0000000000147\",\"position\":27}",
+          "row": 45,
+          "name": "Maintenance and Repair:Equipment Repairs",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000148",
+          "body": "{\"account\":\"id0000000000070\",\"credit\":0,\"debit\":2849,\"entry\":\"id0000000000120\",\"id\":\"id0000000000148\",\"position\":28}",
+          "row": 46,
+          "name": "Meals and Entertainment",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000149",
+          "body": "{\"account\":\"id0000000000071\",\"credit\":0,\"debit\":1808,\"entry\":\"id0000000000120\",\"id\":\"id0000000000149\",\"position\":29}",
+          "row": 47,
+          "name": "Office Expenses",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000150",
+          "body": "{\"account\":\"id0000000000074\",\"credit\":0,\"debit\":90000,\"entry\":\"id0000000000120\",\"id\":\"id0000000000150\",\"position\":30}",
+          "row": 48,
+          "name": "Rent or Lease",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000151",
+          "body": "{\"account\":\"id0000000000083\",\"credit\":0,\"debit\":20053,\"entry\":\"id0000000000120\",\"id\":\"id0000000000151\",\"position\":31}",
+          "row": 49,
+          "name": "Utilities:Gas and Electric",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000152",
+          "body": "{\"account\":\"id0000000000084\",\"credit\":0,\"debit\":13086,\"entry\":\"id0000000000120\",\"id\":\"id0000000000152\",\"position\":32}",
+          "row": 50,
+          "name": "Utilities:Telephone",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000153",
+          "body": "{\"account\":\"id0000000000088\",\"credit\":0,\"debit\":291600,\"entry\":\"id0000000000120\",\"id\":\"id0000000000153\",\"position\":33}",
+          "row": 51,
+          "name": "Miscellaneous",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000154",
+          "body": "{\"account\":\"id0000000000018\",\"credit\":0,\"debit\":164246,\"entry\":\"id0000000000120\",\"id\":\"id0000000000154\",\"position\":34}",
+          "row": 51,
+          "name": "Opening Balance Equity",
+          "kind": "balances"
+        }
+      ]
+    },
+    {
+      "kind": "income-expenses",
+      "done": [
+        {
+          "kind": "income-expenses",
+          "rows": 33
+        }
+      ],
+      "writes": [
+        {
+          "op": "update",
+          "collection": "books_journal_entries",
+          "id": "id0000000000120",
+          "body": "{\"revision\":2,\"status\":\"posted\"}",
+          "row": 19,
+          "name": "QuickBooks import: income and expenses through 2026-11-29",
+          "kind": "balances"
+        }
+      ]
+    },
+    {
+      "kind": "purchase-orders",
+      "done": [
+        {
+          "kind": "purchase-orders",
+          "rows": 1
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_purchase_orders",
+          "id": "id0000000000155",
+          "body": "{\"date\":\"2026-11-01\",\"id\":\"id0000000000155\",\"memo\":\"QuickBooks PO 1002\",\"status\":\"open\",\"vendor\":\"snapcutvendor01\"}",
+          "row": 7,
+          "name": "QuickBooks PO 1002",
+          "kind": "purchase-orders"
+        },
+        {
+          "op": "create",
+          "collection": "books_purchase_order_lines",
+          "id": "id0000000000156",
+          "body": "{\"id\":\"id0000000000156\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000100\",\"purchase_order\":\"id0000000000155\",\"quantity\":1,\"rate\":12500}",
+          "row": 7,
+          "name": "QuickBooks PO 1002",
+          "kind": "purchase-orders"
+        }
+      ]
+    }
+  ]
+}

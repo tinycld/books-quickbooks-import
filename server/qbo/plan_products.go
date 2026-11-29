@@ -47,6 +47,8 @@ const (
 	detailInvRowErrorF  = "No opening stock: row %d of the Inventory value file has an error."
 	detailQuantityOver  = "No opening stock: the quantity is over 1,000,000."
 	detailValueOver     = "No opening stock: the value is over the Books limit."
+	detailInvFileErrors = "No opening stock: the inventory file has errors."
+	detailClosedF       = "No opening stock: the books are closed through %s."
 )
 
 var detailSKUTooLong = fmt.Sprintf("SKU not imported: it is over %d characters.", maxSKULength)
@@ -115,6 +117,7 @@ func planProducts(r *run) {
 		rows = readProducts(r, products)
 	}
 	linkInventory(rows, invRows)
+	noStock := inventoryDateRule(r, inventory, hasInventory, invRows)
 
 	stocked, fromQuantity := false, false
 	var writes []pendingWrite
@@ -122,7 +125,11 @@ func planProducts(r *run) {
 		if p.status != api.StatusReady {
 			continue
 		}
-		if p.typ == "inventory" {
+		if p.typ == "inventory" && noStock != "" {
+			if hasInventory || p.quantity != 0 {
+				p.details = append(p.details, noStock)
+			}
+		} else if p.typ == "inventory" {
 			if hasStock, guessed := openingStock(r, p, hasInventory); hasStock {
 				stocked = true
 				fromQuantity = fromQuantity || guessed
@@ -152,7 +159,9 @@ func planProducts(r *run) {
 		r.note(fmt.Sprintf(noteCostingLockF, costingLabel[r.req.Snapshot.CostingMethod]))
 	}
 	for _, p := range rows {
-		if p.status == api.StatusSkipped && p.id != "" {
+		// A Books product that a name already finds keeps its ref, with its
+		// inactive flag.
+		if _, known := r.products[Fold(p.name)]; p.status == api.StatusSkipped && p.id != "" && !known {
 			r.products[Fold(p.name)] = productRef{id: p.id, typ: p.typ}
 		}
 		r.addRow("products", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
@@ -161,6 +170,29 @@ func planProducts(r *run) {
 		finishInventoryRow(r, inv)
 		r.addRow("inventory", rowOf(inv.row, inv.name, nil, inv.status, inv.reason))
 	}
+}
+
+// inventoryDateRule applies the date rules of the starting date to the
+// opening stock: when the Inventory value file is not as of the starting
+// date, or the books are closed through it, every Inventory value row is an
+// Error with that reason. It answers the detail of an Inventory item that
+// then gets no opening stock, or "" when the stock may be imported.
+func inventoryDateRule(r *run, s sheet, hasInventory bool, invRows []*inventoryRow) string {
+	asOf := ""
+	if hasInventory {
+		asOf = s.table.AsOf
+	}
+	problem := r.dateProblem(asOf)
+	if problem == "" {
+		return ""
+	}
+	for _, inv := range invRows {
+		inv.status, inv.reason = api.StatusError, problem
+	}
+	if r.closedProblem() != "" {
+		return fmt.Sprintf(detailClosedF, r.req.Snapshot.CloseDate)
+	}
+	return detailInvFileErrors
 }
 
 // readProducts applies the rules of each products row that need no other

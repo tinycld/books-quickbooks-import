@@ -1,0 +1,444 @@
+package qbo
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
+)
+
+// The Books rules of a journal entry (../books/server/posting.go:17,189-217):
+// at most 1,000 lines, and at least 2.
+const (
+	maxEntryLines = 1000
+	minEntryLines = 2
+)
+
+const (
+	memoOpening         = "QuickBooks import: opening balances"
+	memoIncomeF         = "QuickBooks import: income and expenses through %s"
+	postedBody          = `{"revision":2,"status":"posted"}`
+	reasonOpeningExists = "Books has opening balances already"
+	reasonNotBrought    = "income and expenses are not brought"
+	reasonNoBalance     = "no balance"
+	detailEarlierRun    = "Written by an earlier run: the entry is posted now."
+	msgNoOBE            = "No Opening Balance Equity account."
+	msgManyOBE          = "More than one account is an Opening Balance Equity account."
+	msgDebitAmount      = "Debit is not an amount."
+	msgCreditAmount     = "Credit is not an amount."
+	msgManyAccountsF    = "More than one account is named %s."
+	msgTooManyLinesF    = "Books takes at most 1,000 lines in one entry; the file has %d."
+)
+
+// balanceSheetTypes are the Books types whose rows go to the opening balance
+// entry; the rows of the other types go to the income and expenses entry.
+var balanceSheetTypes = map[string]bool{
+	"bank": true, "accounts_receivable": true, "other_current_asset": true, "fixed_asset": true, "other_asset": true,
+	"accounts_payable": true, "credit_card": true, "other_current_liability": true, "long_term_liability": true, "equity": true,
+}
+
+// balanceRow is one row of the trial balance.
+type balanceRow struct {
+	row  Row
+	name string
+	// amount is the debit less the credit, in cents.
+	amount  int64
+	account accountRef
+	// found is true when the row names one account; incomeExpenses is true
+	// when that account is an income or expense account.
+	found, incomeExpenses bool
+	status, reason        string
+	detail                string
+}
+
+// entryPart is the rows of one journal entry and how the plan treats them.
+type entryPart struct {
+	kind, origin, memo string
+	// existingDraft is the id of a draft an earlier run wrote, which the plan
+	// posts.
+	existingDraft string
+	// skip is the reason of every row of the part when the entry is not
+	// written.
+	skip string
+	rows []*balanceRow
+}
+
+func planBalances(r *run) {
+	s, ok := r.sheets["balances"]
+	if !ok {
+		return
+	}
+	rows := readBalanceRows(r, s)
+	defer func() {
+		for _, b := range rows {
+			r.addRow("balances", rowOf(b.row, b.name, detailOf(b), b.status, b.reason))
+		}
+	}()
+	if problem := r.dateProblem(s.table.AsOf); problem != "" {
+		setRows(rows, api.StatusError, problem, "")
+		return
+	}
+	snap := r.req.Snapshot
+	// A draft of the import for another Starting date is not this run's: it
+	// is opening balances that Books has already.
+	openingDraft := snap.OpeningBalanceID != "" && snap.OpeningBalanceStatus == "draft" &&
+		snap.OpeningBalanceMemo == memoOpening && snap.OpeningBalanceDate == r.req.Date
+	openingExists := !openingDraft && (snap.OpeningBalanceID != "" || snap.OpeningBalanceDate != "")
+	// With the switch off the run leaves an income and expenses draft as it
+	// is.
+	incomeDraft := r.req.IncomeAndExpenses && snap.IncomeExpensesID != "" && snap.IncomeExpensesStatus == "draft"
+	if openingExists {
+		r.note(fmt.Sprintf(noteOpeningExistsF, snap.OpeningBalanceDate))
+		if !incomeDraft {
+			setRows(rows, api.StatusSkipped, reasonOpeningExists, "")
+			return
+		}
+	}
+
+	opening := &entryPart{kind: "balances", origin: "opening_balance", memo: memoOpening}
+	income := &entryPart{kind: api.KindIncomeExpenses, origin: "manual", memo: fmt.Sprintf(memoIncomeF, r.req.Date)}
+	var unplaced []*balanceRow
+	for _, b := range rows {
+		switch {
+		case !b.found:
+			unplaced = append(unplaced, b)
+		case b.incomeExpenses:
+			income.rows = append(income.rows, b)
+		default:
+			opening.rows = append(opening.rows, b)
+		}
+	}
+	switch {
+	case openingDraft:
+		opening.existingDraft = snap.OpeningBalanceID
+	case openingExists:
+		opening.skip = reasonOpeningExists
+		// A row that names no account belongs to neither entry; the opening
+		// balances in Books leave it out too.
+		setRows(unplaced, api.StatusSkipped, reasonOpeningExists, "")
+	}
+	switch {
+	case !r.req.IncomeAndExpenses:
+		income.skip = reasonNotBrought
+	case incomeDraft:
+		income.existingDraft = snap.IncomeExpensesID
+	case snap.IncomeExpensesEntry:
+		income.skip = reasonExists
+	}
+
+	planned := []*entryPart{}
+	for _, part := range []*entryPart{opening, income} {
+		switch {
+		case part.skip != "":
+			setRows(part.rows, api.StatusSkipped, part.skip, "")
+		case part.existingDraft != "":
+			// An Error or Skipped row keeps its status: the earlier run wrote
+			// only the Ready rows.
+			setRows(readyRows(part.rows), api.StatusReady, "", detailEarlierRun)
+		default:
+			planned = append(planned, part)
+		}
+	}
+	obe, problem := r.openingBalanceEquity()
+	if len(planned) > 0 && problem != "" {
+		for _, part := range planned {
+			setRows(part.rows, api.StatusError, problem, "")
+		}
+		if !openingExists {
+			setRows(unplaced, api.StatusError, problem, "")
+		}
+		planned = nil
+	}
+	for _, part := range []*entryPart{opening, income} {
+		switch {
+		case part.existingDraft != "":
+			r.postDraft(part)
+		case contains(planned, part):
+			r.planEntry(part, obe)
+		}
+	}
+}
+
+// readyRows is the Ready rows of rows, in file order.
+func readyRows(rows []*balanceRow) []*balanceRow {
+	var ready []*balanceRow
+	for _, b := range rows {
+		if b.status == api.StatusReady {
+			ready = append(ready, b)
+		}
+	}
+	return ready
+}
+
+func contains(parts []*entryPart, part *entryPart) bool {
+	for _, p := range parts {
+		if p == part {
+			return true
+		}
+	}
+	return false
+}
+
+// readBalanceRows applies the rules of each trial balance row that need no
+// other row: the account, the amounts, an inactive account, a second row of
+// one account, and a row with no amount.
+func readBalanceRows(r *run, s sheet) []*balanceRow {
+	var rows []*balanceRow
+	byAccount := firstRows{}
+	for _, row := range s.table.Rows {
+		b := &balanceRow{row: row, name: strings.TrimSpace(s.cell(row, "account"))}
+		rows = append(rows, b)
+		readBalanceRow(r, s, b, byAccount)
+		if b.found && b.incomeExpenses {
+			r.hasIncomeExpenses = true
+		}
+	}
+	return rows
+}
+
+func readBalanceRow(r *run, s sheet, b *balanceRow, byAccount firstRows) {
+	fail := func(reason string) { b.status, b.reason = api.StatusError, reason }
+	if b.name == "" {
+		fail(msgNoName)
+		return
+	}
+	account, ok := r.findAccount(b.name)
+	if !ok {
+		if key := Fold(b.name); !r.blocked[key] && len(r.leaves[key]) > 1 {
+			fail(fmt.Sprintf(msgManyAccountsF, b.name))
+			return
+		}
+		fail(fmt.Sprintf(msgNoAccountF, b.name))
+		return
+	}
+	b.account, b.found, b.incomeExpenses = account, true, !balanceSheetTypes[account.typ]
+	if account.inactive {
+		fail(fmt.Sprintf(msgInactiveF, b.name))
+		return
+	}
+	debitText, creditText := strings.TrimSpace(s.cell(b.row, "debit")), strings.TrimSpace(s.cell(b.row, "credit"))
+	debit, ok := centsOrZero(debitText)
+	if !ok {
+		fail(msgDebitAmount)
+		return
+	}
+	credit, ok := centsOrZero(creditText)
+	if !ok {
+		fail(msgCreditAmount)
+		return
+	}
+	if first, twice := byAccount.earlier(account.id, b.row.Number); twice {
+		fail(fmt.Sprintf(msgSameNameF, first))
+		return
+	}
+	if debitText == "" && creditText == "" {
+		b.status, b.reason = api.StatusSkipped, reasonNoBalance
+		return
+	}
+	b.amount = debit - credit
+	b.status = api.StatusReady
+}
+
+// centsOrZero reads an amount cell, 0 for a blank cell.
+func centsOrZero(text string) (int64, bool) {
+	if text == "" {
+		return 0, true
+	}
+	return ParseCents(text)
+}
+
+// setRows gives every row the status, the reason and, when detail is not "",
+// the detail.
+func setRows(rows []*balanceRow, status, reason, detail string) {
+	for _, b := range rows {
+		b.status, b.reason = status, reason
+		if detail != "" {
+			b.detail = detail
+		}
+	}
+}
+
+// detailOf is the detail of a trial balance row: what the run does with it,
+// else its amount.
+func detailOf(b *balanceRow) []string {
+	switch {
+	case b.detail != "":
+		return []string{b.detail}
+	case b.status == api.StatusReady:
+		return []string{amountText(b.amount)}
+	}
+	return nil
+}
+
+// openingBalanceEquity answers the one account of the plan or of Books with
+// the detail type opening_balance_equity, or the reason of an Error.
+func (r *run) openingBalanceEquity() (accountRef, string) {
+	found := map[string]accountRef{}
+	for _, a := range r.accounts {
+		if a.detail == "opening_balance_equity" {
+			found[a.id] = a
+		}
+	}
+	switch len(found) {
+	case 0:
+		return accountRef{}, msgNoOBE
+	case 1:
+	default:
+		return accountRef{}, msgManyOBE
+	}
+	for _, a := range found {
+		if a.inactive {
+			return accountRef{}, fmt.Sprintf(msgInactiveF, a.fullName)
+		}
+		return a, ""
+	}
+	return accountRef{}, msgNoOBE
+}
+
+// entryLine is one line of a planned entry.
+type entryLine struct {
+	account string
+	amount  int64
+	// row is the file row of the line, and name the account name of the
+	// write.
+	row  *balanceRow
+	name string
+}
+
+// planEntry writes the entry of a part: a line for each Ready row with an
+// amount, in file order, and the Opening Balance Equity line last, which is
+// minus the sum of the other lines, so the entry balances. The QuickBooks row
+// of Opening Balance Equity gets no line of its own: Books posts the opening
+// stock of the items against Opening Balance Equity
+// (../books/server/stock_posting.go), so with income and expenses brought,
+// that stock and the lines of the two entries bring the account to its
+// QuickBooks balance.
+func (r *run) planEntry(part *entryPart, obe accountRef) {
+	var ready []*balanceRow
+	var lines []entryLine
+	var sum int64
+	var obeRow *balanceRow
+	// notes are the inventory difference notes, added only when the entry is
+	// written.
+	var notes []string
+	for _, b := range part.rows {
+		if b.status != api.StatusReady {
+			continue
+		}
+		ready = append(ready, b)
+		if b.account.id == obe.id {
+			obeRow = b
+			continue
+		}
+		amount := b.amount
+		if items, stocked := r.openingValues[b.account.id]; stocked && part.kind == "balances" {
+			if diff := amount - items; diff != 0 {
+				notes = append(notes, fmt.Sprintf(noteInventoryDiffF, b.name, centsText(amount), centsText(items), centsText(diff)))
+			}
+			amount -= items
+		}
+		if amount != 0 {
+			lines = append(lines, entryLine{account: b.account.id, amount: amount, row: b, name: b.name})
+			sum += amount
+		}
+	}
+	if len(ready) == 0 {
+		return
+	}
+	if sum != 0 {
+		row := obeRow
+		if row == nil {
+			row = ready[len(ready)-1]
+		}
+		lines = append(lines, entryLine{account: obe.id, amount: -sum, row: row, name: obe.fullName})
+	}
+	switch {
+	case len(lines) > maxEntryLines:
+		setRows(ready, api.StatusError, fmt.Sprintf(msgTooManyLinesF, len(lines)), "")
+		return
+	case len(lines) < minEntryLines:
+		setRows(ready, api.StatusSkipped, reasonNoBalance, "")
+		return
+	}
+	for _, n := range notes {
+		r.note(n)
+	}
+	entryID := r.id()
+	first := ready[0].row.Number
+	create := api.WriteGroup{Kind: part.kind, Done: []api.KindCount{}, Writes: []api.RecordWrite{{
+		Op: api.OpCreate, Collection: "books_journal_entries", ID: entryID,
+		Body: body(map[string]any{
+			"id": entryID, "date": r.req.Date, "status": "draft", "origin": part.origin, "doc_type": "journal", "memo": part.memo,
+		}),
+		Row: first, Name: part.memo, Kind: "balances",
+	}}}
+	for i, line := range lines {
+		id := r.id()
+		debit, credit := line.amount, int64(0)
+		if line.amount < 0 {
+			debit, credit = 0, -line.amount
+		}
+		create.Writes = append(create.Writes, api.RecordWrite{
+			Op: api.OpCreate, Collection: "books_journal_lines", ID: id,
+			Body: body(map[string]any{
+				"id": id, "entry": entryID, "account": line.account, "debit": debit, "credit": credit, "position": i + 1,
+			}),
+			Row: line.row.row.Number, Name: line.name, Kind: "balances",
+		})
+	}
+	r.addGroup(create)
+	r.addGroup(postGroup(part, entryID, first, len(ready)))
+}
+
+// postDraft posts the draft an earlier run wrote and stopped before posting.
+func (r *run) postDraft(part *entryPart) {
+	first := 0
+	if len(part.rows) > 0 {
+		first = part.rows[0].row.Number
+	}
+	r.addGroup(postGroup(part, part.existingDraft, first, len(readyRows(part.rows))))
+}
+
+// postGroup is the transaction that posts a draft entry. It cannot be the
+// transaction of the creates: an insert and an update of one row in one
+// transaction become one insert.
+func postGroup(part *entryPart, entryID string, row, done int) api.WriteGroup {
+	group := api.WriteGroup{Kind: part.kind, Done: []api.KindCount{}, Writes: []api.RecordWrite{{
+		Op: api.OpUpdate, Collection: "books_journal_entries", ID: entryID, Body: postedBody,
+		Row: row, Name: part.memo, Kind: "balances",
+	}}}
+	if done > 0 {
+		group.Done = append(group.Done, api.KindCount{Kind: part.kind, Rows: done})
+	}
+	return group
+}
+
+// amountText is a trial balance amount for the row detail: "1,201.00 debit".
+func amountText(cents int64) string {
+	switch {
+	case cents > 0:
+		return centsText(cents) + " debit"
+	case cents < 0:
+		return centsText(-cents) + " credit"
+	}
+	return centsText(0)
+}
+
+// centsText is cents as dollars with thousands commas: -1234567 is
+// "-12,345.67".
+func centsText(cents int64) string {
+	sign := ""
+	if cents < 0 {
+		sign, cents = "-", -cents
+	}
+	whole := strconv.FormatInt(cents/100, 10)
+	var grouped strings.Builder
+	for i, digit := range whole {
+		if i > 0 && (len(whole)-i)%3 == 0 {
+			grouped.WriteByte(',')
+		}
+		grouped.WriteRune(digit)
+	}
+	return fmt.Sprintf("%s%s.%02d", sign, grouped.String(), cents%100)
+}
