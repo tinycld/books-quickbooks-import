@@ -68,6 +68,20 @@ describe('books-quickbooks-import manifest', () => {
         expect(manifest.routes).toEqual({ directory: 'screens' })
     })
 
+    // The one way into the import: a link in the Books sidebar, after its
+    // navigation, which the link component shows to a Books admin only.
+    it('contributes the import link to the Books sidebar', () => {
+        const contributions =
+            'sidebarContributions' in manifest ? manifest.sidebarContributions : undefined
+        expect(contributions).toEqual([
+            {
+                target: 'books',
+                slot: 'sidebar.after-navigation',
+                component: 'sidebar-contributions/import-link',
+            },
+        ])
+    })
+
     // No `nav`: the import has no rail entry. No `sidebar`: core docks a
     // package sidebar only for a manifest that has one, and the screen's
     // widths assume the whole content area.

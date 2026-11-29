@@ -1,0 +1,122 @@
+import type { InspectResponse } from '@tinycld/app-generated/books-quickbooks-import-api'
+import type { PickedFile } from '@tinycld/core/file-viewer/picked-file'
+import { create } from '@tinycld/core/lib/store'
+import type { KindId } from '../lib/kinds'
+
+export type ImportStep = 'files' | 'map' | 'review' | 'import'
+
+// One file of a kind, with the server's answer and the mapping the user keeps.
+export interface ImportFile {
+    kind: KindId
+    picked: PickedFile
+    inspect: InspectResponse
+    // Field id → column index (0-based), -1 for no column.
+    mapping: Record<string, number>
+    dateFormat: string
+    // The name of the file this one took the place of, or null.
+    replaced: string | null
+}
+
+// A file the server read but could not give a kind; the "Use as" picker gives it one.
+export interface UnrecognisedFile {
+    picked: PickedFile
+    inspect: InspectResponse
+}
+
+// A file that was not added, with the reason.
+export interface RefusedFile {
+    name: string
+    reason: string
+}
+
+interface ImportData {
+    step: ImportStep
+    // The Starting date as YYYY-MM-DD, or '' before it is set.
+    date: string
+    files: ImportFile[]
+    unrecognised: UnrecognisedFile[]
+    refused: RefusedFile[]
+    incomeAndExpenses: boolean
+    // True while the Import step writes; the run holds its screen through each write.
+    isRunning: boolean
+    // The name of the file the server reads now, or null when no file is in flight.
+    reading: string | null
+}
+
+interface ImportState extends ImportData {
+    setStep: (step: ImportStep) => void
+    setDate: (date: string) => void
+    putFile: (file: ImportFile) => void
+    removeFile: (kind: KindId) => void
+    addUnrecognised: (entry: UnrecognisedFile) => void
+    takeUnrecognised: (name: string) => void
+    addRefused: (entry: RefusedFile) => void
+    setMapping: (kind: KindId, mapping: Record<string, number>, dateFormat: string) => void
+    setIncomeAndExpenses: (on: boolean) => void
+    setRunning: (on: boolean) => void
+    setReading: (name: string | null) => void
+    reset: () => void
+}
+
+const INITIAL: ImportData = {
+    step: 'files',
+    date: '',
+    files: [],
+    unrecognised: [],
+    refused: [],
+    incomeAndExpenses: true,
+    isRunning: false,
+    reading: null,
+}
+
+// The state of one run of the import. Not persisted: the picked files cannot be kept
+// across a reload, so a run without them would be no run at all.
+export const useImportStore = create<ImportState>()(set => ({
+    ...INITIAL,
+    setStep: step => set({ step }),
+    setDate: date => set({ date }),
+    // A file of a kind that has one takes its place; the block then names the old file.
+    // A file is in one place only, so an earlier refused or unrecognised entry of the
+    // same name goes: its reason is no longer true.
+    putFile: file =>
+        set(state => {
+            const name = file.picked.name
+            const old = state.files.find(entry => entry.kind === file.kind)
+            const replaced = old ? old.picked.name : null
+            const others = state.files.filter(entry => entry.kind !== file.kind)
+            return {
+                files: [...others, { ...file, replaced }],
+                unrecognised: state.unrecognised.filter(item => item.picked.name !== name),
+                refused: state.refused.filter(item => item.name !== name),
+            }
+        }),
+    removeFile: kind => set(state => ({ files: state.files.filter(entry => entry.kind !== kind) })),
+    // A file of the same name takes the place of the earlier entry in either list.
+    addUnrecognised: entry =>
+        set(state => ({
+            unrecognised: [
+                ...state.unrecognised.filter(item => item.picked.name !== entry.picked.name),
+                entry,
+            ],
+            refused: state.refused.filter(item => item.name !== entry.picked.name),
+        })),
+    takeUnrecognised: name =>
+        set(state => ({
+            unrecognised: state.unrecognised.filter(item => item.picked.name !== name),
+        })),
+    addRefused: entry =>
+        set(state => ({
+            refused: [...state.refused.filter(item => item.name !== entry.name), entry],
+            unrecognised: state.unrecognised.filter(item => item.picked.name !== entry.name),
+        })),
+    setMapping: (kind, mapping, dateFormat) =>
+        set(state => ({
+            files: state.files.map(entry =>
+                entry.kind === kind ? { ...entry, mapping, dateFormat } : entry
+            ),
+        })),
+    setIncomeAndExpenses: on => set({ incomeAndExpenses: on }),
+    setRunning: on => set({ isRunning: on }),
+    setReading: name => set({ reading: name }),
+    reset: () => set(INITIAL),
+}))

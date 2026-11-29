@@ -501,3 +501,23 @@ func TestInspect_ForcedKind(t *testing.T) {
 		t.Errorf("Mapping = %v, want %v", got.Mapping, want)
 	}
 }
+
+// A kind with a date field whose date column is not matched still answers a
+// date format: the default of SuggestDateFormat, never "". A kind without a
+// date field answers "".
+func TestInspect_DateFormatWithoutADateColumn(t *testing.T) {
+	name := "not-quickbooks.csv"
+	got := Inspect(name, fileBytes(t, testCasesDir, name), "purchase-orders")
+	requireKind(t, name, got, "purchase-orders")
+	if got.Mapping["date"] != -1 {
+		t.Fatalf("Mapping[date] = %d, want -1 (the file has no date heading)", got.Mapping["date"])
+	}
+	if got.DateFormat != "M/D/YYYY" {
+		t.Errorf("purchase-orders without a date column: DateFormat = %q, want M/D/YYYY", got.DateFormat)
+	}
+
+	vendors := Inspect(name, fileBytes(t, testCasesDir, name), "vendors")
+	if vendors.DateFormat != "" {
+		t.Errorf("vendors (no date field): DateFormat = %q, want \"\"", vendors.DateFormat)
+	}
+}

@@ -66,17 +66,21 @@ func problemText(err error) string {
 	return ProblemUnreadable
 }
 
-// dateFormatOf suggests the format of the kind's date column from its cells,
-// or answers "" for a kind without a mapped date column.
+// dateFormatOf suggests the format of the kind's date column from its cells.
+// A date field with no column gets SuggestDateFormat's default, so its picker
+// has a value; a kind without a date field answers "".
 func dateFormatOf(table Table, kind Kind, mapping map[string]int) string {
 	for _, f := range kind.Fields {
-		column := mapping[f.ID]
-		if !f.IsDate || column < 0 {
+		if !f.IsDate {
 			continue
+		}
+		column, ok := mapping[f.ID]
+		if !ok {
+			column = -1
 		}
 		var values []string
 		for _, row := range table.Rows {
-			if column < len(row.Cells) && row.Cells[column] != "" {
+			if column >= 0 && column < len(row.Cells) && row.Cells[column] != "" {
 				values = append(values, row.Cells[column])
 			}
 		}

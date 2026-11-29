@@ -10,6 +10,15 @@ const manifest = {
     // No `nav` and no `sidebar`: the import has no rail entry, and its route
     // renders in the app shell with no package sidebar.
     routes: { directory: 'screens' },
+    // The way into the import: a link in the Books sidebar, after its navigation.
+    // The link component shows itself to a Books admin only.
+    sidebarContributions: [
+        {
+            target: 'books',
+            slot: 'sidebar.after-navigation',
+            component: 'sidebar-contributions/import-link',
+        },
+    ],
     help: { directory: 'help' },
     // The `tinycld books-quickbooks-import` commands (cli/). The generator links
     // the module into the CLI shell.

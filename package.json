@@ -9,7 +9,8 @@
         "./package.json": "./package.json",
         "./manifest": "./manifest.ts",
         "./types": "./tinycld/books-quickbooks-import/types.ts",
-        "./screens/*": "./tinycld/books-quickbooks-import/screens/*.tsx"
+        "./screens/*": "./tinycld/books-quickbooks-import/screens/*.tsx",
+        "./sidebar-contributions/*": "./tinycld/books-quickbooks-import/sidebar-contributions/*.tsx"
     },
     "scripts": {
         "typecheck": "tinycld-pkg typecheck",
