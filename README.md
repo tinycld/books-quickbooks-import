@@ -35,9 +35,10 @@ A command that does work is built with `newCommand` (`cli/command.go`). That
 gives it `--json` output, the JSON error document, the exit codes of the
 `tinycld` tool and an entry in `tinycld books-quickbooks-import schema`. A
 command that takes its options as a JSON document reads it with `bindInput`
-and `readInput` (`cli/input.go`). A command that adds an import also adds its source to `sources`
-(`cli/sources.go`). The help topic `help/command-line.md` names every command;
-`tests/help-command-line.test.ts` holds the two together.
+and `readInput` (`cli/input.go`). A command that adds an import also adds its
+source to `sources` (`cli/sources.go`). The help topic `help/command-line.md`
+names every command; `tests/help-command-line.test.ts` holds the two
+together.
 
 ## Checks
 
