@@ -37,17 +37,17 @@ tinycld qb-import sources
 
 ## To use the commands from a script
 
-Add `--json` to a command. The command then prints exactly one JSON document: its result, or an `error` document when it failed.
+1. Add `--json` to a command. The command then prints exactly one JSON document: its result, or an `error` document when it failed.
 
-```
-tinycld books-quickbooks-import sources --json
-```
+    ```
+    tinycld books-quickbooks-import sources --json
+    ```
 
-To read what each command takes and prints, run the `schema` command. It prints the exit codes, the shape of the `error` document, and, for each command, its arguments, its flags and the JSON Schema of its result.
+2. To read what each command takes and prints, run the `schema` command. It prints the exit codes, the shape of the `error` document, and, for each command, its arguments, its flags and the JSON Schema of its result.
 
-```
-tinycld books-quickbooks-import schema
-tinycld books-quickbooks-import schema sources
-```
+    ```
+    tinycld books-quickbooks-import schema
+    tinycld books-quickbooks-import schema sources
+    ```
 
 > **Tip:** A script can rely on the exit code. `0` means that the command did what you asked, and `2` means that the call is wrong, for example a misspelled command word.
