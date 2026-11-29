@@ -14,6 +14,11 @@ const manifest = {
     // The `tinycld books-quickbooks-import` commands (cli/). The generator links
     // the module into the CLI shell.
     cli: { package: 'cli', module: 'tinycld.org/packages/books-quickbooks-import/cli' },
+    // The inspect and plan routes. They read no stored data.
+    server: { package: 'server', module: 'tinycld.org/packages/books-quickbooks-import' },
+    // The request and response structs of the routes (server/api); the
+    // generator emits their TypeScript types for the app.
+    payloads: { package: 'server/api' },
     peerVersions: { '@tinycld/core': '>=0.12.0 <0.13.0' },
 }
 

@@ -47,6 +47,23 @@ describe('books-quickbooks-import manifest', () => {
         expect(goMod.split('\n')[0]).toBe(`module ${manifest.cli.module}`)
     })
 
+    // The generator binds the Go module by these two values; the module path
+    // must be the one server/go.mod declares.
+    it('declares the server module that server/go.mod names', () => {
+        expect(manifest.server).toEqual({
+            package: 'server',
+            module: 'tinycld.org/packages/books-quickbooks-import',
+        })
+        const goMod = fs.readFileSync(path.join(root, manifest.server.package, 'go.mod'), 'utf8')
+        expect(goMod.split('\n')[0]).toBe(`module ${manifest.server.module}`)
+    })
+
+    // The generator writes the app's types of the inspect and plan routes
+    // from this Go package.
+    it('declares the payloads package', () => {
+        expect(manifest.payloads).toEqual({ package: 'server/api' })
+    })
+
     it('routes its screens directory', () => {
         expect(manifest.routes).toEqual({ directory: 'screens' })
     })
@@ -58,7 +75,6 @@ describe('books-quickbooks-import manifest', () => {
         'publicRoutes',
         'nav',
         'sidebar',
-        'server',
         'migrations',
         'collections',
     ])('declares no %s', field => {

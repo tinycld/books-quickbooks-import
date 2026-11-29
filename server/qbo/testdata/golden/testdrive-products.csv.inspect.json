@@ -1,0 +1,95 @@
+{
+  "name": "testdrive-products.csv",
+  "kind": "products",
+  "fields": [
+    {
+      "id": "name",
+      "label": "Name",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "type",
+      "label": "Type",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "sku",
+      "label": "SKU",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "sales_price",
+      "label": "Sales price",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "purchase_cost",
+      "label": "Purchase cost",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "income_account",
+      "label": "Income account",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "expense_account",
+      "label": "Expense account",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "inventory_account",
+      "label": "Inventory asset account",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "quantity",
+      "label": "Quantity on hand",
+      "required": false,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "Product/Service Name",
+    "Variant Name",
+    "Quantity on hand",
+    "Item type",
+    "Single,parent or variant?",
+    "Category",
+    "SKU",
+    "Taxable",
+    "Price",
+    "Cost",
+    "Income Account",
+    "Expense Account",
+    "Inventory asset account",
+    "Sales Description",
+    "Purchase Description",
+    "Reorder Point",
+    "Preferred Supplier"
+  ],
+  "mapping": {
+    "expense_account": 11,
+    "income_account": 10,
+    "inventory_account": 12,
+    "name": 0,
+    "purchase_cost": 9,
+    "quantity": 2,
+    "sales_price": 8,
+    "sku": 6,
+    "type": 3
+  },
+  "date_format": "",
+  "row_count": 18,
+  "as_of": "",
+  "problem": "",
+  "refused": false
+}

@@ -56,13 +56,17 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: ws/.node-version
-      # The CLI module (cli/) has real dependencies and commits cli/go.sum.
-      # The modules the install's schema generation downloads are core's
-      # graph, so the tinycld go.sum files join the cache key.
+      # Go is set up before the install: the generator reads server/api to
+      # write the app's payload types. The server module commits no go.sum
+      # (its dependencies resolve through go.work replaces), so its cache key
+      # is server/go.mod. The CLI module (cli/) has real dependencies and
+      # commits cli/go.sum. The modules the install's schema generation
+      # downloads are core's graph, so the tinycld go.sum files join the key.
       - uses: actions/setup-go@v6
         with:
           go-version-file: ws/tinycld/core/server/go.mod
           cache-dependency-path: |
+            ws/books-quickbooks-import/server/go.mod
             ws/books-quickbooks-import/cli/go.sum
             ws/tinycld/server/go.sum
             ws/tinycld/core/server/go.sum
@@ -74,6 +78,16 @@ jobs:
       - name: Typecheck + unit
         working-directory: ws/${{ env.PACKAGE }}
         run: pnpm exec tinycld-pkg check
+      # The file reader and the routes are proven by the Go tests in server/;
+      # tinycld-pkg check runs no Go. The install writes server/go.work; go mod
+      # download fills go.work.sum, which a workspace-mode build needs.
+      - name: Go server
+        working-directory: ws/${{ env.PACKAGE }}/server
+        run: |
+          go mod download
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
       # The commands of cli/ are a Go module of their own; tinycld-pkg check
       # runs no Go. The install writes cli/go.work; go mod download fills
       # go.work.sum, which a workspace-mode build needs.

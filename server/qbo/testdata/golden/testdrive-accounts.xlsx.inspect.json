@@ -1,0 +1,55 @@
+{
+  "name": "testdrive-accounts.xlsx",
+  "kind": "accounts",
+  "fields": [
+    {
+      "id": "name",
+      "label": "Name",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "type",
+      "label": "Type",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "detail_type",
+      "label": "Detail type",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "number",
+      "label": "Number",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "description",
+      "label": "Description",
+      "required": false,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "Account Name",
+    "Type",
+    "Detail type",
+    "Description",
+    "Total balance"
+  ],
+  "mapping": {
+    "description": 3,
+    "detail_type": 2,
+    "name": 0,
+    "number": -1,
+    "type": 1
+  },
+  "date_format": "",
+  "row_count": 89,
+  "as_of": "",
+  "problem": "",
+  "refused": false
+}

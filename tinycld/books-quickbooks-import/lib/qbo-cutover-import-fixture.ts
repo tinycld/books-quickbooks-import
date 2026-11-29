@@ -2,11 +2,19 @@
 // ("Meridian Hardware and Garden Supply") as the `inspect` and `plan` routes
 // answer it. A plain data module: no React, no PocketBase.
 //
-// The package has no collection, so the shapes mirror the spec's Data section
-// (the route answers), not a record type. The checkpoint that adds `server/api`
-// and the manifest's `payloads` field must replace the interfaces below with the
-// generated types of `@tinycld/app-generated/books-quickbooks-import-api`, so
-// tsc checks this file against the real payloads.
+// The route answers are typed by the generated payload module of `server/api`,
+// so tsc checks this file against the real payloads.
+
+import {
+    type FieldDef,
+    type InspectResponse,
+    type KindCount,
+    type PlanKind,
+    type PlanResponse,
+    type PlanRow,
+    ProblemTooBig,
+    type WriteGroup,
+} from '@tinycld/app-generated/books-quickbooks-import-api'
 
 export type KindId =
     | 'accounts'
@@ -50,127 +58,100 @@ export const KINDS: readonly KindDef[] = [
     },
 ]
 
-export interface KindField {
-    id: string
-    label: string
-    required: boolean
+// The kind id of an answer, or undefined for "" (a file of no kind).
+export function kindIdOf(kind: string): KindId | undefined {
+    return KINDS.find(def => def.id === kind)?.id
 }
 
-export const KIND_FIELDS: Record<KindId, readonly KindField[]> = {
+function field(id: string, label: string): FieldDef {
+    return { id, label, required: false, is_date: false }
+}
+
+function required(id: string, label: string): FieldDef {
+    return { id, label, required: true, is_date: false }
+}
+
+// The fields of each kind, as server/qbo/kinds.go answers them in `fields`.
+export const KIND_FIELDS = {
     accounts: [
-        { id: 'name', label: 'Name', required: true },
-        { id: 'type', label: 'Type', required: true },
-        { id: 'detail_type', label: 'Detail type', required: false },
-        { id: 'number', label: 'Number', required: false },
-        { id: 'description', label: 'Description', required: false },
+        required('name', 'Name'),
+        required('type', 'Type'),
+        field('detail_type', 'Detail type'),
+        field('number', 'Number'),
+        field('description', 'Description'),
     ],
     customers: [
-        { id: 'name', label: 'Name', required: true },
-        { id: 'company', label: 'Company', required: false },
-        { id: 'email', label: 'Email', required: false },
-        { id: 'phone', label: 'Phone', required: false },
-        { id: 'terms', label: 'Terms', required: false },
-        { id: 'billing_address', label: 'Billing address', required: false },
+        required('name', 'Name'),
+        field('company', 'Company'),
+        field('email', 'Email'),
+        field('phone', 'Phone'),
+        field('terms', 'Terms'),
+        field('street', 'Street'),
+        field('city', 'City'),
+        field('state', 'State'),
+        field('zip', 'ZIP'),
+        field('country', 'Country'),
     ],
     vendors: [
-        { id: 'name', label: 'Name', required: true },
-        { id: 'company', label: 'Company', required: false },
-        { id: 'email', label: 'Email', required: false },
-        { id: 'terms', label: 'Terms', required: false },
-        { id: 'tax_id', label: 'Tax ID', required: false },
-        { id: 'is_1099', label: 'Track payments for 1099', required: false },
-        { id: 'account_number', label: 'Account number', required: false },
+        required('name', 'Name'),
+        field('company', 'Company'),
+        field('email', 'Email'),
+        field('phone', 'Phone'),
+        field('terms', 'Terms'),
+        field('tax_id', 'Tax ID'),
+        field('is_1099', '1099'),
+        field('account_number', 'Account number'),
+        field('street', 'Street'),
+        field('city', 'City'),
+        field('state', 'State'),
+        field('zip', 'ZIP'),
+        field('country', 'Country'),
     ],
     products: [
-        { id: 'name', label: 'Name', required: true },
-        { id: 'type', label: 'Type', required: true },
-        { id: 'sku', label: 'SKU', required: false },
-        { id: 'sales_price', label: 'Sales price', required: false },
-        { id: 'purchase_cost', label: 'Purchase cost', required: false },
-        { id: 'income_account', label: 'Income account', required: false },
-        { id: 'expense_account', label: 'Expense account', required: false },
-        { id: 'inventory_account', label: 'Inventory asset account', required: false },
-        { id: 'quantity', label: 'Quantity on hand', required: false },
+        required('name', 'Name'),
+        required('type', 'Type'),
+        field('sku', 'SKU'),
+        field('sales_price', 'Sales price'),
+        field('purchase_cost', 'Purchase cost'),
+        field('income_account', 'Income account'),
+        field('expense_account', 'Expense account'),
+        field('inventory_account', 'Inventory asset account'),
+        field('quantity', 'Quantity on hand'),
     ],
     inventory: [
-        { id: 'name', label: 'Item', required: true },
-        { id: 'quantity', label: 'Quantity', required: true },
-        { id: 'value', label: 'Asset value', required: true },
+        required('name', 'Item'),
+        required('quantity', 'Quantity'),
+        required('value', 'Asset value'),
     ],
     balances: [
-        { id: 'account', label: 'Account', required: true },
-        { id: 'debit', label: 'Debit', required: true },
-        { id: 'credit', label: 'Credit', required: true },
+        required('account', 'Account'),
+        required('debit', 'Debit'),
+        required('credit', 'Credit'),
     ],
     'purchase-orders': [
-        { id: 'number', label: 'Order number', required: true },
-        { id: 'date', label: 'Date', required: true },
-        { id: 'vendor', label: 'Vendor', required: true },
-        { id: 'product', label: 'Product or service', required: true },
-        { id: 'open_quantity', label: 'Open quantity', required: true },
-        { id: 'rate', label: 'Rate', required: true },
+        required('number', 'Order number'),
+        { id: 'date', label: 'Date', required: true, is_date: true },
+        required('vendor', 'Vendor'),
+        required('product', 'Product'),
+        required('open_quantity', 'Open quantity'),
+        field('rate', 'Rate'),
+        field('quantity', 'Quantity'),
+        field('total', 'Total amount'),
     ],
-}
+} satisfies Record<KindId, FieldDef[]>
 
 export type DateFormat = 'M/D/YYYY' | 'D/M/YYYY' | 'YYYY-MM-DD'
 
 export const DATE_FORMATS: readonly DateFormat[] = ['M/D/YYYY', 'D/M/YYYY', 'YYYY-MM-DD']
 
-// What `inspect` answers for one file, plus what the screen knows of it.
-export interface InspectedFile {
-    name: string
-    // null: the server did not recognise the file.
-    kind: KindId | null
-    headings: string[]
-    // Field id → the heading the server suggests; null: no column.
-    mapping: Record<string, string | null>
-    // Set when the kind has a date column.
-    dateFormat: DateFormat | null
-    rowCount: number
-    // YYYY-MM-DD, when the report names its as-of date.
-    asOf: string | null
-    // The file's problem, as the server words it.
-    problem: string | null
-    // The name of the file this one replaced in its kind block.
+// A file the screen holds: the `inspect` answer, and the name of the file it
+// replaced in its kind block (UI only, not in the answer).
+export interface AddedFile {
+    file: InspectResponse
     replaced: string | null
 }
 
 export type RowStatus = 'ready' | 'skipped' | 'error'
-
-export interface PlanRow {
-    // The row number in the file (title rows and the header row count).
-    row: number
-    // Empty when the file's row has no name.
-    name: string
-    detail: string
-    status: RowStatus
-    // Empty for a Ready row.
-    reason: string
-}
-
-export interface PlanKind {
-    kind: KindId
-    rows: PlanRow[]
-}
-
-export interface RecordWrite {
-    collection: string
-    // Made by the server, in PocketBase's 15-character form.
-    id: string
-    body: Record<string, unknown>
-}
-
-export interface WriteGroup {
-    kind: KindId | 'income-expenses'
-    writes: RecordWrite[]
-}
-
-export interface Plan {
-    kinds: PlanKind[]
-    notes: string[]
-    incomeAndExpenses: boolean
-    writes: WriteGroup[]
-}
 
 export const STARTING_DATE = '2026-10-31'
 
@@ -570,68 +551,141 @@ const PURCHASE_ORDER_ROWS: PlanRow[] = [
 ]
 
 // A sample of the plan's `writes`: parents before children, relations as ids,
-// money in integer cents, the opening entry written as a draft.
+// money in integer cents, the opening entry written as a draft. A body is the
+// JSON text of the record (plan note 5).
 const SAMPLE_WRITES: WriteGroup[] = [
     {
         kind: 'accounts',
+        done: [{ kind: 'accounts', rows: 2 }],
         writes: [
             {
+                op: 'create',
                 collection: 'books_accounts',
                 id: 'qbacc0000000009',
-                body: { name: 'Vehicles', number: '1500', type: 'fixed_asset', parent: '' },
+                body: JSON.stringify({
+                    name: 'Vehicles',
+                    number: '1500',
+                    type: 'fixed_asset',
+                    parent: '',
+                }),
+                row: 9,
+                name: 'Vehicles',
+                kind: 'accounts',
             },
             {
+                op: 'create',
                 collection: 'books_accounts',
                 id: 'qbacc0000000010',
-                body: {
+                body: JSON.stringify({
                     name: 'Accumulated Depreciation',
                     number: '',
                     type: 'fixed_asset',
                     parent: 'qbacc0000000009',
-                },
+                }),
+                row: 10,
+                name: 'Vehicles:Accumulated Depreciation',
+                kind: 'accounts',
+            },
+        ],
+    },
+    {
+        kind: 'products',
+        done: [{ kind: 'products', rows: 1 }],
+        writes: [
+            {
+                op: 'create',
+                collection: 'books_products',
+                id: 'qbprd0000000009',
+                body: JSON.stringify({
+                    name: 'Hand trowel',
+                    type: 'non_inventory',
+                    vendor_part_no: 'HT-12',
+                }),
+                row: 9,
+                name: 'Hand trowel',
+                kind: 'products',
             },
         ],
     },
     {
         kind: 'balances',
+        done: [{ kind: 'balances', rows: 1 }],
         writes: [
             {
+                op: 'create',
                 collection: 'books_journal_entries',
                 id: 'qbent0000000001',
-                body: {
+                body: JSON.stringify({
                     date: STARTING_DATE,
                     status: 'draft',
                     origin: 'opening_balance',
                     doc_type: 'journal',
-                },
+                }),
+                row: 0,
+                name: '',
+                kind: 'balances',
             },
             {
+                op: 'create',
                 collection: 'books_journal_lines',
                 id: 'qblin0000000001',
-                body: { entry: 'qbent0000000001', account: 'qbacc0000000009', debit: 3850000 },
+                body: JSON.stringify({
+                    entry: 'qbent0000000001',
+                    account: 'qbacc0000000009',
+                    debit: 3850000,
+                }),
+                row: 10,
+                name: 'Vehicles',
+                kind: 'balances',
             },
         ],
     },
 ]
 
-export const PLAN: Plan = {
-    kinds: [
-        { kind: 'accounts', rows: ACCOUNT_ROWS },
-        { kind: 'customers', rows: CUSTOMER_ROWS },
-        { kind: 'vendors', rows: VENDOR_ROWS },
-        { kind: 'products', rows: PRODUCT_ROWS },
-        { kind: 'balances', rows: BALANCE_ROWS },
-        { kind: 'purchase-orders', rows: PURCHASE_ORDER_ROWS },
-    ],
+function countOf(rows: PlanRow[], status: RowStatus): number {
+    return rows.filter(row => row.status === status).length
+}
+
+function planKind(kind: string, rows: PlanRow[]): PlanKind {
+    return {
+        kind,
+        ready: countOf(rows, 'ready'),
+        skipped: countOf(rows, 'skipped'),
+        errors: countOf(rows, 'error'),
+        rows,
+    }
+}
+
+function readyCounts(kinds: PlanKind[]): KindCount[] {
+    return kinds.map(kind => ({ kind: kind.kind, rows: kind.ready }))
+}
+
+function readyTotalOf(kinds: PlanKind[]): number {
+    return kinds.reduce((sum, kind) => sum + kind.ready, 0)
+}
+
+const PLAN_KINDS: PlanKind[] = [
+    planKind('accounts', ACCOUNT_ROWS),
+    planKind('customers', CUSTOMER_ROWS),
+    planKind('vendors', VENDOR_ROWS),
+    planKind('products', PRODUCT_ROWS),
+    planKind('balances', BALANCE_ROWS),
+    planKind('purchase-orders', PURCHASE_ORDER_ROWS),
+]
+
+export const PLAN = {
+    kinds: PLAN_KINDS,
     notes: [
         'Importing inventory locks the costing method (FIFO).',
         'No Inventory Valuation Summary: opening values are quantity times purchase cost.',
         'Inventory Asset: the trial balance has 1,082.50; the items total 768.00; 314.50 stays on the account.',
         'Open balances of customers and vendors are not imported: Accounts receivable and Accounts payable come in as one total each.',
     ],
-    incomeAndExpenses: true,
+    has_income_expenses: true,
+    ready_total: readyTotalOf(PLAN_KINDS),
+    run_totals: readyCounts(PLAN_KINDS),
     writes: SAMPLE_WRITES,
-}
+} satisfies PlanResponse
 
 function asSecondRun(row: PlanRow): PlanRow {
     if (row.status !== 'ready') return row
@@ -643,82 +697,117 @@ function balancesLeft(row: PlanRow): PlanRow {
 }
 
 function secondRunKind({ kind, rows }: PlanKind): PlanKind {
-    return { kind, rows: rows.map(kind === 'balances' ? balancesLeft : asSecondRun) }
+    return planKind(kind, rows.map(kind === 'balances' ? balancesLeft : asSecondRun))
 }
 
+const SECOND_RUN_KINDS = PLAN_KINDS.map(secondRunKind)
+
 // The same files a second time: nothing is Ready.
-export const PLAN_SECOND_RUN: Plan = {
-    kinds: PLAN.kinds.map(secondRunKind),
+export const PLAN_SECOND_RUN = {
+    kinds: SECOND_RUN_KINDS,
     notes: [
         'Opening balances exist in Books (as of 2026-10-31). The import leaves them.',
         'Open balances of customers and vendors are not imported: Accounts receivable and Accounts payable come in as one total each.',
     ],
-    incomeAndExpenses: true,
+    has_income_expenses: true,
+    ready_total: readyTotalOf(SECOND_RUN_KINDS),
+    run_totals: readyCounts(SECOND_RUN_KINDS),
     writes: [],
-}
+} satisfies PlanResponse
 
 function rowCountOf(kind: KindId): number {
-    return PLAN.kinds.find(k => k.kind === kind)?.rows.length ?? 0
+    return PLAN_KINDS.find(k => k.kind === kind)?.rows.length ?? 0
 }
 
-export const FILES: InspectedFile[] = [
+// Mappings are field id → column index (0-based), -1 for no column. Typed by
+// annotation, not `satisfies`: the inferred union of the mapping literals
+// (each missing key `?: undefined`) is not a Record<string, number>.
+export const FILES: InspectResponse[] = [
     {
         name: 'Meridian Hardware_Account List.xlsx',
         kind: 'accounts',
-        headings: ['Account', 'Type', 'Detail Type', '#', 'Description', 'Balance'],
-        mapping: {
-            name: 'Account',
-            type: 'Type',
-            detail_type: 'Detail Type',
-            number: '#',
-            description: 'Description',
-        },
-        dateFormat: null,
-        rowCount: rowCountOf('accounts'),
-        asOf: null,
-        problem: null,
-        replaced: null,
+        fields: KIND_FIELDS.accounts,
+        headings: ['Account', 'Type', 'Detail Type', 'Account #', 'Description', 'Balance'],
+        mapping: { name: 0, type: 1, detail_type: 2, number: 3, description: 4 },
+        date_format: '',
+        row_count: rowCountOf('accounts'),
+        as_of: '',
+        problem: '',
+        refused: false,
     },
     {
         name: 'customers.xlsx',
         kind: 'customers',
-        headings: ['Customer', 'Company', 'Email', 'Phone', 'Billing Address', 'Open Balance'],
+        fields: KIND_FIELDS.customers,
+        headings: [
+            'Customer',
+            'Company',
+            'Email',
+            'Phone',
+            'Street Address',
+            'City',
+            'State',
+            'Zip',
+            'Country',
+            'Open Balance',
+        ],
         mapping: {
-            name: 'Customer',
-            company: 'Company',
-            email: 'Email',
-            phone: 'Phone',
-            terms: null,
-            billing_address: 'Billing Address',
+            name: 0,
+            company: 1,
+            email: 2,
+            phone: 3,
+            terms: -1,
+            street: 4,
+            city: 5,
+            state: 6,
+            zip: 7,
+            country: 8,
         },
-        dateFormat: null,
-        rowCount: rowCountOf('customers'),
-        asOf: null,
-        problem: null,
-        replaced: 'Customers (old export).csv',
+        date_format: '',
+        row_count: rowCountOf('customers'),
+        as_of: '',
+        problem: '',
+        refused: false,
     },
     {
         name: 'vendors.csv',
         kind: 'vendors',
-        headings: ['Vendor', 'Company', 'Email', 'Terms', 'Tax ID', 'Track 1099', 'Account No.'],
+        fields: KIND_FIELDS.vendors,
+        headings: [
+            'Vendor',
+            'Company',
+            'Email',
+            'Phone',
+            'Terms',
+            'Tax ID',
+            'Track 1099',
+            'Account No.',
+        ],
         mapping: {
-            name: 'Vendor',
-            company: 'Company',
-            email: 'Email',
-            terms: 'Terms',
-            tax_id: 'Tax ID',
-            is_1099: 'Track 1099',
-            account_number: 'Account No.',
+            name: 0,
+            company: 1,
+            email: 2,
+            phone: 3,
+            terms: 4,
+            tax_id: 5,
+            is_1099: 6,
+            account_number: 7,
+            street: -1,
+            city: -1,
+            state: -1,
+            zip: -1,
+            country: -1,
         },
-        dateFormat: null,
-        rowCount: rowCountOf('vendors'),
-        asOf: null,
-        problem: null,
-        replaced: null,
+        date_format: '',
+        row_count: rowCountOf('vendors'),
+        as_of: '',
+        problem: '',
+        refused: false,
     },
     {
         name: 'ProductsServicesList_Meridian_Hardware_and_Garden_Supply_10-31-2026.xlsx',
         kind: 'products',
+        fields: KIND_FIELDS.products,
         headings: [
             'Product/Service Name',
             'Item kind',
@@ -731,95 +820,123 @@ export const FILES: InspectedFile[] = [
             'Quantity On Hand',
         ],
         mapping: {
-            name: 'Product/Service Name',
-            type: null,
-            sku: 'SKU',
-            sales_price: 'Sales Price / Rate',
-            purchase_cost: 'Purchase Cost',
-            income_account: 'Income Account',
-            expense_account: 'Expense Account',
-            inventory_account: 'Inventory Asset Account',
-            quantity: 'Quantity On Hand',
+            name: 0,
+            type: -1,
+            sku: 2,
+            sales_price: 3,
+            purchase_cost: 4,
+            income_account: 5,
+            expense_account: 6,
+            inventory_account: 7,
+            quantity: 8,
         },
-        dateFormat: null,
-        rowCount: rowCountOf('products'),
-        asOf: null,
-        problem: null,
-        replaced: null,
+        date_format: '',
+        row_count: rowCountOf('products'),
+        as_of: '',
+        problem: '',
+        refused: false,
     },
     {
         name: 'InventoryValuationSummary.xlsx',
         kind: 'inventory',
+        fields: KIND_FIELDS.inventory,
         headings: ['', 'SKU', 'Qty', 'Asset Value', 'Calc. Avg'],
-        mapping: { name: '', quantity: 'Qty', value: 'Asset Value' },
-        dateFormat: null,
-        rowCount: 0,
-        asOf: '2026-10-31',
-        problem: 'The file has no data rows under its headings.',
-        replaced: null,
+        mapping: { name: 0, quantity: 2, value: 3 },
+        date_format: '',
+        row_count: 0,
+        as_of: '2026-10-31',
+        problem: 'The file has no data rows.',
+        refused: false,
     },
     {
         name: 'TrialBalance.xlsx',
         kind: 'balances',
-        headings: ['', 'Debit', 'Credit'],
-        mapping: { account: '', debit: 'Debit', credit: 'Credit' },
-        dateFormat: null,
-        rowCount: rowCountOf('balances'),
-        asOf: '2026-10-31',
-        problem: null,
-        replaced: null,
+        fields: KIND_FIELDS.balances,
+        headings: ['Account Name', 'Debit', 'Credit'],
+        mapping: { account: 0, debit: 1, credit: 2 },
+        date_format: '',
+        row_count: rowCountOf('balances'),
+        as_of: '2026-10-31',
+        problem: '',
+        refused: false,
     },
     {
         name: 'OpenPurchaseOrderDetail.csv',
         kind: 'purchase-orders',
-        headings: ['Date', 'Num', 'Vendor', 'Product/Service', 'Qty', 'Backordered Qty', 'Rate'],
+        fields: KIND_FIELDS['purchase-orders'],
+        headings: [
+            'Date',
+            'Num',
+            'Vendor',
+            'Product/Service',
+            'Qty',
+            'Backordered quantity',
+            'Rate',
+            'Total amount',
+        ],
         mapping: {
-            number: 'Num',
-            date: 'Date',
-            vendor: 'Vendor',
-            product: 'Product/Service',
-            open_quantity: 'Backordered Qty',
-            rate: 'Rate',
+            number: 1,
+            date: 0,
+            vendor: 2,
+            product: 3,
+            open_quantity: 5,
+            rate: 6,
+            quantity: 4,
+            total: 7,
         },
-        dateFormat: 'M/D/YYYY',
-        rowCount: rowCountOf('purchase-orders'),
-        asOf: null,
-        problem: null,
-        replaced: null,
+        date_format: 'M/D/YYYY',
+        row_count: rowCountOf('purchase-orders'),
+        as_of: '',
+        problem: '',
+        refused: false,
     },
 ]
 
-export const EMPTY_FILES: InspectedFile[] = []
+// The files of the Files step: the customers file replaced an older export.
+export const ADDED_FILES: AddedFile[] = FILES.map(file => ({
+    file,
+    replaced: file.kind === 'customers' ? 'Customers (old export).csv' : null,
+}))
+
+export const EMPTY_FILES: AddedFile[] = []
 
 // Files the server did not recognise: the user sets the kind with "Use as".
-export const UNRECOGNISED_FILES: InspectedFile[] = [
+export const UNRECOGNISED_FILES = [
     {
         name: 'Sales by Customer Summary.xlsx',
-        kind: null,
-        headings: ['', 'Total'],
+        kind: '',
+        fields: [],
+        headings: [],
         mapping: {},
-        dateFormat: null,
-        rowCount: 41,
-        asOf: null,
-        problem: 'No headings of a QuickBooks export the import knows.',
-        replaced: null,
+        date_format: '',
+        row_count: 0,
+        as_of: '',
+        problem: 'No QuickBooks export has these column headings.',
+        refused: false,
     },
-]
+] satisfies InspectResponse[]
 
-export interface RefusedFile {
-    name: string
-    reason: string
+function refusedFile(name: string, problem: string): InspectResponse {
+    return {
+        name,
+        kind: '',
+        fields: [],
+        headings: [],
+        mapping: {},
+        date_format: '',
+        row_count: 0,
+        as_of: '',
+        problem,
+        refused: true,
+    }
 }
 
 // Files that were not added at all; the other files stay.
-export const REFUSED_FILES: RefusedFile[] = [
-    { name: 'Journal.xls', reason: 'Not a CSV or Excel (.xlsx) file.' },
-    {
-        name: 'TransactionDetailByAccount_2019-2026.csv',
-        reason: 'The file is over 10 MB.',
-    },
-    { name: 'GeneralLedger.csv', reason: 'The file has more than 20 000 data rows.' },
-]
+export const REFUSED_FILES = [
+    refusedFile('Journal.xls', 'Not a CSV or Excel file.'),
+    refusedFile('TransactionDetailByAccount_2019-2026.csv', ProblemTooBig),
+    refusedFile('GeneralLedger.csv', 'The file has more than 20,000 data rows.'),
+] satisfies InspectResponse[]
 
 // The kinds open in the Map columns step: Products and services has a required
 // field without a column; the user opened Open purchase orders by hand.
