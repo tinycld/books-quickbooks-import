@@ -1,0 +1,49 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import manifest from '../manifest'
+
+const root = path.resolve(import.meta.dirname, '..')
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+
+describe('books-quickbooks-import manifest', () => {
+    it('declares the required identifiers', () => {
+        expect(manifest.name).toBe('QuickBooks Import')
+        expect(manifest.slug).toBe('books-quickbooks-import')
+        expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/)
+        expect(manifest.description).not.toBe('')
+    })
+
+    it('has the version of package.json', () => {
+        expect(packageJson.name).toBe('@tinycld/books-quickbooks-import')
+        expect(packageJson.version).toBe(manifest.version)
+    })
+
+    it('names Books as a dependency by slug', () => {
+        expect(manifest.dependencies).toEqual(['books'])
+    })
+
+    // Packages never import each other: Books is reached through the
+    // PocketBase API. A package dependency on Books would also break an
+    // assembly without Books, which is how CI assembles this package.
+    it('does not depend on another feature package', () => {
+        const deps = {
+            ...packageJson.dependencies,
+            ...packageJson.peerDependencies,
+            ...packageJson.devDependencies,
+        }
+        const members = Object.keys(deps).filter(name => name.startsWith('@tinycld/'))
+        expect(members).toEqual(['@tinycld/package-scripts'])
+    })
+
+    it.each([
+        'routes',
+        'publicRoutes',
+        'nav',
+        'server',
+        'migrations',
+        'collections',
+    ])('declares no %s', field => {
+        expect(field in manifest).toBe(false)
+    })
+})
