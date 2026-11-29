@@ -9,8 +9,11 @@ import (
 func TestRegisterAddsTheGroupUnderThePackageSlug(t *testing.T) {
 	root := newTestRoot(nil)
 	group, _, err := root.Find([]string{groupName})
-	if err != nil || group.Name() != "books-quickbooks-import" {
-		t.Fatalf("group = %v, err = %v; want the books-quickbooks-import group", group.Name(), err)
+	if err != nil || group == nil {
+		t.Fatalf("the books-quickbooks-import group was not found: err = %v", err)
+	}
+	if group.Name() != "books-quickbooks-import" {
+		t.Fatalf("group = %q, want the books-quickbooks-import group", group.Name())
 	}
 	if group.Short == "" {
 		t.Error("the group has no summary for `tinycld --help`")
@@ -20,8 +23,11 @@ func TestRegisterAddsTheGroupUnderThePackageSlug(t *testing.T) {
 func TestTheShortAliasReachesTheGroup(t *testing.T) {
 	root := newTestRoot(nil)
 	group, _, err := root.Find([]string{"qb-import"})
-	if err != nil || group.Name() != groupName {
-		t.Fatalf("`tinycld qb-import` found %q, err = %v", group.Name(), err)
+	if err != nil || group == nil {
+		t.Fatalf("`tinycld qb-import` was not found: err = %v", err)
+	}
+	if group.Name() != groupName {
+		t.Fatalf("`tinycld qb-import` found %q, want %q", group.Name(), groupName)
 	}
 }
 
