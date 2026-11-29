@@ -90,10 +90,20 @@ func TestPlanCutover_SecondRunImportsNothing(t *testing.T) {
 	memo, _ := orders[0].order["memo"].(string)
 	second := testSnapshotFrom(t, first)
 	second.Vendors = snap.Vendors
-	second.OpeningBalanceDate = testDate
-	second.IncomeExpensesEntry = true
+	// The first run's own entries, both posted: the income and expense rows
+	// are skipped by their own entry, not by the opening entry.
+	second.OpeningBalanceID, second.OpeningBalanceStatus, second.OpeningBalanceMemo, second.OpeningBalanceDate = "abc", "posted", testOpeningMemo, testDate
+	second.IncomeExpensesID, second.IncomeExpensesStatus, second.IncomeExpensesEntry = "def", "posted", true
 	second.PurchaseOrders = []api.SnapshotOrder{{Vendor: testCutoverVendor, Memo: memo}}
 	resp := testPlan(t, second, files...)
+	// Spec line 87: every row of every kind is Skipped as existing.
+	for _, k := range resp.Kinds {
+		for _, row := range k.Rows {
+			if row.Status != api.StatusSkipped {
+				t.Errorf("%s row %d (%s): status %q, reason %q; want skipped", k.Kind, row.Row, row.Name, row.Status, row.Reason)
+			}
+		}
+	}
 	if resp.ReadyTotal != 0 {
 		t.Errorf("ReadyTotal = %d, want 0", resp.ReadyTotal)
 	}

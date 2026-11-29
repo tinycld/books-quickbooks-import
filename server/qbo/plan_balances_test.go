@@ -18,6 +18,7 @@ const (
 	testIncomeMemo     = "QuickBooks import: income and expenses through 2026-11-29"
 	testOBE            = "snapobe00000001"
 	testExistsReason   = "Books has opening balances already"
+	testIncomeExists   = "the income and expenses entry exists already"
 	testNotBrought     = "income and expenses are not brought"
 	testEarlierRunText = "Written by an earlier run: the entry is posted now."
 )
@@ -612,7 +613,7 @@ func TestPlanBalances_ExistingEntries(t *testing.T) {
 		k := testKind(t, resp, "balances")
 		for _, r := range rows {
 			if !testBalanceSheetTypes[r.typ] {
-				testStatus(t, k, r.row, api.StatusSkipped, "already exists")
+				testStatus(t, k, r.row, api.StatusSkipped, testIncomeExists)
 			}
 		}
 		testCheckEntry(t, testOneEntry(t, resp, "balances"))
@@ -879,8 +880,9 @@ func TestPlanBalances_EarlierDraft(t *testing.T) {
 		what string
 		snap api.Snapshot
 	}{
+		// A posted entry of an earlier run is the import's own: its income and
+		// expense rows are planned (TestPlanBalances_IncomeExpensesByOwnState).
 		{"a draft with another memo", api.Snapshot{OpeningBalanceID: "abc", OpeningBalanceStatus: "draft", OpeningBalanceMemo: "Typed in Books", OpeningBalanceDate: testDate}},
-		{"a posted entry of an earlier run", api.Snapshot{OpeningBalanceID: "abc", OpeningBalanceStatus: "posted", OpeningBalanceMemo: testOpeningMemo, OpeningBalanceDate: testDate}},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			resp := testPlan(t, c.snap, files()...)
@@ -895,6 +897,194 @@ func TestPlanBalances_EarlierDraft(t *testing.T) {
 			}
 		})
 	}
+}
+
+// testPlannedIncome checks that the plan creates the income and expenses
+// entry of the real set and posts it: the body, one line for each income and
+// expense row with an amount, the Opening Balance Equity line that balances
+// it, and the post group with the count of its Ready rows.
+func testPlannedIncome(t *testing.T, resp api.PlanResponse, rows []testRealRow) {
+	t.Helper()
+	k := testKind(t, resp, "balances")
+	for _, r := range rows {
+		if !testBalanceSheetTypes[r.typ] && r.net != 0 {
+			testStatus(t, k, r.row, api.StatusReady, "")
+		}
+	}
+	e := testOneEntry(t, resp, api.KindIncomeExpenses)
+	want := map[string]any{"origin": "manual", "memo": testIncomeMemo, "date": testDate, "status": "draft", "doc_type": "journal"}
+	for key, w := range want {
+		if e.entry[key] != w {
+			t.Errorf("income and expenses entry %s = %v, want %v", key, e.entry[key], w)
+		}
+	}
+	lines := testCheckEntry(t, e)
+	obe := testAccountID(t, rows, "Opening Balance Equity")
+	var sum int64
+	n := 1
+	for _, r := range rows {
+		if testBalanceSheetTypes[r.typ] || r.net == 0 {
+			continue
+		}
+		n++
+		sum += r.net
+		if line, ok := lines[r.id]; !ok {
+			t.Errorf("no line for %s (row %d)", r.name, r.row)
+		} else if got := testNet(t, line); got != r.net {
+			t.Errorf("line of %s: net %d, want the file's %d", r.name, got, r.net)
+		}
+	}
+	if len(lines) != n {
+		t.Errorf("%d lines, want %d (the income and expense rows and Opening Balance Equity)", len(lines), n)
+	}
+	if got := testNet(t, lines[obe]); got != -sum {
+		t.Errorf("Opening Balance Equity line net %d, want %d", got, -sum)
+	}
+	post := []api.RecordWrite{{Op: api.OpUpdate, Collection: "books_journal_entries", ID: e.id, Body: testPostedBody}}
+	got := make([]api.RecordWrite, len(e.post.Writes))
+	for j, w := range e.post.Writes {
+		got[j] = api.RecordWrite{Op: w.Op, Collection: w.Collection, ID: w.ID, Body: w.Body}
+	}
+	if e.post.Kind != api.KindIncomeExpenses || !reflect.DeepEqual(got, post) {
+		t.Errorf("the group after the creates: kind %s, writes %+v; want the one update %+v", e.post.Kind, got, post)
+	}
+	if want := []api.KindCount{{Kind: api.KindIncomeExpenses, Rows: testReadyCount(t, k, rows, false)}}; !reflect.DeepEqual(e.post.Done, want) {
+		t.Errorf("Done of the post group %+v, want %+v", e.post.Done, want)
+	}
+}
+
+// testNoGroup fails when the plan has a write group of the kind.
+func testNoGroup(t *testing.T, resp api.PlanResponse, kind string) {
+	t.Helper()
+	for _, g := range resp.Writes {
+		if g.Kind == kind {
+			t.Errorf("a %s group %+v, want none", kind, g)
+		}
+	}
+}
+
+// The income and expense rows are planned by the state of their own entry
+// (human, 2026-11-29): an opening balance entry of the import (its memo and the
+// Starting date) does not skip them, one that the import did not make does.
+func TestPlanBalances_IncomeExpensesByOwnState(t *testing.T) {
+	files := func() []File { return testRealSet(t, "testdrive-trial-balance.csv") }
+	ownPosted := api.Snapshot{OpeningBalanceID: "abc", OpeningBalanceStatus: "posted", OpeningBalanceMemo: testOpeningMemo, OpeningBalanceDate: testDate}
+	t.Run("the import's posted opening entry and no income and expenses entry", func(t *testing.T) {
+		resp := testPlan(t, ownPosted, files()...)
+		rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
+		k := testKind(t, resp, "balances")
+		for _, r := range rows {
+			if testBalanceSheetTypes[r.typ] {
+				testStatus(t, k, r.row, api.StatusSkipped, testExistsReason)
+			}
+		}
+		testPlannedIncome(t, resp, rows)
+		testNoGroup(t, resp, "balances")
+		const note = "Opening balances exist in Books (as of 2026-11-29). The import leaves them."
+		if n := testHasNote(resp, note); n != 1 {
+			t.Errorf("note %q %d times, want once; notes %q", note, n, resp.Notes)
+		}
+	})
+	t.Run("the import's draft of the Starting date and no income and expenses entry", func(t *testing.T) {
+		snap := ownPosted
+		snap.OpeningBalanceStatus = "draft"
+		resp := testPlan(t, snap, files()...)
+		testPlannedIncome(t, resp, testRealBalances(t, resp, "testdrive-trial-balance.csv"))
+	})
+	t.Run("the import's posted opening entry with the switch off", func(t *testing.T) {
+		resp := testPlanFull(t, testDate, false, ownPosted, files()...)
+		k := testKind(t, resp, "balances")
+		for _, r := range testRealBalances(t, resp, "testdrive-trial-balance.csv") {
+			if !testBalanceSheetTypes[r.typ] {
+				testStatus(t, k, r.row, api.StatusSkipped, testNotBrought)
+			}
+		}
+		testNoGroup(t, resp, api.KindIncomeExpenses)
+	})
+	for _, c := range []struct {
+		what   string
+		snap   api.Snapshot
+		reason string
+	}{
+		{"the import's posted opening entry and the income and expenses entry", func() api.Snapshot {
+			s := ownPosted
+			s.IncomeExpensesID, s.IncomeExpensesStatus, s.IncomeExpensesEntry = "def", "posted", true
+			return s
+		}(), testIncomeExists},
+		{"an opening entry made by hand and the income and expenses entry", api.Snapshot{
+			OpeningBalanceID: "abc", OpeningBalanceStatus: "posted", OpeningBalanceMemo: "Typed in Books", OpeningBalanceDate: testDate,
+			IncomeExpensesID: "def", IncomeExpensesStatus: "posted", IncomeExpensesEntry: true,
+		}, testIncomeExists},
+		{"an opening entry made by hand", api.Snapshot{
+			OpeningBalanceID: "abc", OpeningBalanceStatus: "posted", OpeningBalanceMemo: "Typed in Books", OpeningBalanceDate: testDate,
+		}, testExistsReason},
+		{"the import memo with another date", api.Snapshot{
+			OpeningBalanceID: "abc", OpeningBalanceStatus: "posted", OpeningBalanceMemo: testOpeningMemo, OpeningBalanceDate: "2026-11-28",
+		}, testExistsReason},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			resp := testPlan(t, c.snap, files()...)
+			k := testKind(t, resp, "balances")
+			pl := 0
+			for _, r := range testRealBalances(t, resp, "testdrive-trial-balance.csv") {
+				if testBalanceSheetTypes[r.typ] {
+					testStatus(t, k, r.row, api.StatusSkipped, testExistsReason)
+					continue
+				}
+				pl++
+				testStatus(t, k, r.row, api.StatusSkipped, c.reason)
+			}
+			if pl == 0 {
+				t.Fatal("no income or expense row")
+			}
+			testNoGroup(t, resp, "balances")
+			testNoGroup(t, resp, api.KindIncomeExpenses)
+		})
+	}
+	t.Run("rows of the built case", func(t *testing.T) {
+		snap := testBalanceSnapshot()
+		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "posted", testOpeningMemo, testDate
+		resp := testPlan(t, snap, testBalancesFile(t, "Nov 29, 2026",
+			[3]string{"QBO case Checking", "100.00", ""},
+			[3]string{"QBO case Sales", "", "100.00"},
+			[3]string{"QBO case Nowhere", "5.00", ""},
+		))
+		k := testKind(t, resp, "balances")
+		testStatus(t, k, 6, api.StatusSkipped, testExistsReason)
+		testStatus(t, k, 7, api.StatusReady, "")
+		testStatus(t, k, 8, api.StatusSkipped, testExistsReason)
+		lines := testCheckEntry(t, testOneEntry(t, resp, api.KindIncomeExpenses))
+		if got := testNet(t, lines["snapsales000001"]); got != -10000 {
+			t.Errorf("Sales line net %d, want -10000", got)
+		}
+		if got := testNet(t, lines[testOBE]); got != 10000 {
+			t.Errorf("Opening Balance Equity line net %d, want 10000", got)
+		}
+		if len(lines) != 2 {
+			t.Errorf("%d lines, want 2 (Sales, Opening Balance Equity)", len(lines))
+		}
+		testNoGroup(t, resp, "balances")
+	})
+	t.Run("no Opening Balance Equity account", func(t *testing.T) {
+		var accounts []api.SnapshotAccount
+		for _, a := range testBalanceAccounts {
+			if a.DetailType != "opening_balance_equity" {
+				accounts = append(accounts, a)
+			}
+		}
+		snap := api.Snapshot{Accounts: accounts}
+		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "posted", testOpeningMemo, testDate
+		resp := testPlan(t, snap, testBalancesFile(t, "Nov 29, 2026",
+			[3]string{"QBO case Checking", "100.00", ""},
+			[3]string{"QBO case Sales", "", "100.00"},
+		))
+		k := testKind(t, resp, "balances")
+		testStatus(t, k, 6, api.StatusSkipped, testExistsReason)
+		testStatus(t, k, 7, api.StatusError, "No Opening Balance Equity account.")
+		if len(resp.Writes) != 0 {
+			t.Errorf("%d groups, want none", len(resp.Writes))
+		}
+	})
 }
 
 // testManyBanks is a snapshot of n bank accounts and Opening Balance Equity,

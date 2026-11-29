@@ -529,6 +529,153 @@ func TestPlanProducts_InventoryRows(t *testing.T) {
 	})
 }
 
+// When Books has an opening balance entry, posted or draft, of any memo and
+// date, no item gets opening stock (human, 2026-11-29): Books posts opening
+// stock against Opening Balance Equity, which the entry already holds.
+func TestPlanProducts_OpeningBalancesInBooks(t *testing.T) {
+	const refused = "Books has opening balances already. Import inventory in the same run as the trial balance."
+	entries := []struct {
+		what string
+		snap func(s *api.Snapshot)
+	}{
+		{"an opening entry of another date", func(s *api.Snapshot) { s.OpeningBalanceDate = "2026-01-01" }},
+		{"the import's posted entry", func(s *api.Snapshot) {
+			s.OpeningBalanceID, s.OpeningBalanceStatus, s.OpeningBalanceMemo, s.OpeningBalanceDate = "abc", "posted", "QuickBooks import: opening balances", testDate
+		}},
+		{"the import's draft of the Starting date", func(s *api.Snapshot) {
+			s.OpeningBalanceID, s.OpeningBalanceStatus, s.OpeningBalanceMemo, s.OpeningBalanceDate = "abc", "draft", "QuickBooks import: opening balances", testDate
+		}},
+		{"a draft made by hand", func(s *api.Snapshot) {
+			s.OpeningBalanceID, s.OpeningBalanceStatus, s.OpeningBalanceMemo, s.OpeningBalanceDate = "abc", "draft", "Typed in Books", testDate
+		}},
+	}
+	item := testProduct{name: "QBO case Widget", quantity: "3", typ: "Inventory", cost: "8.00",
+		income: "QBO case Sales", expense: "QBO case COGS", asset: "QBO case Stock asset"}
+	service := testProduct{name: "QBO case Labor", typ: "Service", price: "40.00", income: "QBO case Sales"}
+	// noStockNotes fails on a note that only a stocked item gives.
+	noStockNotes := func(t *testing.T, resp api.PlanResponse) {
+		t.Helper()
+		for _, n := range resp.Notes {
+			if n == testNoValuationNote || strings.HasPrefix(n, "Importing inventory locks the costing method") {
+				t.Errorf("note %q, want none: no item is stocked", n)
+			}
+		}
+	}
+	for _, e := range entries {
+		t.Run(e.what+", with an Inventory value file", func(t *testing.T) {
+			var openingValues map[string]int64
+			testProbe(t, func(r *run) {
+				openingValues = map[string]int64{}
+				for id, v := range r.openingValues {
+					openingValues[id] = v
+				}
+			})
+			snap := testProductSnapshot()
+			snap.CostingLocked = false
+			snap.Products = []api.SnapshotProduct{{ID: "snapoldprod0001", Name: "QBO case Old", Type: "inventory"}}
+			e.snap(&snap)
+			withoutEntry := testPlan(t, testProductSnapshot(), testProductsFile(t, item, service))
+			resp := testPlan(t, snap,
+				testProductsFile(t, item, service),
+				testInventoryFile(t,
+					[3]string{"QBO case Widget", "3", "24.00"},
+					[3]string{"QBO case Ghost", "1", "5.00"},
+					[3]string{"QBO case Old", "2", "10.00"},
+				),
+			)
+			inv := testKind(t, resp, "inventory")
+			for _, row := range []int{5, 6} {
+				testStatus(t, inv, row, api.StatusError, refused)
+			}
+			// QBO case Old is in Books: it gets no stock in any case, so the
+			// refusal does not reach it (spec line 87).
+			testStatus(t, inv, 7, api.StatusSkipped, "already exists")
+			products := testKind(t, resp, "products")
+			got := testRow(t, products, 2)
+			if got.Status != api.StatusReady || !strings.Contains(got.Detail, refused) {
+				t.Errorf("the item: status %q, detail %q; want ready, %q", got.Status, got.Detail, refused)
+			}
+			_, b := testWriteOf(t, resp, "products", 2)
+			testNoKeys(t, "the item", b, "opening_quantity", "opening_value", "opening_date")
+			if !reflect.DeepEqual(testRow(t, products, 3), testRow(t, testKind(t, withoutEntry, "products"), 3)) {
+				t.Errorf("the service row %+v differs from the plan without an opening entry", testRow(t, products, 3))
+			}
+			if _, sb := testWriteOf(t, resp, "products", 3); sb["type"] != "service" {
+				t.Errorf("the service body %v, want type service", sb)
+			}
+			noStockNotes(t, resp)
+			if openingValues["snapstock000001"] != 0 {
+				t.Errorf("openingValues[QBO case Stock asset] = %d, want 0: no item is stocked", openingValues["snapstock000001"])
+			}
+		})
+	}
+	t.Run("without an Inventory value file", func(t *testing.T) {
+		snap := testProductSnapshot()
+		snap.CostingLocked = false
+		snap.OpeningBalanceDate = "2026-01-01"
+		resp := testPlan(t, snap, testProductsFile(t, item))
+		got := testRow(t, testKind(t, resp, "products"), 2)
+		if got.Status != api.StatusReady || !strings.Contains(got.Detail, refused) {
+			t.Errorf("the item: status %q, detail %q; want ready, %q", got.Status, got.Detail, refused)
+		}
+		_, b := testWriteOf(t, resp, "products", 2)
+		testNoKeys(t, "the item", b, "opening_quantity", "opening_value", "opening_date")
+		noStockNotes(t, resp)
+	})
+	t.Run("an Inventory item with quantity 0 and no Inventory value file", func(t *testing.T) {
+		snap := testProductSnapshot()
+		snap.OpeningBalanceDate = "2026-01-01"
+		empty := item
+		empty.quantity = "0"
+		resp := testPlan(t, snap, testProductsFile(t, empty))
+		got := testRow(t, testKind(t, resp, "products"), 2)
+		if got.Status != api.StatusReady || got.Detail != refused {
+			t.Errorf("the item: status %q, detail %q; want ready, %q", got.Status, got.Detail, refused)
+		}
+	})
+	t.Run("a run after a stopped run", func(t *testing.T) {
+		// The stopped run wrote the products with their stock and the
+		// import's own opening draft of the Starting date.
+		snap := testProductSnapshot()
+		snap.Products = []api.SnapshotProduct{
+			{ID: "snapwidget00001", Name: "QBO case Widget", Type: "inventory", OpeningValue: 2400, AssetAccount: "snapstock000001"},
+			{ID: "snaplabor000001", Name: "QBO case Labor", Type: "service"},
+			{ID: "snapoldprod0001", Name: "QBO case Old", Type: "inventory", OpeningValue: 1000, AssetAccount: "snapstock000001"},
+		}
+		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "draft", testOpeningMemo, testDate
+		resp := testPlan(t, snap,
+			testProductsFile(t, item, service),
+			testInventoryFile(t,
+				[3]string{"QBO case Widget", "3", "24.00"},
+				[3]string{"QBO case Old", "2", "10.00"},
+			),
+		)
+		inv := testKind(t, resp, "inventory")
+		testStatus(t, inv, 5, api.StatusSkipped, "already exists")
+		testStatus(t, inv, 6, api.StatusSkipped, "already exists")
+		for _, k := range resp.Kinds {
+			for _, row := range k.Rows {
+				if row.Status == api.StatusError {
+					t.Errorf("%s row %d (%s): error %q, want no error", k.Kind, row.Row, row.Name, row.Reason)
+				}
+			}
+		}
+		if len(testWrites(resp, "products")) != 0 {
+			t.Errorf("product writes %+v, want none", testWrites(resp, "products"))
+		}
+	})
+	t.Run("a date rule comes first", func(t *testing.T) {
+		snap := testProductSnapshot()
+		snap.OpeningBalanceDate, snap.CloseDate = "2026-01-01", testDate
+		resp := testPlan(t, snap, testProductsFile(t, item), testInventoryFile(t, [3]string{"QBO case Widget", "3", "24.00"}))
+		testStatus(t, testKind(t, resp, "inventory"), 5, api.StatusError, "The books are closed through 2026-11-29.")
+		got := testRow(t, testKind(t, resp, "products"), 2)
+		if got.Status != api.StatusReady || got.Detail != "No opening stock: the books are closed through 2026-11-29." {
+			t.Errorf("the item: status %q, detail %q; want ready, the close date detail", got.Status, got.Detail)
+		}
+	})
+}
+
 // An account that is an Error row of the accounts file is not found by its
 // leaf name in another account: the product row is an Error that names it.
 func TestPlanProducts_AccountInAnErrorRow(t *testing.T) {

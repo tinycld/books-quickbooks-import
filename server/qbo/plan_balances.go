@@ -20,6 +20,7 @@ const (
 	memoIncomeF         = "QuickBooks import: income and expenses through %s"
 	postedBody          = `{"revision":2,"status":"posted"}`
 	reasonOpeningExists = "Books has opening balances already"
+	reasonIncomeExists  = "the income and expenses entry exists already"
 	reasonNotBrought    = "income and expenses are not brought"
 	reasonNoBalance     = "no balance"
 	detailEarlierRun    = "Written by an earlier run: the entry is posted now."
@@ -80,20 +81,18 @@ func planBalances(r *run) {
 		return
 	}
 	snap := r.req.Snapshot
-	// A draft of the import for another Starting date is not this run's: it
-	// is opening balances that Books has already.
-	openingDraft := snap.OpeningBalanceID != "" && snap.OpeningBalanceStatus == "draft" &&
-		snap.OpeningBalanceMemo == memoOpening && snap.OpeningBalanceDate == r.req.Date
-	openingExists := !openingDraft && (snap.OpeningBalanceID != "" || snap.OpeningBalanceDate != "")
+	// The import's own opening entry has its memo and this Starting date. An
+	// import entry of another Starting date is not this run's: it is opening
+	// balances that Books has already, and its income and expenses entry, if
+	// any, has another memo that the snapshot does not see.
+	ownOpening := snap.OpeningBalanceID != "" && snap.OpeningBalanceMemo == memoOpening && snap.OpeningBalanceDate == r.req.Date
+	openingDraft := ownOpening && snap.OpeningBalanceStatus == "draft"
+	openingExists := !openingDraft && r.booksHasOpeningEntry()
 	// With the switch off the run leaves an income and expenses draft as it
 	// is.
 	incomeDraft := r.req.IncomeAndExpenses && snap.IncomeExpensesID != "" && snap.IncomeExpensesStatus == "draft"
 	if openingExists {
 		r.note(fmt.Sprintf(noteOpeningExistsF, snap.OpeningBalanceDate))
-		if !incomeDraft {
-			setRows(rows, api.StatusSkipped, reasonOpeningExists, "")
-			return
-		}
 	}
 
 	opening := &entryPart{kind: "balances", origin: "opening_balance", memo: memoOpening}
@@ -124,7 +123,11 @@ func planBalances(r *run) {
 	case incomeDraft:
 		income.existingDraft = snap.IncomeExpensesID
 	case snap.IncomeExpensesEntry:
-		income.skip = reasonExists
+		income.skip = reasonIncomeExists
+	case openingExists && !ownOpening:
+		// The opening entry that Books has already may hold the income and
+		// expenses too; only after the import's own entry are they planned.
+		income.skip = reasonOpeningExists
 	}
 
 	planned := []*entryPart{}
@@ -158,6 +161,13 @@ func planBalances(r *run) {
 			r.planEntry(part, obe)
 		}
 	}
+}
+
+// booksHasOpeningEntry is true when Books has an opening balance entry,
+// posted or draft, of any memo and date.
+func (r *run) booksHasOpeningEntry() bool {
+	snap := r.req.Snapshot
+	return snap.OpeningBalanceID != "" || snap.OpeningBalanceDate != ""
 }
 
 // readyRows is the Ready rows of rows, in file order.

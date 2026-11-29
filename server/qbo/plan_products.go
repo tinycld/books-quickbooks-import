@@ -49,6 +49,10 @@ const (
 	detailValueOver     = "No opening stock: the value is over the Books limit."
 	detailInvFileErrors = "No opening stock: the inventory file has errors."
 	detailClosedF       = "No opening stock: the books are closed through %s."
+	// msgOpeningStockRefused is the reason of each Inventory value row of an
+	// item not in Books and the detail of each Ready Inventory item when Books
+	// has an opening balance entry.
+	msgOpeningStockRefused = "Books has opening balances already. Import inventory in the same run as the trial balance."
 )
 
 var detailSKUTooLong = fmt.Sprintf("SKU not imported: it is over %d characters.", maxSKULength)
@@ -126,7 +130,9 @@ func planProducts(r *run) {
 			continue
 		}
 		if p.typ == "inventory" && noStock != "" {
-			if hasInventory || p.quantity != 0 {
+			// The opening-entry refusal names every Inventory item; a date
+			// rule names only an item that has stock to refuse.
+			if noStock == msgOpeningStockRefused || hasInventory || p.quantity != 0 {
 				p.details = append(p.details, noStock)
 			}
 		} else if p.typ == "inventory" {
@@ -175,8 +181,11 @@ func planProducts(r *run) {
 // inventoryDateRule applies the date rules of the starting date to the
 // opening stock: when the Inventory value file is not as of the starting
 // date, or the books are closed through it, every Inventory value row is an
-// Error with that reason. It answers the detail of an Inventory item that
-// then gets no opening stock, or "" when the stock may be imported.
+// Error with that reason. Else, when Books has an opening balance entry, an
+// Inventory value row of a product in Books is Skipped as existing and every
+// other row is an Error with msgOpeningStockRefused. It answers the detail of
+// an Inventory item that then gets no opening stock, or "" when the stock may
+// be imported.
 func inventoryDateRule(r *run, s sheet, hasInventory bool, invRows []*inventoryRow) string {
 	asOf := ""
 	if hasInventory {
@@ -184,12 +193,27 @@ func inventoryDateRule(r *run, s sheet, hasInventory bool, invRows []*inventoryR
 	}
 	problem := r.dateProblem(asOf)
 	if problem == "" {
-		return ""
+		if !r.booksHasOpeningEntry() {
+			return ""
+		}
+		// Books posts opening stock against Opening Balance Equity
+		// (../books/server/stock_posting.go), and the opening entry in Books
+		// holds the inventory amount already.
+		problem = msgOpeningStockRefused
 	}
 	for _, inv := range invRows {
+		// A product in Books gets no stock from this run, so its row would
+		// not count the inventory twice.
+		if problem == msgOpeningStockRefused && inventoryInBooks(r, inv) {
+			inv.status, inv.reason = api.StatusSkipped, reasonExists
+			continue
+		}
 		inv.status, inv.reason = api.StatusError, problem
 	}
-	if r.closedProblem() != "" {
+	switch {
+	case problem == msgOpeningStockRefused:
+		return msgOpeningStockRefused
+	case r.closedProblem() != "":
 		return fmt.Sprintf(detailClosedF, r.req.Snapshot.CloseDate)
 	}
 	return detailInvFileErrors
@@ -553,17 +577,20 @@ func finishInventoryRow(r *run, inv *inventoryRow) {
 	if inv.status != "" {
 		return
 	}
-	if p := inv.product; p != nil {
-		if p.status == api.StatusSkipped && p.reason == reasonExists {
-			inv.status, inv.reason = api.StatusSkipped, reasonExists
-			return
-		}
-		inv.status, inv.reason = api.StatusError, fmt.Sprintf(msgNoInventoryItemF, inv.name)
-		return
-	}
-	if _, typ, ok := r.productByName(inv.name); ok && typ == "inventory" {
+	if inventoryInBooks(r, inv) {
 		inv.status, inv.reason = api.StatusSkipped, reasonExists
 		return
 	}
 	inv.status, inv.reason = api.StatusError, fmt.Sprintf(msgNoInventoryItemF, inv.name)
+}
+
+// inventoryInBooks answers whether the item of an Inventory value row is in
+// Books: its products row is Skipped as existing, or, with no products row,
+// Books has an Inventory product of that name.
+func inventoryInBooks(r *run, inv *inventoryRow) bool {
+	if p := inv.product; p != nil {
+		return p.status == api.StatusSkipped && p.reason == reasonExists
+	}
+	_, typ, ok := r.productByName(inv.name)
+	return ok && typ == "inventory"
 }
