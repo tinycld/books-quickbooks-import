@@ -26,5 +26,7 @@ const groupName = "books-quickbooks-import"
 func Register(root *cobra.Command, _ *client.Client) {
 	group := newGroup(groupName, "Import QuickBooks data into Books")
 	group.Aliases = []string{"qb-import"}
+	group.AddCommand(newSourcesCmd())
+	group.AddCommand(newSchemaCmd(group))
 	root.AddCommand(group)
 }

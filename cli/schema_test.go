@@ -1,0 +1,156 @@
+package cli
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+
+	"tinycld.org/cli/exitcode"
+)
+
+func schemaOf(t *testing.T, args ...string) schemaDoc {
+	t.Helper()
+	out, _, err := runCmd(t, nil, "", append([]string{groupName, "schema"}, args...)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc schemaDoc
+	if jsonErr := json.Unmarshal([]byte(out), &doc); jsonErr != nil {
+		t.Fatalf("stdout is not one JSON document: %v\n%s", jsonErr, out)
+	}
+	return doc
+}
+
+// A command without a schema is a command an agent cannot call safely. Every
+// command that runs (every leaf of the group) must be in `schema`.
+func TestEveryCommandHasASchema(t *testing.T) {
+	root := newTestRoot(nil)
+	group, _, _ := root.Find([]string{groupName})
+	listed := map[string]bool{}
+	for _, spec := range allSpecs(group) {
+		listed[spec.Command] = true
+	}
+	var walk func(cmd *cobra.Command)
+	walk = func(cmd *cobra.Command) {
+		subs := 0
+		for _, sub := range cmd.Commands() {
+			if sub.Name() == "help" || sub.Name() == "completion" {
+				continue
+			}
+			subs++
+			walk(sub)
+		}
+		if subs == 0 && !listed[cmd.CommandPath()] {
+			t.Errorf("%q has no schema: build it with newCommand", cmd.CommandPath())
+		}
+	}
+	walk(group)
+}
+
+func TestSchemaOfEverything(t *testing.T) {
+	doc := schemaOf(t)
+	commands := []string{}
+	for _, spec := range doc.Commands {
+		commands = append(commands, spec.Command)
+		if len(spec.Output) == 0 || string(spec.Output) == "null" {
+			t.Errorf("%s has no output schema", spec.Command)
+		}
+	}
+	want := "tinycld books-quickbooks-import schema, tinycld books-quickbooks-import sources"
+	if got := strings.Join(commands, ", "); got != want {
+		t.Errorf("commands = %s\nwant       %s", got, want)
+	}
+	if len(doc.Conventions.ExitCodes) != 8 {
+		t.Errorf("exit codes = %d entries, want the 8 of tinycld.org/cli/exitcode", len(doc.Conventions.ExitCodes))
+	}
+	for _, code := range doc.Conventions.ExitCodes {
+		if code.Name != exitcode.Name(code.Code) || code.Meaning == "" {
+			t.Errorf("exit code %d = %+v, want the name of exitcode.Name and a meaning", code.Code, code)
+		}
+	}
+	flags := []string{}
+	for _, f := range doc.Conventions.GlobalFlags {
+		flags = append(flags, f.Name)
+	}
+	for _, name := range []string{"--json", "--output", "--quiet", "--yes"} {
+		if !strings.Contains(strings.Join(flags, " "), name) {
+			t.Errorf("global flags = %v, want %s among them", flags, name)
+		}
+	}
+	if doc.Conventions.Output == "" || doc.Conventions.Input == "" || doc.Conventions.Errors == "" {
+		t.Errorf("the conventions must describe output, input and errors: %+v", doc.Conventions)
+	}
+}
+
+// The error schema must be the document a failed command prints.
+func TestErrorSchemaNamesTheFieldsOfTheErrorDocument(t *testing.T) {
+	body := errorSchema["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)
+	printed, _ := json.Marshal(errorBody{Status: 1, Fields: map[string]fieldError{"f": {}}})
+	var keys map[string]any
+	if err := json.Unmarshal(printed, &keys); err != nil {
+		t.Fatal(err)
+	}
+	for key := range keys {
+		if _, ok := body[key]; !ok {
+			t.Errorf("the error document has %q, the error schema does not", key)
+		}
+	}
+	if len(body) != len(keys) {
+		t.Errorf("error schema has %d properties, the error document %d", len(body), len(keys))
+	}
+}
+
+func TestSchemaOfOneCommand(t *testing.T) {
+	out, _, err := runCmd(t, nil, "", groupName, "schema", "sources")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec commandSpec
+	if jsonErr := json.Unmarshal([]byte(out), &spec); jsonErr != nil {
+		t.Fatalf("stdout is not one JSON document: %v\n%s", jsonErr, out)
+	}
+	if spec.Command != "tinycld books-quickbooks-import sources" || len(spec.Args) != 0 || string(spec.Input) != "null" {
+		t.Errorf("spec = %+v", spec)
+	}
+	if !strings.Contains(string(spec.Output), `"sources"`) {
+		t.Errorf("output schema = %s, want the sources property", spec.Output)
+	}
+}
+
+// The command path is the group's own name, also when the group was called by
+// its alias.
+func TestSchemaThroughTheAlias(t *testing.T) {
+	out, _, err := runCmd(t, nil, "", "qb-import", "schema", "sources")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `"command": "tinycld books-quickbooks-import sources"`) {
+		t.Errorf("stdout =\n%s", out)
+	}
+}
+
+// The document is for programs: JSON in every output mode.
+func TestSchemaPrintsJSONInEveryOutputMode(t *testing.T) {
+	for _, flags := range [][]string{{}, {"--json"}, {"--output", "csv"}} {
+		out, _, err := runCmd(t, nil, "", append([]string{groupName, "schema"}, flags...)...)
+		if err != nil || !json.Valid([]byte(out)) {
+			t.Errorf("%v: err = %v, stdout is not JSON:\n%s", flags, err, out)
+		}
+	}
+}
+
+func TestSchemaOfAnUnknownCommandIsAUsageError(t *testing.T) {
+	out, _, err := runCmd(t, nil, "", groupName, "schema", "import", "quickbooks-online", "--json")
+	if got := exitcode.Of(err); got != exitcode.Usage {
+		t.Fatalf("exit = %d, want 2; err: %v", got, err)
+	}
+	if !strings.Contains(err.Error(), `"tinycld books-quickbooks-import import quickbooks-online" is not a command`) {
+		t.Errorf("message = %v", err)
+	}
+	var doc errorDoc
+	if jsonErr := json.Unmarshal([]byte(out), &doc); jsonErr != nil || doc.Error.Code != "usage" {
+		t.Errorf("stdout must be the JSON error document with code usage: %v\n%s", jsonErr, out)
+	}
+}
