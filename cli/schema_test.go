@@ -102,6 +102,26 @@ func TestErrorSchemaNamesTheFieldsOfTheErrorDocument(t *testing.T) {
 	}
 }
 
+// Each entry of the error document's `fields` must have the keys the schema
+// describes for its items.
+func TestErrorSchemaNamesTheKeysOfEachFieldError(t *testing.T) {
+	fields := errorSchema["properties"].(map[string]any)["error"].(map[string]any)["properties"].(map[string]any)["fields"].(map[string]any)
+	described := fields["additionalProperties"].(map[string]any)["properties"].(map[string]any)
+	printed, _ := json.Marshal(fieldError{})
+	var keys map[string]any
+	if err := json.Unmarshal(printed, &keys); err != nil {
+		t.Fatal(err)
+	}
+	for key := range keys {
+		if _, ok := described[key]; !ok {
+			t.Errorf("a field error has %q, the error schema does not", key)
+		}
+	}
+	if len(described) != len(keys) {
+		t.Errorf("error schema describes %d field keys, a field error has %d", len(described), len(keys))
+	}
+}
+
 func TestSchemaOfOneCommand(t *testing.T) {
 	out, _, err := runCmd(t, nil, "", groupName, "schema", "sources")
 	if err != nil {

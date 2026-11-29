@@ -36,6 +36,18 @@ func TestSourcesIsAnEmptyArrayInTheScaffold(t *testing.T) {
 	}
 }
 
+// A nil list must print an empty array too: a later unit may assign one.
+func TestSourcesIsAnEmptyArrayWhenTheListIsNil(t *testing.T) {
+	withSources(t, nil)
+	out, _, err := runCmd(t, nil, "", groupName, "sources", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(strings.Fields(out), "") != `{"sources":[]}` {
+		t.Errorf("stdout = %s, want {\"sources\": []}", out)
+	}
+}
+
 func TestSourcesQuietPrintsNoNote(t *testing.T) {
 	_, errOut, err := runCmd(t, nil, "", groupName, "sources", "--json", "--quiet")
 	if err != nil || errOut != "" {

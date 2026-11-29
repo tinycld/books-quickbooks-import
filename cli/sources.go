@@ -56,13 +56,15 @@ func newSourcesCmd() *cobra.Command {
 		Short:  "List the kinds of QuickBooks data this version imports",
 		Output: sourcesSchema,
 	}, func(cmd *cobra.Command, _ []string, o output.Options, _ bool) error {
-		rows := make([][]string, len(sources))
-		for i, s := range sources {
+		// A nil list must still print [], never null: copy it into a non-nil slice.
+		list := append([]source{}, sources...)
+		rows := make([][]string, len(list))
+		for i, s := range list {
 			rows[i] = []string{s.ID, s.Name, strings.Join(s.Formats, ", "), strings.Join(s.Modes, ", ")}
 		}
-		if len(sources) == 0 {
+		if len(list) == 0 {
 			o.Info(cmd.ErrOrStderr(), "This version imports no QuickBooks data yet.")
 		}
-		return o.Write(cmd.OutOrStdout(), []string{"ID", "NAME", "FORMATS", "MODES"}, rows, sourcesDoc{Sources: sources})
+		return o.Write(cmd.OutOrStdout(), []string{"ID", "NAME", "FORMATS", "MODES"}, rows, sourcesDoc{Sources: list})
 	})
 }
