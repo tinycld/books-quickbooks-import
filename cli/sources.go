@@ -1,0 +1,70 @@
+package cli
+
+import (
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"tinycld.org/cli/output"
+)
+
+// source is one kind of QuickBooks data this version can import.
+type source struct {
+	// ID is the word the import commands take.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Formats are the file formats of the source, for example "csv".
+	Formats []string `json:"formats"`
+	// Modes are the import modes of the source: "cutover", "full-history".
+	Modes []string `json:"modes"`
+}
+
+type sourcesDoc struct {
+	Sources []source `json:"sources"`
+}
+
+// sources lists what this version imports. The unit that adds an import adds
+// its source here, so `sources` and the import commands cannot disagree.
+var sources = []source{}
+
+var sourcesSchema = map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"sources": map[string]any{
+			"type":        "array",
+			"description": "the kinds of QuickBooks data this version imports; empty when it imports none",
+			"items": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"id":      map[string]any{"type": "string", "description": "the word the import commands take"},
+					"name":    map[string]any{"type": "string"},
+					"formats": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+					"modes":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+				},
+				"required": []string{"id", "name", "formats", "modes"},
+			},
+		},
+	},
+	"required": []string{"sources"},
+}
+
+// newSourcesCmd is `tinycld books-quickbooks-import sources`. It asks the
+// server nothing: the list belongs to the tool's version.
+func newSourcesCmd() *cobra.Command {
+	return newCommand(commandDef{
+		Name:   "sources",
+		Short:  "List the kinds of QuickBooks data this version imports",
+		Output: sourcesSchema,
+	}, func(cmd *cobra.Command, _ []string, o output.Options, _ bool) error {
+		// A nil list must still print [], never null: copy it into a non-nil slice.
+		list := append([]source{}, sources...)
+		rows := make([][]string, len(list))
+		for i, s := range list {
+			rows[i] = []string{s.ID, s.Name, strings.Join(s.Formats, ", "), strings.Join(s.Modes, ", ")}
+		}
+		if len(list) == 0 {
+			o.Info(cmd.ErrOrStderr(), "This version imports no QuickBooks data yet.")
+		}
+		return o.Write(cmd.OutOrStdout(), []string{"ID", "NAME", "FORMATS", "MODES"}, rows, sourcesDoc{Sources: list})
+	})
+}

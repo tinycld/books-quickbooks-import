@@ -1,0 +1,21 @@
+{
+    "name": "@tinycld/books-quickbooks-import",
+    "version": "0.0.1",
+    "license": "AGPL-3.0-only",
+    "private": true,
+    "type": "module",
+    "description": "Import QuickBooks data into Books.",
+    "exports": {
+        "./package.json": "./package.json",
+        "./manifest": "./manifest.ts",
+        "./types": "./tinycld/books-quickbooks-import/types.ts"
+    },
+    "scripts": {
+        "typecheck": "tinycld-pkg typecheck",
+        "test": "tinycld-pkg test",
+        "check": "tinycld-pkg check"
+    },
+    "devDependencies": {
+        "@tinycld/package-scripts": "*"
+    }
+}

@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  PACKAGE: books-quickbooks-import
+
+jobs:
+  check:
+    name: Typecheck & Unit
+    runs-on: ubuntu-latest
+    # Without an explicit cap a hung job rides GitHub's 6-hour default.
+    timeout-minutes: 30
+    steps:
+      # This PR's code, checked out into the member slot.
+      - uses: actions/checkout@v5
+        with:
+          path: ws/${{ env.PACKAGE }}
+      # Pin a Node that satisfies bootstrap's engines.node (>=24) so the
+      # assemble step below doesn't depend on whatever ubuntu-latest ships.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Resolve sibling refs
+        id: sibling
+        run: |
+          # Work that spans core and this package lives on the SAME branch name
+          # in every repo. Assembling core from its default branch would build
+          # this PR against a core that lacks the branch's own APIs.
+          BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+          for repo in tinycld; do
+            if [ -n "$BRANCH" ] && \
+               git ls-remote --exit-code --heads "https://github.com/tinycld/$repo" "$BRANCH" >/dev/null 2>&1; then
+              echo "${repo}_ref=@$BRANCH" >> "$GITHUB_OUTPUT"
+              echo "$repo -> $BRANCH"
+            else
+              echo "${repo}_ref=" >> "$GITHUB_OUTPUT"
+              echo "$repo -> (default branch)"
+            fi
+          done
+      # Writes the workspace root and clones the tinycld member (app shell +
+      # core + package-scripts). This package's dir is already there and is
+      # skipped. Books is NOT assembled: the package imports no Books code, so
+      # it must check and build without it.
+      - name: Assemble workspace (tinycld + this package)
+        working-directory: ws
+        run: |
+          TINYCLD_REPO_BASE=https://github.com/tinycld \
+            npx @tinycld/bootstrap@latest --assemble-only \
+            --with "tinycld${{ steps.sibling.outputs.tinycld_ref }}"
+      # Switch to the version the assembled workspace pins.
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: ws/.node-version
+      # The CLI module (cli/) has real dependencies and commits cli/go.sum.
+      # The modules the install's schema generation downloads are core's
+      # graph, so the tinycld go.sum files join the cache key.
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: ws/tinycld/core/server/go.mod
+          cache-dependency-path: |
+            ws/books-quickbooks-import/cli/go.sum
+            ws/tinycld/server/go.sum
+            ws/tinycld/core/server/go.sum
+      - name: Enable corepack (pnpm)
+        run: corepack enable
+      - name: Install (workspace root)
+        working-directory: ws
+        run: pnpm install --no-frozen-lockfile
+      - name: Typecheck + unit
+        working-directory: ws/${{ env.PACKAGE }}
+        run: pnpm exec tinycld-pkg check
+      # The commands of cli/ are a Go module of their own; tinycld-pkg check
+      # runs no Go. The install writes cli/go.work; go mod download fills
+      # go.work.sum, which a workspace-mode build needs.
+      - name: Go CLI
+        working-directory: ws/${{ env.PACKAGE }}/cli
+        run: |
+          go mod download
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+      # go mod tidy ignores go.work, and tinycld.org/cli resolves only through
+      # its replace there, so this checks the part of tidy that can drift:
+      # each module the code imports is a direct requirement of go.mod.
+      - name: Go CLI requirements
+        working-directory: ws/${{ env.PACKAGE }}/cli
+        run: |
+          direct=$(go list -f '{{join .Imports "\n"}}{{"\n"}}{{join .TestImports "\n"}}' ./... | sort -u | xargs go list -f '{{if not .Standard}}{{.Module.Path}}{{end}}' | sort -u)
+          status=0
+          for m in $direct; do
+            if ! grep -qE "^[[:space:]]*(require[[:space:]]+)?${m}[[:space:]]+v[^[:space:]]+[[:space:]]*$" go.mod; then
+              echo "go.mod: $m is imported directly; require it without // indirect"
+              status=1
+            fi
+          done
+          exit $status

@@ -1,0 +1,14 @@
+{
+    // Relative, not the bare "@tinycld/core/…" specifier: Playwright and other
+    // tools resolve `extends` from this directory's own node_modules only, and
+    // under `nodeLinker: hoisted` the @tinycld/core link is in the workspace
+    // root's node_modules.
+    "extends": "../tinycld/core/tsconfig.package-base.json",
+    "compilerOptions": {
+        "paths": {
+            "~/tinycld/books-quickbooks-import/*": ["./tinycld/books-quickbooks-import/*"]
+        }
+    },
+    "include": ["tinycld/**/*.ts", "tinycld/**/*.tsx"],
+    "exclude": ["node_modules", "cli", "tests/**/*.spec.ts"]
+}
