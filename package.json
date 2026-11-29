@@ -8,11 +8,13 @@
     "exports": {
         "./package.json": "./package.json",
         "./manifest": "./manifest.ts",
-        "./types": "./tinycld/books-quickbooks-import/types.ts"
+        "./types": "./tinycld/books-quickbooks-import/types.ts",
+        "./screens/*": "./tinycld/books-quickbooks-import/screens/*.tsx"
     },
     "scripts": {
         "typecheck": "tinycld-pkg typecheck",
         "test": "tinycld-pkg test",
+        "test:e2e": "tinycld-pkg test:e2e",
         "check": "tinycld-pkg check"
     },
     "devDependencies": {

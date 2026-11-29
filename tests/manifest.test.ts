@@ -47,10 +47,17 @@ describe('books-quickbooks-import manifest', () => {
         expect(goMod.split('\n')[0]).toBe(`module ${manifest.cli.module}`)
     })
 
+    it('routes its screens directory', () => {
+        expect(manifest.routes).toEqual({ directory: 'screens' })
+    })
+
+    // No `nav`: the import has no rail entry. No `sidebar`: core docks a
+    // package sidebar only for a manifest that has one, and the screen's
+    // widths assume the whole content area.
     it.each([
-        'routes',
         'publicRoutes',
         'nav',
+        'sidebar',
         'server',
         'migrations',
         'collections',
