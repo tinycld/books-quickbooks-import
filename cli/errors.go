@@ -64,6 +64,10 @@ func report(cmd *cobra.Command, o output.Options, err error) error {
 	return classified
 }
 
+// The server's message replaces the wrap context, so a command that needs the
+// row in the error (an import) puts the row identity in its own error text.
+// No command writes yet: the first one that does copies, with its tests, the
+// stored-write and lost-answer branch of bodyOf in books/cli/errors.go.
 func bodyOf(err error) errorBody {
 	code := exitcode.Of(exitcode.Classify(err))
 	body := errorBody{Code: exitcode.Name(code), Exit: code, Message: err.Error()}

@@ -84,3 +84,18 @@ jobs:
           test -z "$(gofmt -l .)"
           go vet ./...
           go test ./...
+      # go mod tidy ignores go.work, and tinycld.org/cli resolves only through
+      # its replace there, so this checks the part of tidy that can drift:
+      # each module the code imports is a direct requirement of go.mod.
+      - name: Go CLI requirements
+        working-directory: ws/${{ env.PACKAGE }}/cli
+        run: |
+          direct=$(go list -f '{{join .Imports "\n"}}{{"\n"}}{{join .TestImports "\n"}}' ./... | sort -u | xargs go list -f '{{if not .Standard}}{{.Module.Path}}{{end}}' | sort -u)
+          status=0
+          for m in $direct; do
+            if ! grep -qE "^[[:space:]]*(require[[:space:]]+)?${m}[[:space:]]+v[^[:space:]]+[[:space:]]*$" go.mod; then
+              echo "go.mod: $m is imported directly; require it without // indirect"
+              status=1
+            fi
+          done
+          exit $status
