@@ -36,6 +36,17 @@ describe('books-quickbooks-import manifest', () => {
         expect(members).toEqual(['@tinycld/package-scripts'])
     })
 
+    // The generator links the module into the CLI shell by these two values;
+    // the module path must be the one cli/go.mod declares.
+    it('declares the cli module that cli/go.mod names', () => {
+        expect(manifest.cli).toEqual({
+            package: 'cli',
+            module: 'tinycld.org/packages/books-quickbooks-import/cli',
+        })
+        const goMod = fs.readFileSync(path.join(root, manifest.cli.package, 'go.mod'), 'utf8')
+        expect(goMod.split('\n')[0]).toBe(`module ${manifest.cli.module}`)
+    })
+
     it.each([
         'routes',
         'publicRoutes',
