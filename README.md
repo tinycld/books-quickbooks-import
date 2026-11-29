@@ -9,6 +9,15 @@ typed in the app.
 This version is the scaffold: the package, its manifest and its command
 group. It imports no data yet.
 
+In the app, a Books admin imports a QuickBooks Online cutover from the screen
+"Import from QuickBooks" (the link is in the Books sidebar): the lists, the
+inventory, the opening balances as of a starting date and the open purchase
+orders. The server reads the exported files and plans the run
+(`POST /api/books-quickbooks-import/plan`); the app writes the plan's records
+through the record API, one transaction for each group, and a second run with
+the same files skips every row that exists. The help topic
+`help/import-from-quickbooks.md` tells the user how.
+
 ## Development
 
 The package is one member of a tinycld workspace, next to `tinycld` and

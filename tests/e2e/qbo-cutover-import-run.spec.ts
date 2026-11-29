@@ -1,0 +1,288 @@
+import fs from 'node:fs'
+import { expect, type Page, test } from '@playwright/test'
+import {
+    chooseFiles,
+    continueToReview,
+    expectFilesRead,
+    fixturePath,
+    toReview,
+} from './qbo-helpers'
+
+// The Import step. Exactly one test of the feature stores records from the real
+// QuickBooks files: "imports the QuickBooks files, and a second run imports nothing".
+// It stores a permanent opening balance entry, so this spec runs only with this
+// package's specs, never in one run with Books specs. The refusal tests use
+// case-stop-accounts.csv and fake the batch answer, so its rows are never stored.
+// The lost-answer-after-commit test stores the two rows of case-lost-accounts.csv;
+// no other test uses that file.
+
+const REAL_FILES = [
+    'testdrive-accounts.csv',
+    'testdrive-products.csv',
+    'testdrive-inventory-valuation.xlsx',
+    'testdrive-trial-balance.csv',
+    'testdrive-open-po.xlsx',
+]
+
+const KIND_IDS = [
+    'accounts',
+    'customers',
+    'vendors',
+    'products',
+    'inventory',
+    'balances',
+    'purchase-orders',
+]
+
+// One line of a QuickBooks CSV export, with quoted cells that hold commas.
+function csvCells(line: string): string[] {
+    const cells: string[] = []
+    let cell = ''
+    let isQuoted = false
+    for (const char of line) {
+        if (char === '"') isQuoted = !isQuoted
+        else if (char === ',' && !isQuoted) {
+            cells.push(cell)
+            cell = ''
+        } else cell += char
+    }
+    cells.push(cell)
+    return cells
+}
+
+// The data rows under the heading row that starts with "Account Name".
+function dataRows(name: string): string[][] {
+    const lines = fs.readFileSync(fixturePath(name), 'utf8').split(/\r?\n/).map(csvCells)
+    const heading = lines.findIndex(cells => cells[0] === 'Account Name')
+    return lines.slice(heading + 1).filter(cells => cells[0] !== '' && cells[0] !== 'TOTAL')
+}
+
+// The QuickBooks type of each account of testdrive-accounts.csv.
+function accountTypes(): Map<string, string> {
+    return new Map(dataRows('testdrive-accounts.csv').map(cells => [cells[0], cells[1]]))
+}
+
+const ASSET_LIABILITY_EQUITY = new Set([
+    'Bank',
+    'Accounts receivable (A/R)',
+    'Other Current Assets',
+    'Fixed Assets',
+    'Other Assets',
+    'Accounts payable (A/P)',
+    'Credit Card',
+    'Other Current Liabilities',
+    'Long Term Liabilities',
+    'Equity',
+])
+
+// The first trial balance row of an account of a type, from the files themselves.
+function trialBalanceRow(isWanted: (type: string) => boolean): string {
+    const types = accountTypes()
+    const row = dataRows('testdrive-trial-balance.csv').find(cells =>
+        isWanted(types.get(cells[0]) ?? '')
+    )
+    if (!row) throw new Error('no trial balance row of that type')
+    return row[0]
+}
+
+// The review row (table row or card) whose name is this text.
+function reviewRow(page: Page, name: string) {
+    return page
+        .locator('[data-testid^="qbo-review-row-"]')
+        .filter({ has: page.getByText(name, { exact: true }) })
+}
+
+function reviewRows(page: Page) {
+    return page.locator('[data-testid^="qbo-review-row-"]')
+}
+
+async function importCount(page: Page): Promise<number> {
+    const button = page.getByTestId('qbo-import-run')
+    await expect(button).toContainText(/Import \d+ records/)
+    const text = (await button.textContent()) ?? ''
+    return Number(text.match(/Import (\d+) records/)?.[1] ?? '0')
+}
+
+async function importedCount(page: Page, kind: string): Promise<number> {
+    const line = page.getByTestId(`qbo-run-${kind}`)
+    await expect(line).toContainText(/\d+ imported/)
+    const text = (await line.textContent()) ?? ''
+    return Number(text.match(/(\d+) imported/)?.[1] ?? '0')
+}
+
+// The PocketBase batch refusal of the second request of a batch.
+const BATCH_REFUSAL = {
+    status: 400,
+    message: 'Batch transaction failed.',
+    data: {
+        requests: {
+            '1': {
+                code: 'batch_request_failed',
+                response: { status: 400, message: 'The account name is not allowed.', data: {} },
+            },
+        },
+    },
+}
+
+test.describe('qbo-cutover-import: run', () => {
+    test('imports the QuickBooks files, and a second run imports nothing', async ({ page }) => {
+        const incomeName = trialBalanceRow(type => type === 'Income')
+        const assetName = trialBalanceRow(type => ASSET_LIABILITY_EQUITY.has(type))
+
+        // The date comes from the trial balance.
+        await toReview(page, REAL_FILES)
+
+        // Every tab of the five files shows whole, with no sideways scroll of the tab strip.
+        for (const kind of ['accounts', 'products', 'inventory', 'balances', 'purchase-orders']) {
+            await expect(page.getByTestId(`qbo-review-tab-${kind}`)).toBeInViewport({ ratio: 1 })
+        }
+
+        // No vendors file before checkpoint 7, so the open order has no vendor.
+        await page.getByTestId('qbo-review-tab-purchase-orders').click()
+        await expect(reviewRows(page)).toHaveCount(1)
+        await expect(reviewRows(page)).toContainText('Error')
+        await expect(reviewRows(page)).toContainText('No vendor named')
+
+        await page.getByTestId('qbo-review-tab-balances').click()
+        const income = reviewRow(page, incomeName)
+        await expect(income).toContainText('Ready')
+        const incomeSwitch = page.getByTestId('qbo-review-income-switch')
+        await incomeSwitch.click()
+        await expect(income).toContainText('Skipped')
+        await expect(income).toContainText('income and expenses are not brought')
+        await incomeSwitch.click()
+        await expect(income).toContainText('Ready')
+        await expect(income).not.toContainText('income and expenses are not brought')
+
+        const total = await importCount(page)
+        expect(total).toBeGreaterThan(0)
+
+        // The first batch is held, so the test sees the run while it is running.
+        let release = () => {}
+        const held = new Promise<void>(resolve => {
+            release = resolve
+        })
+        let markSent = () => {}
+        const sent = new Promise<void>(resolve => {
+            markSent = resolve
+        })
+        let isFirstBatch = true
+        await page.route('**/api/batch', async route => {
+            if (!isFirstBatch) return route.fallback()
+            isFirstBatch = false
+            markSent()
+            await held
+            return route.fallback()
+        })
+        await page.getByTestId('qbo-import-run').click()
+        await sent
+        await expect(page.getByTestId('qbo-run-progress')).toBeVisible()
+        await expect(page.getByTestId('qbo-run-accounts')).toContainText(/0 of [1-9]\d*/)
+        await expect(page.getByTestId('qbo-import-back')).toHaveCount(0)
+        await expect(
+            page.getByTestId('qbo-import-column').getByRole('button', { name: 'Back', exact: true })
+        ).toHaveCount(0)
+        release()
+
+        await expect(page.getByText('The import is finished', { exact: true })).toBeVisible()
+        expect(await importedCount(page, 'accounts')).toBeGreaterThan(0)
+        // The open order is an Error row, so its kind has no write, and its line shows.
+        expect(await importedCount(page, 'purchase-orders')).toBe(0)
+        await expect(page.getByTestId('qbo-open-books')).toBeVisible()
+
+        await page.getByTestId('qbo-import-more').click()
+        for (const kind of KIND_IDS) {
+            await expect(page.getByTestId(`qbo-kind-${kind}`)).toContainText('No file')
+        }
+        await expect(page.getByTestId('qbo-starting-date')).toHaveValue('')
+
+        await chooseFiles(page, REAL_FILES)
+        await expectFilesRead(page, REAL_FILES)
+        await expect(page.getByTestId('qbo-starting-date')).toHaveValue('2026-11-29')
+        await continueToReview(page)
+
+        await expect(page.getByTestId('qbo-import-run')).toBeDisabled()
+        await expect(
+            page.getByText('Nothing to import: every row exists already or has an error.', {
+                exact: true,
+            })
+        ).toBeVisible()
+        await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText('0 ready')
+        await page.getByTestId('qbo-review-tab-balances').click()
+        const asset = reviewRow(page, assetName)
+        await expect(asset).toContainText('Skipped')
+        await expect(asset).toContainText('Books has opening balances already')
+        await expect(page.getByTestId('qbo-review-notes')).toContainText(
+            'Opening balances exist in Books (as of 2026-11-29). The import leaves them.'
+        )
+    })
+
+    test('a refused write stops the run and names the row', async ({ page }) => {
+        await toReview(page, ['case-stop-accounts.csv'], '2026-11-29')
+        await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText('3 ready')
+        await page.route('**/api/batch', route =>
+            route.fulfill({
+                status: 400,
+                contentType: 'application/json',
+                body: JSON.stringify(BATCH_REFUSAL),
+            })
+        )
+        await page.getByTestId('qbo-import-run').click()
+
+        // The second Ready row of the file: QBO case stop B, on line 6.
+        const stopped = page.getByTestId('qbo-run-stopped')
+        await expect(stopped).toContainText(
+            'Chart of accounts row 6 (QBO case stop B): The account name is not allowed.'
+        )
+        await expect(stopped).toContainText('0 records were imported before this row.')
+        await expect(stopped).toContainText(
+            'Fix the file, then import again: rows that exist are skipped.'
+        )
+
+        await page.getByTestId('qbo-import-back-review').click()
+        // Nothing was stored, so every row is Ready again.
+        await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText('3 ready')
+    })
+
+    test('a lost answer stops the run and says to import again', async ({ page }) => {
+        await toReview(page, ['case-stop-accounts.csv'], '2026-11-29')
+        await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText('3 ready')
+        await page.route('**/api/batch', route => route.abort('connectionfailed'))
+        await page.getByTestId('qbo-import-run').click()
+
+        // The first write of the group: QBO case stop A, on line 5.
+        const stopped = page.getByTestId('qbo-run-stopped')
+        await expect(stopped).toContainText(
+            'The connection failed at Chart of accounts row 5. Import again: rows that exist are skipped.'
+        )
+        await expect(page.getByTestId('qbo-import-back-review')).toBeVisible()
+        await expect(page.getByTestId('qbo-import-more')).toHaveCount(0)
+    })
+
+    test('after a lost answer that the server stored, the review skips the stored rows', async ({
+        page,
+    }) => {
+        // No realtime, so the stored rows can reach the screen only by a read.
+        await page.route('**/api/realtime*', route => route.abort())
+        await toReview(page, ['case-lost-accounts.csv'], '2026-11-29')
+        await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText('2 ready')
+        // The server commits the batch, then its answer is lost.
+        await page.route('**/api/batch', async route => {
+            await route.fetch()
+            await route.abort('connectionfailed')
+        })
+        await page.getByTestId('qbo-import-run').click()
+
+        const stopped = page.getByTestId('qbo-run-stopped')
+        await expect(stopped).toContainText(
+            'The connection failed at Chart of accounts row 5. Import again: rows that exist are skipped.'
+        )
+
+        await page.getByTestId('qbo-import-back-review').click()
+        const accountsTab = page.getByTestId('qbo-review-tab-accounts')
+        await expect(accountsTab).toContainText('0 ready')
+        await expect(accountsTab).toContainText('2 skipped')
+        await expect(reviewRow(page, 'QBO case lost A')).toContainText('Skipped')
+        await expect(reviewRow(page, 'QBO case lost B')).toContainText('Skipped')
+    })
+})

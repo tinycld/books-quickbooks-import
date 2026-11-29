@@ -100,6 +100,39 @@ export async function setBooksAccessLevel(page: Page, level: BooksAccessLevel): 
     })
 }
 
+// Each file name shows in the screen once the server has read the file.
+export async function expectFilesRead(page: Page, names: string[]): Promise<void> {
+    const column = page.getByTestId('qbo-import-column')
+    for (const name of names) {
+        await expect(column).toContainText(name)
+    }
+}
+
+// Continue from the Files step through Map columns, then waits for the Review step
+// to show its plan, its notes or its error.
+export async function continueToReview(page: Page): Promise<void> {
+    await page.getByTestId('qbo-import-continue').click()
+    await expectCurrentStep(page, 'Map columns')
+    await page.getByTestId('qbo-import-continue').click()
+    await expectCurrentStep(page, 'Review')
+    await page
+        .locator(
+            '[data-testid="qbo-review-notes"], [data-testid^="qbo-review-tab-"], [data-testid="qbo-review-error"]'
+        )
+        .first()
+        .waitFor({ state: 'visible' })
+}
+
+// Opens the import, adds the files, types the Starting date when one is given, and
+// goes on to the Review step.
+export async function toReview(page: Page, names: string[], date?: string): Promise<void> {
+    await openImport(page)
+    await chooseFiles(page, names)
+    await expectFilesRead(page, names)
+    if (date) await page.getByTestId('qbo-starting-date').fill(date)
+    await continueToReview(page)
+}
+
 // The step the step row marks as current.
 export async function expectCurrentStep(page: Page, label: string): Promise<void> {
     const current = page.getByTestId('qbo-import-steps').locator('[aria-current="step"]')

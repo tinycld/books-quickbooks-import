@@ -1,3 +1,4 @@
+import { HelpIcon } from '@tinycld/core/components/help/HelpIcon'
 import { useBreakpoint, useWindowWidth } from '@tinycld/core/components/workspace/useBreakpoint'
 import { Button, ButtonText } from '@tinycld/core/ui/button'
 import type { ReactNode } from 'react'
@@ -21,6 +22,9 @@ export function useImportLayout(): ImportLayout {
 interface ImportFrameProps {
     // The step row shows only to a Books admin, who has a step.
     step: ImportStep | null
+    // False when the body is its own vertical list (the Review step's FlatList): a list
+    // inside a scroll view of the same direction cannot window its rows.
+    isScrolling: boolean
     children: ReactNode
 }
 
@@ -29,9 +33,43 @@ function Steps({ step, isStacked }: { step: ImportStep | null; isStacked: boolea
     return <StepRow step={step} isStacked={isStacked} />
 }
 
-// The column of the import screen: title, step row and the body of the step.
-export function ImportFrame({ step, children }: ImportFrameProps) {
+function FrameColumn({ step, children }: { step: ImportStep | null; children: ReactNode }) {
     const { isStacked } = useImportLayout()
+    return (
+        <>
+            <View className="gap-1">
+                <View className="flex-row items-center gap-2">
+                    <Text className="text-2xl font-semibold text-foreground">
+                        Import from QuickBooks
+                    </Text>
+                    <HelpIcon topic="books-quickbooks-import:import-from-quickbooks" />
+                </View>
+                <Text className="text-sm text-muted-foreground">
+                    Move your lists, inventory and opening balances from QuickBooks Online into
+                    Books.
+                </Text>
+            </View>
+            <Steps step={step} isStacked={isStacked} />
+            {children}
+        </>
+    )
+}
+
+// The column of the import screen: title, step row and the body of the step.
+export function ImportFrame({ step, isScrolling, children }: ImportFrameProps) {
+    if (!isScrolling) {
+        return (
+            <View testID="qbo-import-screen" className="flex-1 items-center bg-background">
+                <View
+                    testID="qbo-import-column"
+                    className="w-full flex-1 gap-4 p-5"
+                    style={{ maxWidth: 960 }}
+                >
+                    <FrameColumn step={step}>{children}</FrameColumn>
+                </View>
+            </View>
+        )
+    }
     return (
         <ScrollView
             testID="qbo-import-screen"
@@ -39,17 +77,7 @@ export function ImportFrame({ step, children }: ImportFrameProps) {
             contentContainerClassName="items-center"
         >
             <View testID="qbo-import-column" className="w-full gap-4 p-5" style={{ maxWidth: 960 }}>
-                <View className="gap-1">
-                    <Text className="text-2xl font-semibold text-foreground">
-                        Import from QuickBooks
-                    </Text>
-                    <Text className="text-sm text-muted-foreground">
-                        Move your lists, inventory and opening balances from QuickBooks Online into
-                        Books.
-                    </Text>
-                </View>
-                <Steps step={step} isStacked={isStacked} />
-                {children}
+                <FrameColumn step={step}>{children}</FrameColumn>
             </View>
         </ScrollView>
     )

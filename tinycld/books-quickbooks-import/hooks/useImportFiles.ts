@@ -5,11 +5,10 @@ import {
     ProblemTooBig,
 } from '@tinycld/app-generated/books-quickbooks-import-api'
 import { type PickedFile, uploadFileToPickedFile } from '@tinycld/core/file-viewer/picked-file'
-import { UploadError } from '@tinycld/core/file-viewer/upload-file'
 import { usePickFiles } from '@tinycld/core/file-viewer/use-pick-files'
 import { log } from '@tinycld/core/lib/logger'
 import { Platform } from 'react-native'
-import { inspectFile } from '../lib/import-api'
+import { inspectFile, refusalOf } from '../lib/import-api'
 import { type KindId, kindIdOf } from '../lib/kinds'
 import { useImportStore } from '../stores/import-store'
 
@@ -17,8 +16,6 @@ export const SEND_FAILED_TEXT = 'The file could not be sent. Try again.'
 export const PICK_FAILED_TEXT = 'The file picker could not open. Try again.'
 // The name of the refused entry of a picker that failed: no file was chosen.
 export const PICK_FAILED_NAME = 'Choose files'
-
-const STATUS_ONLY_FAILURE = /^Upload failed \(\d+\)$/
 
 // The MIME type of each extension the server may accept. The accept list itself is the
 // server's (AcceptedExtensions); a native picker filters by MIME type only.
@@ -40,12 +37,8 @@ const PICKER_TYPES =
 // A 4xx refusal shows the server's own message; a server fault or a network failure shows
 // that the file could not be sent, because its text does not help the user.
 function failureText(error: unknown): string {
-    const isRefusal =
-        error instanceof UploadError &&
-        error.status >= 400 &&
-        error.status < 500 &&
-        !STATUS_ONLY_FAILURE.test(error.message)
-    if (isRefusal) return error.message
+    const refusal = refusalOf(error)
+    if (refusal !== null) return refusal
     log.warn('books-quickbooks-import.inspect', 'inspect failed', { error })
     return SEND_FAILED_TEXT
 }
