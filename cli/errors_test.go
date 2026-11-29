@@ -32,16 +32,17 @@ func refusal() error {
 }
 
 func TestExitCodeFollowsTheHTTPStatus(t *testing.T) {
-	for status, want := range map[int]int{
-		400: exitcode.Refused,
-		401: exitcode.Auth,
-		403: exitcode.Forbidden,
-		404: exitcode.NotFound,
-		503: exitcode.Unavailable,
-	} {
-		_, err := failWith(t, &client.APIError{Status: status, Message: "no"})
-		if got := exitcode.Of(err); got != want {
-			t.Errorf("HTTP %d: exit = %d, want %d", status, got, want)
+	cases := []struct{ status, want int }{
+		{400, exitcode.Refused},
+		{401, exitcode.Auth},
+		{403, exitcode.Forbidden},
+		{404, exitcode.NotFound},
+		{503, exitcode.Unavailable},
+	}
+	for _, c := range cases {
+		_, err := failWith(t, &client.APIError{Status: c.status, Message: "no"})
+		if got := exitcode.Of(err); got != c.want {
+			t.Errorf("HTTP %d: exit = %d, want %d", c.status, got, c.want)
 		}
 	}
 }
@@ -50,6 +51,16 @@ func TestARefusalNamesItsFieldsInTheText(t *testing.T) {
 	_, err := failWith(t, fmt.Errorf("customer Acme: %w", refusal()))
 	if err == nil || !strings.Contains(err.Error(), "name: Cannot be blank.") {
 		t.Fatalf("the text must name the refused field: %v", err)
+	}
+}
+
+// The fields come out in name order, whatever order the server sent them in.
+func TestARefusalListsItsFieldsInNameOrder(t *testing.T) {
+	body := []byte(`{"data":{"name":{"code":"validation_required","message":"Cannot be blank."},"email":{"code":"validation_email","message":"Must be a valid email."}}}`)
+	_, err := failWith(t, &client.APIError{Status: 400, Message: "Failed to create record.", Body: body})
+	want := "(email: Must be a valid email.; name: Cannot be blank.)"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("the text must list the fields in name order, want %q: %v", want, err)
 	}
 }
 
