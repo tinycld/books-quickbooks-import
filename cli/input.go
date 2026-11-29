@@ -50,7 +50,7 @@ func readInput(cmd *cobra.Command, path string) (map[string]any, error) {
 		return nil, usagef("--input: %v", err)
 	}
 	if len(data) > maxInputBytes {
-		return nil, usagef("--input is larger than 1 MiB")
+		return nil, usagef("--input is larger than %d MiB", maxInputBytes>>20)
 	}
 	return parseObject(data)
 }
