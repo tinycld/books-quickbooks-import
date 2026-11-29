@@ -24,10 +24,26 @@ git clone git@github.com:tinycld/books-quickbooks-import.git
 pnpm install
 ```
 
+## Command line
+
+`cli/` is a Go module of its own. The manifest's `cli` field makes the app
+shell's generator link it into the `tinycld` tool, where it adds the
+`books-quickbooks-import` command group (short name `qb-import`). The module
+imports nothing from Books: a command is a client of the server's record API.
+
+A command that does work is built with `newCommand` (`cli/command.go`). That
+gives it `--json` output, the JSON error document, the exit codes of the
+`tinycld` tool and an entry in `tinycld books-quickbooks-import schema`. A
+command that takes its options as a JSON document reads it with `bindInput`
+and `readInput` (`cli/input.go`). A command that adds an import also adds its source to `sources`
+(`cli/sources.go`). The help topic `help/command-line.md` names every command;
+`tests/help-command-line.test.ts` holds the two together.
+
 ## Checks
 
 From this directory:
 
 ```sh
 pnpm exec tinycld-pkg check
+(cd cli && go mod download && test -z "$(gofmt -l .)" && go vet ./... && go test ./...)
 ```

@@ -7,6 +7,7 @@ const manifest = {
     // reads and writes them through the PocketBase API only: it imports no
     // Books code (packages never import each other).
     dependencies: ['books'],
+    help: { directory: 'help' },
     // The `tinycld books-quickbooks-import` commands (cli/). The generator links
     // the module into the CLI shell.
     cli: { package: 'cli', module: 'tinycld.org/packages/books-quickbooks-import/cli' },
