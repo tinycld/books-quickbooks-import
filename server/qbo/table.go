@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"errors"
+	"io"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -49,18 +51,41 @@ func readGrid(data []byte) ([][]string, error) {
 	if !utf8.Valid(text) {
 		return nil, fileProblem(ProblemNotTable)
 	}
+	return readCSV(text)
+}
+
+// readCSV puts each record in one row, with a blank row for each empty line
+// between two records (encoding/csv skips blank lines), so a row's number is
+// its row in the file, as in the workbook. A quoted cell with a line break
+// is in one row.
+func readCSV(text []byte) ([][]string, error) {
 	reader := csv.NewReader(bytes.NewReader(text))
 	reader.FieldsPerRecord = -1
 	reader.LazyQuotes = true
-	records, err := reader.ReadAll()
-	if err != nil {
-		return nil, fileProblem(ProblemUnreadable)
+	var grid [][]string
+	// endLine is the last line of the record before; endOffset is where it
+	// ended in the text.
+	endLine, endOffset := 0, int64(0)
+	for {
+		record, err := reader.Read()
+		if errors.Is(err, io.EOF) {
+			return grid, nil
+		}
+		if err != nil {
+			return nil, fileProblem(ProblemUnreadable)
+		}
+		startLine, _ := reader.FieldPos(0)
+		for range startLine - endLine - 1 {
+			grid = append(grid, nil)
+		}
+		grid = append(grid, trimCells(record))
+		offset := reader.InputOffset()
+		endLine += bytes.Count(text[endOffset:offset], []byte("\n"))
+		if offset == int64(len(text)) && !bytes.HasSuffix(text, []byte("\n")) {
+			endLine++
+		}
+		endOffset = offset
 	}
-	grid := make([][]string, len(records))
-	for i, record := range records {
-		grid[i] = trimCells(record)
-	}
-	return grid, nil
 }
 
 func readWorkbook(data []byte) ([][]string, error) {

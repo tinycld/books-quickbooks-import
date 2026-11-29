@@ -2,7 +2,6 @@ package booksquickbooksimport
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 
@@ -13,11 +12,10 @@ import (
 )
 
 const (
-	msgSignIn       = "Sign in to import QuickBooks files."
-	msgDisabled     = "Your account is disabled."
-	msgNoFile       = "Choose a file to inspect."
-	msgUnreadable   = "The request is not valid."
-	msgUnknownKindF = "The kind %q is not a QuickBooks export kind."
+	msgSignIn     = "Sign in to import QuickBooks files."
+	msgDisabled   = "Your account is disabled."
+	msgNoFile     = "Choose a file to inspect."
+	msgUnreadable = "The request is not valid."
 )
 
 // serveInspect answers qbo.Inspect of the `file` part. The optional `kind`
@@ -48,7 +46,7 @@ func serveInspect(re *core.RequestEvent) error {
 	}
 	kind := re.Request.FormValue("kind")
 	if _, known := qbo.KindByID(kind); kind != "" && !known {
-		return re.BadRequestError(fmt.Sprintf(msgUnknownKindF, kind), nil)
+		return re.BadRequestError(qbo.UnknownKindMessage(kind), nil)
 	}
 	file, header, err := re.Request.FormFile("file")
 	if err != nil {

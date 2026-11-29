@@ -1,0 +1,537 @@
+package qbo
+
+import (
+	"fmt"
+	"math/big"
+	"strings"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
+)
+
+// productGroupSize bounds a products transaction: each insert of an item
+// with opening stock posts the stock in Books.
+const productGroupSize = 50
+
+// maxQuantityDecimals is the Books bound of a quantity's decimals.
+const maxQuantityDecimals = 2
+
+// The Books bounds of books_products fields
+// (../books/pb-migrations/2100000005_*.js vendor_part_no, renamed by
+// 2100000047; 2100000038_create_books_inventory.js opening_quantity and
+// opening_value).
+const (
+	maxSKULength       = 100
+	maxOpeningQuantity = 1_000_000
+	maxOpeningValue    = 9007199254740991
+)
+
+const (
+	reasonBundle        = "QuickBooks does not export the parts of a bundle. Create the bundle in Books."
+	msgIncomeRequired   = "A product needs an income account."
+	msgNotIncomeF       = "%s is not an income account."
+	msgNotTypeF         = "%s is not a%s %s account."
+	msgLedgerExpenseF   = "%s cannot be the expense account of a product: it is Accounts receivable or Accounts payable."
+	msgPriceAmount      = "Sales price is not an amount."
+	msgPriceNegative    = "Sales price is below zero."
+	msgCostAmount       = "Purchase cost is not an amount."
+	msgCostNegative     = "Purchase cost is below zero."
+	msgQuantityNumber   = "Quantity on hand is not a number."
+	msgInvQuantity      = "Quantity is not a number."
+	msgInvValue         = "Asset value is not an amount."
+	msgNoInventoryItemF = "No Inventory item named %s."
+	detailCostDropped   = "Purchase cost not imported: the row has no expense account."
+	detailBelowZero     = "No opening stock: the quantity is below zero."
+	detailDecimals      = "No opening stock: the quantity has more than 2 decimals."
+	detailValueNegative = "No opening stock: the value is below zero."
+	detailNoAsset       = "No opening stock: map the inventory asset account."
+	detailInvRowErrorF  = "No opening stock: row %d of the Inventory value file has an error."
+	detailQuantityOver  = "No opening stock: the quantity is over 1,000,000."
+	detailValueOver     = "No opening stock: the value is over the Books limit."
+)
+
+var detailSKUTooLong = fmt.Sprintf("SKU not imported: it is over %d characters.", maxSKULength)
+
+// productTypeOf is the Books type of each QuickBooks item type, after Fold;
+// "" marks a bundle.
+var productTypeOf = map[string]string{
+	"service":       "service",
+	"non-inventory": "non_inventory",
+	"noninventory":  "non_inventory",
+	"non inventory": "non_inventory",
+	"inventory":     "inventory",
+	"bundle":        "",
+	"group":         "",
+}
+
+// costingLabel is the label of each Books costing method; Books starts a
+// book on FIFO.
+var costingLabel = map[string]string{"": "FIFO", "fifo": "FIFO", "average": "Average cost"}
+
+// productRow is one row of the products file.
+type productRow struct {
+	row      Row
+	fullName string
+	name     string
+	typ      string
+	details  []string
+	status   string
+	reason   string
+	fields   map[string]any
+	id       string
+	// cost is the purchase cost in cents, -1 for none; opening stock without
+	// an Inventory value file is the quantity times it.
+	cost int64
+	// quantity and decimals are the quantity on hand of an Inventory item.
+	quantity float64
+	decimals int
+	// inventory is the Inventory value row of an Inventory item.
+	inventory *inventoryRow
+	// firstInventoryRow is the number of the first Inventory value row of
+	// the item, also one with an Error, or 0.
+	firstInventoryRow int
+}
+
+// inventoryRow is one row of the Inventory value file.
+type inventoryRow struct {
+	row      Row
+	name     string
+	status   string
+	reason   string
+	quantity float64
+	decimals int
+	value    int64
+	product  *productRow
+}
+
+func planProducts(r *run) {
+	products, hasProducts := r.sheets["products"]
+	inventory, hasInventory := r.sheets["inventory"]
+	if !hasProducts && !hasInventory {
+		return
+	}
+	invRows := readInventoryRows(inventory, hasInventory)
+	var rows []*productRow
+	if hasProducts {
+		rows = readProducts(r, products)
+	}
+	linkInventory(rows, invRows)
+
+	stocked, fromQuantity := false, false
+	var writes []pendingWrite
+	for _, p := range rows {
+		if p.status != api.StatusReady {
+			continue
+		}
+		if p.typ == "inventory" {
+			if hasStock, guessed := openingStock(r, p, hasInventory); hasStock {
+				stocked = true
+				fromQuantity = fromQuantity || guessed
+			}
+		}
+		p.id = r.id()
+		p.fields["id"] = p.id
+		finishes := []string{"products"}
+		if p.inventory != nil && p.inventory.status == "" {
+			p.inventory.status = api.StatusReady
+			finishes = append(finishes, "inventory")
+		}
+		writes = append(writes, pendingWrite{
+			write: api.RecordWrite{
+				Op: api.OpCreate, Collection: "books_products", ID: p.id, Body: body(p.fields),
+				Row: p.row.Number, Name: p.fullName, Kind: "products",
+			},
+			finishes: finishes,
+		})
+		r.products[Fold(p.name)] = productRef{id: p.id, typ: p.typ}
+	}
+	r.addGroups("products", productGroupSize, writes)
+	if fromQuantity {
+		r.note(noteNoValuation)
+	}
+	if stocked && !r.req.Snapshot.CostingLocked {
+		r.note(fmt.Sprintf(noteCostingLockF, costingLabel[r.req.Snapshot.CostingMethod]))
+	}
+	for _, p := range rows {
+		if p.status == api.StatusSkipped && p.id != "" {
+			r.products[Fold(p.name)] = productRef{id: p.id, typ: p.typ}
+		}
+		r.addRow("products", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
+	}
+	for _, inv := range invRows {
+		finishInventoryRow(r, inv)
+		r.addRow("inventory", rowOf(inv.row, inv.name, nil, inv.status, inv.reason))
+	}
+}
+
+// readProducts applies the rules of each products row that need no other
+// file row: the name, a repeated name, a Books product that matches, the
+// type, the amounts and the accounts.
+func readProducts(r *run, s sheet) []*productRow {
+	var rows []*productRow
+	leafCount := map[string]int{}
+	for _, row := range s.table.Rows {
+		p := &productRow{row: row, fullName: strings.TrimSpace(s.cell(row, "name")), cost: -1}
+		p.name = p.fullName
+		if i := strings.LastIndex(p.fullName, ":"); i >= 0 {
+			p.name = strings.TrimSpace(p.fullName[i+1:])
+		}
+		leafCount[Fold(p.name)]++
+		rows = append(rows, p)
+	}
+	byName := firstRows{}
+	for _, p := range rows {
+		// Two rows whose names without the category would be the same keep
+		// their full names.
+		if leafCount[Fold(p.name)] > 1 {
+			p.name = p.fullName
+		}
+		readProduct(r, s, p, byName)
+	}
+	return rows
+}
+
+func readProduct(r *run, s sheet, p *productRow, byName firstRows) {
+	fail := func(reason string) { p.status, p.reason = api.StatusError, reason }
+	row := p.row
+	switch {
+	case p.name == "":
+		fail(msgNoName)
+		return
+	case tooLong(p.name, maxNameLength):
+		fail(msgNameTooLong)
+		return
+	}
+	if first, twice := byName.earlier(Fold(p.name), row.Number); twice {
+		fail(fmt.Sprintf(msgSameNameF, first))
+		return
+	}
+	typeCell := strings.TrimSpace(s.cell(row, "type"))
+	typ, known := productTypeOf[Fold(typeCell)]
+	p.typ = typ
+	for _, name := range []string{p.name, p.fullName} {
+		if id, typ, ok := r.productByName(name); ok {
+			p.status, p.reason, p.id, p.typ = api.StatusSkipped, reasonExists, id, typ
+			return
+		}
+	}
+	switch {
+	case typeCell == "":
+		fail(msgNoTypeCell)
+		return
+	case !known:
+		fail(fmt.Sprintf(msgUnknownType, typeCell))
+		return
+	case typ == "":
+		p.status, p.reason = api.StatusSkipped, reasonBundle
+		return
+	}
+	p.fields = map[string]any{"type": typ, "name": p.name}
+	if sku := strings.TrimSpace(s.cell(row, "sku")); tooLong(sku, maxSKULength) {
+		p.details = append(p.details, detailSKUTooLong)
+	} else {
+		p.fields["vendor_part_no"] = sku
+	}
+	if price, problem := amountCell(s.cell(row, "sales_price"), msgPriceAmount, msgPriceNegative); problem != "" {
+		fail(problem)
+		return
+	} else if price >= 0 {
+		p.fields["price"] = price
+	}
+	cost, problem := amountCell(s.cell(row, "purchase_cost"), msgCostAmount, msgCostNegative)
+	if problem != "" {
+		fail(problem)
+		return
+	}
+	p.cost = cost
+	if text := s.cell(row, "quantity"); typ == "inventory" && strings.TrimSpace(text) != "" {
+		quantity, decimals, ok := ParseQuantity(text)
+		if !ok {
+			fail(msgQuantityNumber)
+			return
+		}
+		p.quantity, p.decimals = quantity, decimals
+	}
+	if problem := productAccounts(r, s, p); problem != "" {
+		fail(problem)
+		return
+	}
+	switch {
+	case p.fields["expense_account"] != nil:
+		p.fields["purchases"] = true
+		if cost >= 0 {
+			p.fields["cost"] = cost
+		}
+	case cost >= 0:
+		p.details = append(p.details, detailCostDropped)
+	}
+	p.status = api.StatusReady
+}
+
+// amountCell reads an amount cell as cents, -1 for a blank cell. It answers
+// the reason of an Error for a cell that is not an amount or is below zero.
+func amountCell(text, notAmount, negative string) (int64, string) {
+	if strings.TrimSpace(text) == "" {
+		return -1, ""
+	}
+	cents, ok := ParseCents(text)
+	switch {
+	case !ok:
+		return 0, notAmount
+	case cents < 0:
+		return 0, negative
+	}
+	return cents, ""
+}
+
+// productAccounts matches the account cells of a row to accounts of the plan
+// or of Books and applies the Books rules of ../books/server/products.go and
+// product_stock.go. A blank expense or inventory asset cell sends no key:
+// Books gives an Inventory item its default account.
+func productAccounts(r *run, s sheet, p *productRow) string {
+	income := strings.TrimSpace(s.cell(p.row, "income_account"))
+	if income == "" {
+		return msgIncomeRequired
+	}
+	account, problem := usableAccount(r, income)
+	if problem != "" {
+		return problem
+	}
+	if account.typ != "income" && account.typ != "other_income" {
+		return fmt.Sprintf(msgNotIncomeF, income)
+	}
+	p.fields["income_account"] = account.id
+
+	if expense := strings.TrimSpace(s.cell(p.row, "expense_account")); expense != "" {
+		account, problem := usableAccount(r, expense)
+		switch {
+		case problem != "":
+			return problem
+		case account.typ == "accounts_receivable" || account.typ == "accounts_payable":
+			return fmt.Sprintf(msgLedgerExpenseF, expense)
+		case p.typ == "inventory" && account.typ != "cost_of_goods_sold":
+			return notTypeMessage(expense, "cost_of_goods_sold")
+		}
+		p.fields["expense_account"] = account.id
+	}
+	if p.typ != "inventory" {
+		return ""
+	}
+	if asset := strings.TrimSpace(s.cell(p.row, "inventory_account")); asset != "" {
+		account, problem := usableAccount(r, asset)
+		switch {
+		case problem != "":
+			return problem
+		case account.typ != "other_current_asset":
+			return notTypeMessage(asset, "other_current_asset")
+		}
+		p.fields["asset_account"] = account.id
+	}
+	return ""
+}
+
+// notTypeMessage is "<account> is not a <Type label> account.", with "an"
+// before a vowel.
+func notTypeMessage(account, typeKey string) string {
+	label := typeLabel(typeKey)
+	article := ""
+	if strings.ContainsRune("AEIOUaeiou", rune(label[0])) {
+		article = "n"
+	}
+	return fmt.Sprintf(msgNotTypeF, account, article, label)
+}
+
+func usableAccount(r *run, name string) (accountRef, string) {
+	account, ok := r.findAccount(name)
+	switch {
+	case !ok:
+		return accountRef{}, fmt.Sprintf(msgNoAccountF, name)
+	case account.inactive:
+		return accountRef{}, fmt.Sprintf(msgInactiveF, name)
+	}
+	return account, ""
+}
+
+// readInventoryRows reads the quantity and the value of each row of the
+// Inventory value file.
+func readInventoryRows(s sheet, present bool) []*inventoryRow {
+	if !present {
+		return nil
+	}
+	var rows []*inventoryRow
+	byName := firstRows{}
+	for _, row := range s.table.Rows {
+		inv := &inventoryRow{row: row, name: strings.TrimSpace(s.cell(row, "name"))}
+		rows = append(rows, inv)
+		fail := func(reason string) { inv.status, inv.reason = api.StatusError, reason }
+		if inv.name == "" {
+			fail(msgNoName)
+			continue
+		}
+		if first, twice := byName.earlier(Fold(inv.name), row.Number); twice {
+			fail(fmt.Sprintf(msgSameNameF, first))
+			continue
+		}
+		quantity, decimals, ok := ParseQuantity(s.cell(row, "quantity"))
+		if !ok {
+			fail(msgInvQuantity)
+			continue
+		}
+		value, ok := ParseCents(s.cell(row, "value"))
+		if !ok {
+			fail(msgInvValue)
+			continue
+		}
+		inv.quantity, inv.decimals, inv.value = quantity, decimals, value
+	}
+	return rows
+}
+
+// linkInventory gives each Inventory item its row of the Inventory value
+// file, by name, with or without its category. A later row of the same item
+// is an Error that names the first.
+func linkInventory(products []*productRow, invRows []*inventoryRow) {
+	items := map[string]*productRow{}
+	for _, p := range products {
+		if p.typ != "inventory" {
+			continue
+		}
+		for _, name := range []string{p.name, p.fullName} {
+			if _, taken := items[Fold(name)]; !taken && name != "" {
+				items[Fold(name)] = p
+			}
+		}
+	}
+	for _, inv := range invRows {
+		if inv.name == "" {
+			continue
+		}
+		p, ok := items[Fold(inv.name)]
+		if !ok {
+			p, ok = items[leafOf(Fold(inv.name))]
+		}
+		if !ok {
+			continue
+		}
+		inv.product = p
+		if p.firstInventoryRow != 0 {
+			if inv.status == "" {
+				inv.status, inv.reason = api.StatusError, fmt.Sprintf(msgSameNameF, p.firstInventoryRow)
+			}
+			continue
+		}
+		p.firstInventoryRow = inv.row.Number
+		if inv.status == "" {
+			p.inventory = inv
+		} else {
+			p.details = append(p.details, fmt.Sprintf(detailInvRowErrorF, inv.row.Number))
+		}
+	}
+}
+
+// openingStock sets the opening fields of a Ready Inventory item: from its
+// row of the Inventory value file, else, with no such file, the quantity on
+// hand at the purchase cost. It answers whether the item has opening stock,
+// and whether that came from the quantity on hand.
+func openingStock(r *run, p *productRow, hasInventoryFile bool) (bool, bool) {
+	quantity, decimals, value := p.quantity, p.decimals, int64(0)
+	guessed := false
+	switch {
+	case p.inventory != nil:
+		quantity, decimals, value = p.inventory.quantity, p.inventory.decimals, p.inventory.value
+	case hasInventoryFile:
+		return false, false
+	default:
+		guessed = true
+	}
+	switch {
+	case quantity == 0:
+		return false, false
+	case quantity < 0:
+		p.details = append(p.details, detailBelowZero)
+		return false, false
+	case quantity > maxOpeningQuantity:
+		p.details = append(p.details, detailQuantityOver)
+		return false, false
+	case decimals > maxQuantityDecimals:
+		p.details = append(p.details, detailDecimals)
+		return false, false
+	case value < 0:
+		p.details = append(p.details, detailValueNegative)
+		return false, false
+	}
+	if guessed {
+		value = quantityValue(quantity, max(p.cost, 0))
+	}
+	if value > maxOpeningValue {
+		p.details = append(p.details, detailValueOver)
+		return false, false
+	}
+	assetID, ok := p.fields["asset_account"].(string)
+	if !ok {
+		assetID, ok = r.inventoryAssetAccount()
+	}
+	if !ok {
+		p.details = append(p.details, detailNoAsset)
+		return false, false
+	}
+	p.fields["opening_quantity"] = quantity
+	p.fields["opening_value"] = value
+	p.fields["opening_date"] = r.req.Date
+	r.openingValues[assetID] += value
+	return true, guessed
+}
+
+// quantityValue is quantity × cost cents, rounded half away from zero to a
+// cent. The quantity is above zero with at most 2 decimals; the product
+// works on hundredths of a unit, so it does no float arithmetic on money.
+// A product over the Books bound answers maxOpeningValue + 1, so an int64
+// never overflows.
+func quantityValue(quantity float64, cost int64) int64 {
+	hundredths := big.NewInt(int64(quantity*100 + 0.5))
+	cents := hundredths.Mul(hundredths, big.NewInt(cost))
+	cents.Add(cents, big.NewInt(50)).Quo(cents, big.NewInt(100))
+	if cents.Cmp(big.NewInt(maxOpeningValue)) > 0 {
+		return maxOpeningValue + 1
+	}
+	return cents.Int64()
+}
+
+// inventoryAssetAccount answers the one account of the plan or of Books with
+// the detail type inventory.
+func (r *run) inventoryAssetAccount() (string, bool) {
+	ids := map[string]bool{}
+	for _, a := range r.accounts {
+		if a.detail == "inventory" {
+			ids[a.id] = true
+		}
+	}
+	if len(ids) != 1 {
+		return "", false
+	}
+	for id := range ids {
+		return id, true
+	}
+	return "", false
+}
+
+// finishInventoryRow sets the status of an Inventory value row that its
+// product did not make Ready: Skipped when the item is in Books, else an
+// Error that names it.
+func finishInventoryRow(r *run, inv *inventoryRow) {
+	if inv.status != "" {
+		return
+	}
+	if p := inv.product; p != nil {
+		if p.status == api.StatusSkipped && p.reason == reasonExists {
+			inv.status, inv.reason = api.StatusSkipped, reasonExists
+			return
+		}
+		inv.status, inv.reason = api.StatusError, fmt.Sprintf(msgNoInventoryItemF, inv.name)
+		return
+	}
+	if _, typ, ok := r.productByName(inv.name); ok && typ == "inventory" {
+		inv.status, inv.reason = api.StatusSkipped, reasonExists
+		return
+	}
+	inv.status, inv.reason = api.StatusError, fmt.Sprintf(msgNoInventoryItemF, inv.name)
+}

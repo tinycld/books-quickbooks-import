@@ -9,9 +9,7 @@ import (
 
 const (
 	inspectPath = "/api/books-quickbooks-import/inspect"
-	// planPath is classified for tokens now so the scope's surface is
-	// complete; checkpoint 2 binds its route.
-	planPath = "/api/books-quickbooks-import/plan"
+	planPath    = "/api/books-quickbooks-import/plan"
 )
 
 // maxInspectBody is the largest inspect request: one file of the size limit
@@ -19,8 +17,10 @@ const (
 // limit and this bound reaches qbo.Inspect, which answers ProblemTooBig.
 const maxInspectBody = api.MaxFileBytes + 1<<20
 
-// The route bounds its own body (serveInspect): PocketBase's BodyLimit
-// answers its own "Request entity too large." in place of ProblemTooBig.
+// Each route bounds its own body (serveInspect, servePlan): PocketBase's
+// BodyLimit answers its own "Request entity too large." in place of
+// ProblemTooBig, and its default bound is below a plan of several files.
 func bindRoutes(e *core.ServeEvent) {
 	e.Router.POST(inspectPath, serveInspect).Unbind(apis.DefaultBodyLimitMiddlewareId)
+	e.Router.POST(planPath, servePlan).Unbind(apis.DefaultBodyLimitMiddlewareId)
 }

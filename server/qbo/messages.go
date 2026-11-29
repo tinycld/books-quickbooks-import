@@ -1,5 +1,7 @@
 package qbo
 
+import "fmt"
+
 // The problems of a file. api.ProblemTooBig is the one the app shows too, so
 // it lives in the payload package.
 const (
@@ -9,6 +11,12 @@ const (
 	ProblemTooManyRows = "The file has more than 20,000 data rows."
 	ProblemNoDataRows  = "The file has no data rows."
 )
+
+// UnknownKindMessage is the refusal of a kind id that names no kind, from
+// the inspect route and from Plan.
+func UnknownKindMessage(id string) string {
+	return fmt.Sprintf("The kind %q is not a QuickBooks export kind.", id)
+}
 
 // fileProblem is an error whose text is a problem of the file, for the user.
 type fileProblem string
