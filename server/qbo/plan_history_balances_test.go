@@ -107,6 +107,26 @@ func TestPlanHistoryBalances_NoStockNoteWithoutTheJournal(t *testing.T) {
 	if testHasNote(resp, noteNoStockHistory) != 0 {
 		t.Errorf("notes = %q, want no note of the missing Inventory history", resp.Notes)
 	}
+	inv := testKind(t, resp, "inventory")
+	if counts := testCounts(inv); counts["skipped: "+reasonHistoryStock] != len(inv.Rows) || len(inv.Rows) == 0 {
+		t.Errorf("inventory rows: %v, want every row Skipped", counts)
+	}
+	stocked := 0
+	for _, w := range testWrites(resp, "products") {
+		b := testBody(t, w)
+		if b["type"] != "inventory" {
+			continue
+		}
+		stocked++
+		for _, key := range []string{"opening_quantity", "opening_value", "opening_date"} {
+			if _, has := b[key]; has {
+				t.Errorf("%s: the product has %s", w.Name, key)
+			}
+		}
+	}
+	if stocked == 0 {
+		t.Fatal("the real set has no Inventory item")
+	}
 }
 
 func TestPlanHistoryBalances_ADifferenceIsAnError(t *testing.T) {
