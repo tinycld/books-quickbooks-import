@@ -1,3 +1,4 @@
+import { AcceptedExtensions } from '@tinycld/app-generated/books-quickbooks-import-api'
 import { DropZone } from '@tinycld/core/components/DropZone'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { useWritesAvailable } from '@tinycld/core/lib/use-writes-available'
@@ -7,6 +8,9 @@ import { Platform, Text, View } from 'react-native'
 import { useImportFiles } from '../hooks/useImportFiles'
 
 const IS_WEB = Platform.OS === 'web'
+
+// The file types are the server's accept list, so the line cannot name a type it refuses.
+const FILE_TYPES = `CSV or Excel (${AcceptedExtensions.split(',').join(', ')}). Add them all at once: the import tells them apart.`
 
 // A drop is web only; native has Choose files.
 const PROMPT = IS_WEB
@@ -39,9 +43,7 @@ export function UploadArea() {
             <View className="items-center gap-2 rounded-xl border border-dashed border-border p-5">
                 <Upload size={24} color={muted} />
                 <Text className="text-center text-base font-medium text-foreground">{PROMPT}</Text>
-                <Text className="text-center text-sm text-muted-foreground">
-                    CSV or Excel (.xlsx). Add them all at once: the import tells them apart.
-                </Text>
+                <Text className="text-center text-sm text-muted-foreground">{FILE_TYPES}</Text>
                 <Reading name={reading} />
                 <ServerActionButton
                     testID="qbo-import-choose"

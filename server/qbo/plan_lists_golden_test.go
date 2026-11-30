@@ -1,10 +1,6 @@
 package qbo
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
@@ -23,29 +19,7 @@ func testListFiles(t *testing.T) []File {
 }
 
 func TestPlanLists_Golden(t *testing.T) {
-	resp := testPlan(t, api.Snapshot{}, testListFiles(t)...)
-	answer, err := json.MarshalIndent(resp, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	answer = append(answer, '\n')
-	golden := filepath.Join("testdata", "golden", "lists.plan.json")
-	if *updateGolden {
-		if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(golden, answer, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	want, err := os.ReadFile(golden)
-	if err != nil {
-		t.Fatalf("read %s (make it with -update): %v", golden, err)
-	}
-	if !bytes.Equal(answer, want) {
-		t.Errorf("the plan differs from %s:\n got: %s", golden, answer)
-	}
+	testGolden(t, "lists.plan.json", testPlan(t, api.Snapshot{}, testListFiles(t)...))
 }
 
 func TestPlanLists_SecondRunImportsNothing(t *testing.T) {

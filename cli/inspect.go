@@ -56,7 +56,7 @@ func newInspectCmd(c *client.Client) *cobra.Command {
 		Long: "Send one QuickBooks Online export to the server and print what it reads: the\n" +
 			"kind of the file, its headings, the column it suggests for each field, the\n" +
 			"row count and the as-of date of a report. Nothing is written.",
-		Args:   []argSpec{{Name: "file", Help: "the path of a CSV or Excel (.xlsx) file"}},
+		Args:   []argSpec{{Name: "file", Help: "the path of a CSV or Excel file (" + strings.ReplaceAll(api.AcceptedExtensions, ",", ", ") + ")"}},
 		Output: inspectSchema,
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
 		path, err := readablePath(args[0])

@@ -11,47 +11,53 @@ Only a Books admin can import. To open the import, open Books and select **Impor
 
 ## Before you start
 
-Choose the **starting date**: the last day that you keep in QuickBooks. The balances and the stock come in as of the end of that day. Run each report below as of that day.
+Choose the **starting date**: the last day that you keep in QuickBooks. The balances and the stock come in as of the end of that day. Run each report below to that day, as its section says.
 
 Every file is optional. The import uses the files you give it. A row that needs a record of a file you did not give uses the record in Books, or it is an error that names what is missing.
 
 ## Export the files from QuickBooks Online
 
-Export one file for each kind of data. The import reads CSV files and Excel files (`.xlsx`), from the first sheet.
+Export one file for each kind of data. The import reads CSV files and Excel files (`.xlsx` and `.xls`), from the first sheet.
+
+To find a report in QuickBooks Online, type its name in the search box at the top, or look for it under Reports.
 
 ### Chart of accounts
 
-Go to **Chart of accounts**, select **Run report** to open the Account List report, then select **Export** and **Export to Excel** or **Export as CSV**.
+Go to **Accounting → Chart of accounts**, select **Run report** to open the Account List report, then select **Export** and **Export to Excel** or **Export as CSV**.
 
 ### Customers
 
-Go to **Customers & leads** and select **Export table**. QuickBooks gives the Customers list as an old-format Excel file (`.xls`). This version of the import does not read `.xls`: open the file in a spreadsheet app and save it as `.xlsx` or CSV.
+Go to **Sales → Customers & leads** (in some layouts, **Customer Hub**) and select **Export table**. QuickBooks gives the Customers list as an old-format Excel file (`.xls`). The import reads the `.xls` file as QuickBooks gives it: add it as it is.
 
 ### Vendors
 
-Go to **Vendors** and select **Export table**. QuickBooks gives the Vendors list as an old-format Excel file (`.xls`): save it as `.xlsx` or CSV, as for customers.
+Go to **Expenses → Vendors** and select **Export table**. QuickBooks gives the Vendors list as an old-format Excel file (`.xls`). The import reads it as QuickBooks gives it, as for customers.
 
 ### Products and services
 
-Go to **Products & services** and select **Export table**. QuickBooks gives a CSV file.
+Go to **Sales → Products & services** and select **Export table**. QuickBooks gives a CSV file.
 
 ### Inventory value
 
 Run the **Inventory Valuation Summary** report as of the starting date, then select **Export to Excel** or **Export as CSV**. The import takes the opening quantity and the opening value of each Inventory item from this file. Without it, an Inventory item gets the quantity on hand of the products file at its purchase cost.
 
+This report exists only when inventory tracking is on (**Settings → Account and settings → Sales → Track inventory quantity on hand**). A company without inventory tracking skips this file.
+
 ### Opening balances
 
-Run the **Trial Balance** report as of the starting date, then export it to Excel or as CSV. The asset, liability and equity rows become one opening balance entry dated the starting date. The income and expense rows of this fiscal year become one journal entry with the memo "QuickBooks import: income and expenses through" and the date.
+Run the **Trial Balance** report with **Report period** set to **Custom**, from the first day of the fiscal year to the starting date, and the **Accrual** method. Then export it to Excel or as CSV. With a shorter period, the income and expense rows hold only part of the year. The asset, liability and equity rows become one opening balance entry dated the starting date. The income and expense rows of this fiscal year become one journal entry with the memo "QuickBooks import: income and expenses through" and the date.
 
 ### Open purchase orders
 
 Run the **Open Purchase Order Detail** report with a period that holds every open order (the default period, "This month to date", does not), then export it. Each QuickBooks order becomes one Books purchase order at its open quantity, with the memo "QuickBooks PO" and the order number.
 
+This report exists only when purchase orders are on (**Settings → Account and settings → Expenses → Use purchase orders**). A company without purchase orders skips this file.
+
 ## Step 1: Files
 
 1. Type the **Starting date**. When the date is empty, the Trial Balance file fills it with the date of the report.
 2. Select **Choose files** and choose all your files at once. On the web you can also drop the files onto the upload area.
-3. The import recognises each file by its column headings and shows it in the block of its kind, with its row count. A file that it does not recognise shows under **Not recognised**: use its **Use as** picker to give it a kind. A file over 10 MB, a file with more than 20 000 rows, and a file that is not CSV or `.xlsx` are refused, with the reason.
+3. The import recognises each file by its column headings and shows it in the block of its kind, with its row count. A file that it does not recognise shows under **Not recognised**: use its **Use as** picker to give it a kind. A file over 10 MB, a file with more than 20 000 rows, a file that is not CSV, `.xlsx` or `.xls`, and a file that cannot be read are refused, with the reason. An `.xls` file with a password, or one from Excel 4.0 or older, is refused too: remove the password, or save the file as `.xlsx`, then add it again.
 4. Select **Continue** (⌘↵).
 
 ## Step 2: Map columns
@@ -89,6 +95,7 @@ When Books refuses a record, the import stops and shows the row, its name, the r
 - History before the starting date: invoices, bills, payments and other transactions. The opening balances hold their totals.
 - Changes to records that exist. An account, customer, vendor or product that Books has already is never changed.
 - Opening balances, when Books has an opening balance entry already. To replace it, use the Books Opening balances screen.
+- Opening stock, when Books has an opening balance entry already: the items get no opening stock. The Inventory value rows of items that are not in Books yet are errors, and those items come in without stock. Import the inventory in the same run as the Trial Balance.
 
 ## Run the import again
 

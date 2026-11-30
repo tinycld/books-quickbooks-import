@@ -2,8 +2,6 @@ package qbo
 
 import (
 	"bytes"
-	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,9 +16,7 @@ import (
 
 // The reader against the real QuickBooks Online exports of
 // tests/fixtures/qbo (never edited) and the hand-built cases of
-// tests/fixtures/qbo-cases. The .xls files wait for checkpoint 7.
-
-var updateGolden = flag.Bool("update", false, "rewrite testdata/golden from the answers of Inspect")
+// tests/fixtures/qbo-cases. The .xls files are in xls_test.go.
 
 const (
 	testRealDir  = "../../tests/fixtures/qbo"
@@ -199,28 +195,7 @@ func TestInspect_OpenPurchaseOrders(t *testing.T) {
 func TestInspect_Golden(t *testing.T) {
 	for _, name := range testRealFiles {
 		t.Run(name, func(t *testing.T) {
-			answer, err := json.MarshalIndent(Inspect(name, fileBytes(t, testRealDir, name), ""), "", "  ")
-			if err != nil {
-				t.Fatal(err)
-			}
-			answer = append(answer, '\n')
-			golden := filepath.Join("testdata", "golden", name+".inspect.json")
-			if *updateGolden {
-				if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(golden, answer, 0o644); err != nil {
-					t.Fatal(err)
-				}
-				return
-			}
-			want, err := os.ReadFile(golden)
-			if err != nil {
-				t.Fatalf("read %s (make it with -update): %v", golden, err)
-			}
-			if !bytes.Equal(answer, want) {
-				t.Errorf("Inspect(%s) differs from %s:\n got: %s\nwant: %s", name, golden, answer, want)
-			}
+			testGolden(t, name+".inspect.json", Inspect(name, fileBytes(t, testRealDir, name), ""))
 		})
 	}
 }
@@ -347,9 +322,10 @@ func TestInspect_NotQuickBooks(t *testing.T) {
 
 func TestInspect_RefusesAFileThatIsNotATable(t *testing.T) {
 	requireProblem(t, "notes.pdf", Inspect("notes.pdf", fileBytes(t, testCasesDir, "notes.pdf"), ""), true, wantNotTable)
-	// An .xls (BIFF8) file is refused until checkpoint 7.
+	// Bytes with the Compound File signature go to the .xls reader: when they
+	// are no workbook, the file cannot be read; they are not "not a table".
 	biff := append([]byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}, make([]byte, 504)...)
-	requireProblem(t, "xls bytes", Inspect("list.xls", biff, ""), true, wantNotTable)
+	requireProblem(t, "xls bytes", Inspect("list.xls", biff, ""), true, wantUnreadable)
 }
 
 func TestInspect_RefusesAFileOver10MB(t *testing.T) {

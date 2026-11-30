@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/nathanstitt/omnidoc/pkg/xls"
 	"github.com/nathanstitt/omnidoc/pkg/xlsx"
 )
 
@@ -34,14 +35,31 @@ const excelDigits = 15
 
 var (
 	zipMagic = []byte("PK\x03\x04")
+	// cfbMagic is the Compound File signature that starts an .xls workbook.
+	cfbMagic = []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}
 	utf8BOM  = []byte("\xef\xbb\xbf")
 )
 
+// openXLS reads an .xls workbook; a variable so that a test can make it fail.
+var openXLS = xls.OpenBytes
+
 // readGrid reads the cells of a file by its content, not its name: a zip is
-// an .xlsx workbook, read from its first sheet; other UTF-8 text is CSV.
+// an .xlsx workbook and a Compound File an .xls workbook, each read from its
+// first sheet; other UTF-8 text is CSV.
 func readGrid(data []byte) ([][]string, error) {
 	if bytes.HasPrefix(data, zipMagic) {
-		return readWorkbook(data)
+		workbook, err := xlsx.OpenBytes(context.Background(), data)
+		if err != nil {
+			return nil, fileProblem(ProblemUnreadable)
+		}
+		return gridOf(workbook)
+	}
+	if bytes.HasPrefix(data, cfbMagic) {
+		workbook, err := openXLS(context.Background(), data)
+		if err != nil {
+			return nil, xlsProblem(err)
+		}
+		return gridOf(workbook)
 	}
 	text := bytes.TrimPrefix(data, utf8BOM)
 	// An empty file has nothing to read, not a header that matches no kind.
@@ -88,9 +106,23 @@ func readCSV(text []byte) ([][]string, error) {
 	}
 }
 
-func readWorkbook(data []byte) ([][]string, error) {
-	workbook, err := xlsx.OpenBytes(context.Background(), data)
-	if err != nil || len(workbook.Sheets) == 0 {
+// xlsProblem is the problem of an .xls file that the reader refused: a
+// password and a version of Excel 4.0 or older have their own text, every other
+// error (not a workbook, corrupt, too large) is a file that cannot be read.
+func xlsProblem(err error) error {
+	switch {
+	case errors.Is(err, xls.ErrEncrypted):
+		return fileProblem(ProblemEncrypted)
+	case errors.Is(err, xls.ErrUnsupportedVersion):
+		return fileProblem(ProblemOldExcel)
+	default:
+		return fileProblem(ProblemUnreadable)
+	}
+}
+
+// gridOf is the first sheet of a workbook, .xlsx or .xls, as cell texts.
+func gridOf(workbook *xlsx.Workbook) ([][]string, error) {
+	if workbook == nil || len(workbook.Sheets) == 0 {
 		return nil, fileProblem(ProblemUnreadable)
 	}
 	cells := workbook.Sheets[0].Cells

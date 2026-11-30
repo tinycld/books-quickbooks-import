@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"reflect"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"tinycld.org/cli/exitcode"
+	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
 func schemaOf(t *testing.T, args ...string) schemaDoc {
@@ -198,6 +200,22 @@ func TestSchemaOfInspectDescribesTheAnswer(t *testing.T) {
 	for _, want := range []string{"kind", "headings", "mapping", "row_count", "as_of"} {
 		if !slices.Contains(output, want) {
 			t.Errorf("output properties = %v, want %s among them", output, want)
+		}
+	}
+}
+
+// The file argument of inspect names each file type the server reads, so the
+// help cannot fall behind the accept list.
+func TestSchemaOfInspectFileArgumentNamesEachAcceptedExtension(t *testing.T) {
+	spec := specOfCommand(t, "inspect")
+	if len(spec.Args) != 1 || spec.Args[0].Name != "file" {
+		t.Fatalf("args = %+v, want the one argument file", spec.Args)
+	}
+	// A whole-word match: ".xls" is a part of ".xlsx".
+	named := regexp.MustCompile(`\.[a-z0-9]+`).FindAllString(spec.Args[0].Help, -1)
+	for _, extension := range strings.Split(api.AcceptedExtensions, ",") {
+		if !slices.Contains(named, extension) {
+			t.Errorf("file help = %q names %v, want %s among them", spec.Args[0].Help, named, extension)
 		}
 	}
 }

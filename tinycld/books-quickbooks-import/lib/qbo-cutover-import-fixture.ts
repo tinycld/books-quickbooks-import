@@ -933,7 +933,7 @@ function refusedFile(name: string, problem: string): InspectResponse {
 
 // Files that were not added at all; the other files stay.
 export const REFUSED_FILES = [
-    refusedFile('Journal.xls', 'Not a CSV or Excel file.'),
+    refusedFile('Journal.pdf', 'Not a CSV or Excel file.'),
     refusedFile('TransactionDetailByAccount_2019-2026.csv', ProblemTooBig),
     refusedFile('GeneralLedger.csv', 'The file has more than 20,000 data rows.'),
 ] satisfies InspectResponse[]

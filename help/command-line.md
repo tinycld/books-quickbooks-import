@@ -25,7 +25,7 @@ The commands for the books themselves are in [Books from the command line](help:
     tinycld books-quickbooks-import sources
     ```
 
-2. Read the table. Each row is one kind of QuickBooks data: its id, its name, the file formats and the import modes. This version imports QuickBooks Online CSV and Excel (.xlsx) files in the `cutover` mode.
+2. Read the table. Each row is one kind of QuickBooks data: its id, its name, the file formats and the import modes. This version imports QuickBooks Online CSV and Excel (`.xlsx` and `.xls`) files in the `cutover` mode. QuickBooks gives the Customers and Vendors lists as `.xls` files: give them to the import as they are.
 
 You can type `qb-import` in place of `books-quickbooks-import`:
 
@@ -54,8 +54,8 @@ The `cutover plan` and `cutover run` commands read their options from a JSON doc
     "date": "2026-06-30",
     "files": {
         "accounts": "exports/accounts.csv",
-        "customers": "exports/customers.xlsx",
-        "vendors": "exports/vendors.xlsx",
+        "customers": "exports/customers.xls",
+        "vendors": "exports/vendors.xls",
         "products": "exports/products.csv",
         "inventory": "exports/inventory-valuation.xlsx",
         "balances": "exports/trial-balance.csv",

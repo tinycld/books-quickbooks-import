@@ -31,7 +31,7 @@ var sources = []source{
 }
 
 // acceptedFormats are the extensions of the server's accept list
-// (api.AcceptedExtensions, ".csv,.xlsx") without their dots.
+// (api.AcceptedExtensions, ".csv,.xlsx,.xls") without their dots.
 func acceptedFormats() []string {
 	formats := []string{}
 	for _, extension := range strings.Split(api.AcceptedExtensions, ",") {

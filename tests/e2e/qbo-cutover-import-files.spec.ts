@@ -271,7 +271,13 @@ test.describe('qbo-cutover-import: files and columns', () => {
 
         isFailing = false
         await retry.click()
-        await expect(page.getByTestId('qbo-import-drop')).toBeVisible()
+        const drop = page.getByTestId('qbo-import-drop')
+        await expect(drop).toBeVisible()
+        // The file types come from AcceptedExtensions; `.xls` must stand alone, not inside `.xlsx`.
+        await expect(drop).toContainText('.csv')
+        await expect(drop).toContainText('.xlsx')
+        await expect(drop).toContainText(/\.xls(?!x)/)
+        await expect(drop).toContainText('Add them all at once: the import tells them apart.')
     })
 
     test('on a phone each mapping row stacks', async ({ page }) => {

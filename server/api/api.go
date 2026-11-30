@@ -10,7 +10,7 @@ const MaxFileBytes = 10485760
 const MaxDataRows = 20000
 
 // AcceptedExtensions is the accept list of the file picker.
-const AcceptedExtensions = ".csv,.xlsx"
+const AcceptedExtensions = ".csv,.xlsx,.xls"
 
 // ProblemTooBig is the problem of a file over MaxFileBytes. The app shows it
 // before an upload too, so it reads the text from here.

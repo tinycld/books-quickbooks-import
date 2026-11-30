@@ -5,6 +5,7 @@ import {
     continueToReview,
     expectFilesRead,
     fixturePath,
+    openImport,
     toReview,
 } from './qbo-helpers'
 
@@ -18,11 +19,15 @@ import {
 
 const REAL_FILES = [
     'testdrive-accounts.csv',
+    'testdrive-customers.xls',
+    'testdrive-vendors.xls',
     'testdrive-products.csv',
     'testdrive-inventory-valuation.xlsx',
     'testdrive-trial-balance.csv',
     'testdrive-open-po.xlsx',
 ]
+
+const OPEN_BALANCES_NOTE = 'Open balances of customers and vendors are not imported'
 
 const KIND_IDS = [
     'accounts',
@@ -130,18 +135,26 @@ test.describe('qbo-cutover-import: run', () => {
         const assetName = trialBalanceRow(type => ASSET_LIABILITY_EQUITY.has(type))
 
         // The date comes from the trial balance.
-        await toReview(page, REAL_FILES)
+        await openImport(page)
+        await chooseFiles(page, REAL_FILES)
+        // The two .xls lists are read into their kinds, not refused.
+        await expect(page.getByTestId('qbo-kind-customers')).toContainText(
+            'testdrive-customers.xls'
+        )
+        await expect(page.getByTestId('qbo-kind-vendors')).toContainText('testdrive-vendors.xls')
+        await expectFilesRead(page, REAL_FILES)
+        await continueToReview(page)
 
-        // Every tab of the five files shows whole, with no sideways scroll of the tab strip.
-        for (const kind of ['accounts', 'products', 'inventory', 'balances', 'purchase-orders']) {
+        // Every tab of the seven files shows whole, with no sideways scroll of the tab strip.
+        for (const kind of KIND_IDS) {
             await expect(page.getByTestId(`qbo-review-tab-${kind}`)).toBeInViewport({ ratio: 1 })
         }
+        await expect(page.getByTestId('qbo-review-notes')).toContainText(OPEN_BALANCES_NOTE)
 
-        // No vendors file before checkpoint 7, so the open order has no vendor.
+        // The vendor of the open order comes from the vendors file of the same run.
         await page.getByTestId('qbo-review-tab-purchase-orders').click()
         await expect(reviewRows(page)).toHaveCount(1)
-        await expect(reviewRows(page)).toContainText('Error')
-        await expect(reviewRows(page)).toContainText('No vendor named')
+        await expect(reviewRows(page)).toContainText('Ready')
 
         await page.getByTestId('qbo-review-tab-balances').click()
         const income = reviewRow(page, incomeName)
@@ -185,9 +198,9 @@ test.describe('qbo-cutover-import: run', () => {
         release()
 
         await expect(page.getByText('The import is finished', { exact: true })).toBeVisible()
-        expect(await importedCount(page, 'accounts')).toBeGreaterThan(0)
-        // The open order is an Error row, so its kind has no write, and its line shows.
-        expect(await importedCount(page, 'purchase-orders')).toBe(0)
+        for (const kind of ['accounts', 'customers', 'vendors', 'purchase-orders']) {
+            expect(await importedCount(page, kind), kind).toBeGreaterThan(0)
+        }
         await expect(page.getByTestId('qbo-open-books')).toBeVisible()
 
         await page.getByTestId('qbo-import-more').click()
@@ -207,7 +220,13 @@ test.describe('qbo-cutover-import: run', () => {
                 exact: true,
             })
         ).toBeVisible()
-        await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText('0 ready')
+        for (const kind of ['accounts', 'customers', 'vendors', 'purchase-orders']) {
+            await expect(page.getByTestId(`qbo-review-tab-${kind}`)).toContainText('0 ready')
+        }
+        await page.getByTestId('qbo-review-tab-purchase-orders').click()
+        await expect(reviewRows(page)).toHaveCount(1)
+        await expect(reviewRows(page)).toContainText('Skipped')
+        await expect(reviewRows(page)).toContainText('already exists')
         await page.getByTestId('qbo-review-tab-balances').click()
         const asset = reviewRow(page, assetName)
         await expect(asset).toContainText('Skipped')

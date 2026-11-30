@@ -8,6 +8,8 @@ const (
 	ProblemNoKind      = "No QuickBooks export has these column headings."
 	ProblemNotTable    = "Not a CSV or Excel file."
 	ProblemUnreadable  = "The file cannot be read."
+	ProblemEncrypted   = "The Excel file has a password. Remove the password in Excel, then add the file again."
+	ProblemOldExcel    = "The Excel file is from Excel 4.0 or older. Save it as .xlsx, then add the file again."
 	ProblemTooManyRows = "The file has more than 20,000 data rows."
 	ProblemNoDataRows  = "The file has no data rows."
 )
