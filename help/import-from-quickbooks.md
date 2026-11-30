@@ -70,6 +70,8 @@ This report exists only when purchase orders are on (**Settings → Account and 
 
 Only with **Include history** on. Run the **Journal** report with **Report period** set to **All Dates**, then export it. Each QuickBooks transaction dated on or before the starting date becomes one posted journal entry, with the QuickBooks type, number, name and memo. A later transaction is skipped. With Include history on, this file is required.
 
+A payment or credit line of the history settles the invoice or bill line that it pays, so a paid invoice or bill does not show as an open item in Books. For how the import pairs them, see [Include history: on or off](help://books-quickbooks-import:include-history).
+
 ### Inventory history
 
 Only with **Include history** on. Run the **Inventory Valuation Detail** report with **Report period** set to **All Dates**, then export it. Each stock movement becomes an inventory adjustment at the quantity and the value of QuickBooks. Without this file, the Inventory items come in without stock.
