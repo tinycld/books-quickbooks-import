@@ -7,6 +7,10 @@ import (
 	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
+// msgSettleTargetF names the transaction of a target that has an Error (spec
+// 13.3.5).
+const msgSettleTargetF = "This transaction pays or credits %s, which has an error."
+
 // historySettle is the match of the receivable and payable lines of the
 // history (spec 13.2): the lines that can pair, where each one is, and the
 // pairs with their two transactions.
@@ -16,8 +20,13 @@ type historySettle struct {
 	// in the transaction's Out before the split.
 	at    []historyLineAt
 	pairs []historyPair
+	// drafts are the links of a stored draft to the transaction of each line
+	// that its lines settle; pair is not set.
+	drafts []historyPair
 }
 
+// historyLineAt is the place of a line of the match. A stored line has no
+// place in Out: its index is -1.
 type historyLineAt struct {
 	entry *historyEntry
 	index int
@@ -32,12 +41,18 @@ type historyPair struct {
 // matchHistorySettles pairs the receivable and payable lines of the
 // transactions that the run writes, and splits each settling line in its
 // transaction: the rest stays in the line's place, and one line for each pair
-// follows it with settles set (spec 13.2.5). It runs after the open split and
-// settleHistory.
+// follows it with settles set (spec 13.2.5). A transaction that Books holds
+// takes part with the lines of the snapshot (spec 13.3). It runs after the
+// open split and settleHistory.
 func matchHistorySettles(r *run) *historySettle {
 	h := &historySettle{}
+	books := readStoredLines(r)
 	for _, e := range r.history {
-		if len(e.Out) == 0 || e.draft != "" || (e.status != "" && e.status != api.StatusError) {
+		if e.held {
+			h.addStored(e, books)
+			continue
+		}
+		if len(e.Out) == 0 || (e.status != "" && e.status != api.StatusError) {
 			continue
 		}
 		for i := range e.Out {
@@ -59,6 +74,112 @@ func matchHistorySettles(r *run) *historySettle {
 	}
 	h.split(r)
 	return h
+}
+
+// storedLines are the history lines of the snapshot.
+type storedLines struct {
+	byEntry map[string][]api.HistoryLineRef
+	ids     map[string]api.HistoryLineRef
+	// settled is the sum of the stored lines that settle each line, of posted
+	// entries and of drafts.
+	settled  map[string]int64
+	reversed map[string]bool
+	// holders are the transactions that Books holds, by Books entry id.
+	holders map[string]*historyEntry
+	types   map[string]string
+}
+
+func readStoredLines(r *run) storedLines {
+	s := r.req.Snapshot
+	books := storedLines{
+		byEntry: map[string][]api.HistoryLineRef{}, ids: map[string]api.HistoryLineRef{},
+		settled: map[string]int64{}, reversed: map[string]bool{},
+		holders: map[string]*historyEntry{}, types: map[string]string{},
+	}
+	for _, l := range s.HistoryLines {
+		books.byEntry[l.Entry] = append(books.byEntry[l.Entry], l)
+		books.ids[l.ID] = l
+		if l.Settles != "" {
+			books.settled[l.Settles] += l.Debit + l.Credit
+		}
+	}
+	for _, id := range s.HistoryReversed {
+		books.reversed[id] = true
+	}
+	for _, a := range s.Accounts {
+		books.types[a.ID] = a.Type
+	}
+	for _, e := range r.history {
+		if e.held {
+			books.holders[e.ref.ID] = e
+		}
+	}
+	return books
+}
+
+// addStored adds the lines of a transaction that Books holds. A posted entry
+// that no entry reverses offers what is open of each line that settles
+// nothing; a stored line is never split. A draft takes no new pair: a line of
+// it that settles a line the snapshot does not hold makes it an Error (spec
+// 13.3.6), and its links are kept for spread.
+func (h *historySettle) addStored(e *historyEntry, books storedLines) {
+	lines := books.byEntry[e.ref.ID]
+	if e.ref.Status == "draft" {
+		for _, l := range lines {
+			if l.Settles == "" {
+				continue
+			}
+			target, ok := books.ids[l.Settles]
+			if !ok {
+				e.failPending(msgDeleteDraft)
+				continue
+			}
+			if holder := books.holders[target.Entry]; holder != nil {
+				h.drafts = append(h.drafts, historyPair{settler: e, target: holder})
+			}
+		}
+		return
+	}
+	if books.reversed[e.ref.ID] {
+		return
+	}
+	for _, l := range lines {
+		if l.Settles != "" {
+			continue
+		}
+		key, amount := settleKeyOf(historyEntryLine{
+			historyLine: historyLine{Debit: l.Debit, Credit: l.Credit},
+			account:     accountRef{id: l.Account, typ: books.types[l.Account]},
+			customer:    l.Customer, vendor: l.Vendor,
+		})
+		open := amount - books.settled[l.ID]
+		if key == "" || open <= 0 {
+			continue
+		}
+		h.lines = append(h.lines, settleLine{
+			key: key, entry: e.Block.ID, id: l.ID, day: e.Block.Day, order: e.order, position: l.Position,
+			debit: l.Debit > 0, stored: true, amount: amount, open: open,
+		})
+		h.at = append(h.at, historyLineAt{entry: e, index: -1})
+	}
+}
+
+// spread makes a transaction that settles a line of a transaction with an
+// Error an Error too (spec 13.3.5). It answers whether a transaction changed;
+// the driver calls it until nothing changes.
+func (h *historySettle) spread() bool {
+	if h == nil {
+		return false
+	}
+	changed := false
+	for _, links := range [][]historyPair{h.pairs, h.drafts} {
+		for _, p := range links {
+			if p.target.status == api.StatusError {
+				changed = p.settler.failPending(fmt.Sprintf(msgSettleTargetF, historyName(p.target.Block))) || changed
+			}
+		}
+	}
+	return changed
 }
 
 // settleKeyOf is the group of a line that can pair, an A/R line with its

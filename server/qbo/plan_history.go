@@ -76,6 +76,10 @@ type historyEntry struct {
 	open, stock bool
 	// draft is the id of the draft an earlier run wrote, which the plan posts.
 	draft string
+	// held is true when Books holds an entry of an earlier run for the
+	// transaction, ref (spec 13.3.1), whatever the status of the transaction.
+	held bool
+	ref  api.HistoryEntryRef
 }
 
 func (e *historyEntry) fail(reason string) {
@@ -183,12 +187,13 @@ func planFullHistory(r *run) {
 	settleHistory(r)
 	stock.settle(r)
 	open.settle(r)
-	matchHistorySettles(r)
+	settle := matchHistorySettles(r)
 	// An Error of a row of another history file is an Error of its
-	// transaction, and the reverse: carry them on until nothing changes.
+	// transaction, and the reverse, and an Error of a target is an Error of
+	// the transaction that settles it: carry them on until nothing changes.
 	for changed := true; changed; {
-		a, b := stock.spread(), open.spread()
-		changed = a || b
+		a, b, c := stock.spread(), open.spread(), settle.spread()
+		changed = a || b || c
 	}
 	finishHistory(r)
 	stock.finish(r)
@@ -316,10 +321,11 @@ func settleHistory(r *run) {
 	}
 	closeDate := r.req.Snapshot.CloseDate
 	for _, e := range r.history {
+		e.ref, e.held = stored[e.Block.ID]
 		if e.status != "" {
 			continue
 		}
-		ref, exists := stored[e.Block.ID]
+		ref, exists := e.ref, e.held
 		_, open, stock, _ := historyTail(ref.Memo)
 		switch {
 		case exists && ((e.open && !open) || (e.stock && !stock)):

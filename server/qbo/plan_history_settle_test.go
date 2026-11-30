@@ -394,6 +394,284 @@ func TestPlanHistorySettles_LineLimit(t *testing.T) {
 	}
 }
 
+const (
+	testInvoiceName  = "Invoice 1001 · QBO case Marina"
+	testPaymentName  = "Payment · QBO case Marina"
+	testInvoiceEntry = "snapentry000001"
+	testPaymentEntry = "snapentry000002"
+	testOtherEntry   = "snapentry000003"
+	testInvoiceLine  = "snapline0000001"
+	testPaymentLine  = "snapline0000002"
+	testOtherLine    = "snapline0000003"
+)
+
+// testStoredEntry is a Books entry that an earlier run wrote for the
+// transaction qbID.
+func testStoredEntry(id, qbID, number, status string) api.HistoryEntryRef {
+	return api.HistoryEntryRef{ID: id, Number: number, Status: status, Memo: "QuickBooks " + historyTailText(qbID)}
+}
+
+// testStoredLine is an A/R line of QBO case Marina of a stored entry.
+func testStoredLine(id, entry string, position int, debit, credit int64, settles string) api.HistoryLineRef {
+	return api.HistoryLineRef{
+		ID: id, Entry: entry, Position: position, Account: testReceivable, Customer: testMarina,
+		Debit: debit, Credit: credit, Settles: settles,
+	}
+}
+
+// testInvoicePayment is invoice 1 (1001, 07/19) and payment 2 (08/09) of QBO
+// case Marina.
+func testInvoicePayment(t *testing.T, invoice, payment string) File {
+	t.Helper()
+	return testJournal(t, testBlocks(
+		testInvoiceTxn("1", "07/19/2026", "1001", "QBO case Marina", invoice),
+		testPaymentTxn("2", "08/09/2026", "", "QBO case Marina", payment),
+	)...)
+}
+
+// testInvoiceOpen is an Open Invoices report that flags invoice 1001 of
+// testInvoicePayment as open, so a stored entry with no open flag is an Error.
+func testInvoiceOpen(t *testing.T) File {
+	t.Helper()
+	return testOpenInvoices(t, "November 29, 2026",
+		[7]string{"QBO case Marina"},
+		[7]string{"", "07/19/2026", "Invoice", "1001", "", "", "50.00"},
+		[7]string{"Total for QBO case Marina"},
+	)
+}
+
+func testWantRow(t *testing.T, resp api.PlanResponse, name, status, reason string) {
+	t.Helper()
+	row := testRowNamed(t, testKind(t, resp, api.KindHistory), name)
+	if row.Status != status || row.Reason != reason {
+		t.Errorf("%s: %q, %q; want %q, %q", name, row.Status, row.Reason, status, reason)
+	}
+}
+
+func TestPlanHistorySettles_TargetError(t *testing.T) {
+	snapshot := testOpenSnapshot()
+	snapshot.CloseDate = "2026-07-31"
+	journal := testJournal(t, testBlocks(
+		testInvoiceTxn("1", "07/19/2026", "1001", "QBO case Marina", "100.00"),
+		testPaymentTxn("2", "08/09/2026", "", "QBO case Marina", "150.00"),
+		testInvoiceTxn("3", "08/20/2026", "1002", "QBO case Marina", "50.00"),
+	)...)
+	resp := testPlanHistory(t, snapshot, journal)
+	testWantRow(t, resp, testInvoiceName, api.StatusError, fmt.Sprintf(msgClosedF, "2026-07-31"))
+	testWantRow(t, resp, testPaymentName, api.StatusError, fmt.Sprintf(msgSettleTargetF, testInvoiceName))
+	testWantRow(t, resp, "Invoice 1002 · QBO case Marina", api.StatusError, fmt.Sprintf(msgSettleTargetF, testPaymentName))
+	if writes := testWrites(resp, api.KindHistory); len(writes) != 0 {
+		t.Errorf("%d history writes, want none", len(writes))
+	}
+}
+
+// The payment fails at the line limit only after its split; the invoice that
+// settles the payment's rest is then an Error too.
+func TestPlanHistorySettles_TargetFailsAfterTheSplit(t *testing.T) {
+	lines := make([][3]string, 0, 999)
+	lines = append(lines, [3]string{"QBO case Checking", "1.01", ""})
+	for range 997 {
+		lines = append(lines, [3]string{"QBO case Checking", "0.01", ""})
+	}
+	lines = append(lines, [3]string{"QBO case Receivable", "", "10.98"})
+	journal := testJournal(t, testBlocks(
+		testInvoiceTxn("1", "01/10/2026", "1001", "QBO case Marina", "3.32"),
+		testInvoiceTxn("2", "02/10/2026", "1002", "QBO case Marina", "3.33"),
+		testInvoiceTxn("3", "03/10/2026", "1003", "QBO case Marina", "3.33"),
+		testTxn("4", "04/10/2026", "Payment", "", "QBO case Marina", lines...),
+		testInvoiceTxn("5", "05/10/2026", "1004", "QBO case Marina", "1.00"),
+	)...)
+	resp := testPlanHistory(t, testOpenSnapshot(), journal)
+	testWantRow(t, resp, testPaymentName, api.StatusError, fmt.Sprintf(msgHistoryLinesF, 1002))
+	testWantRow(t, resp, "Invoice 1004 · QBO case Marina", api.StatusError, fmt.Sprintf(msgSettleTargetF, testPaymentName))
+	testWantRow(t, resp, "Invoice 1001 · QBO case Marina", api.StatusReady, "")
+}
+
+func TestPlanHistorySettles_AnEarlierRun(t *testing.T) {
+	invoiceEntry := testStoredEntry(testInvoiceEntry, "1", "JE-1", "posted")
+	paymentEntry := testStoredEntry(testPaymentEntry, "2", "JE-2", "posted")
+	invoiceLine := testStoredLine(testInvoiceLine, testInvoiceEntry, 1, 17500, 0, "")
+	paymentLine := testStoredLine(testPaymentLine, testPaymentEntry, 2, 0, 17500, "")
+	plan := func(t *testing.T, snap func(*api.Snapshot), invoice, payment string) api.PlanResponse {
+		t.Helper()
+		snapshot := testOpenSnapshot()
+		snap(&snapshot)
+		return testPlanHistory(t, snapshot, testInvoicePayment(t, invoice, payment))
+	}
+	// paymentSettles is the settles of the payment's A/R line write.
+	paymentSettles := func(t *testing.T, resp api.PlanResponse) any {
+		t.Helper()
+		lines := testEntriesByID(t, resp)["2"].lines
+		if len(lines) != 2 {
+			t.Fatalf("the payment has lines %v, want 2", lines)
+		}
+		return lines[1]["settles"]
+	}
+	storedTarget := func(s *api.Snapshot) {
+		s.HistoryEntries = []api.HistoryEntryRef{invoiceEntry}
+		s.HistoryLines = []api.HistoryLineRef{invoiceLine}
+	}
+
+	t.Run("a stored target", func(t *testing.T) {
+		resp := plan(t, storedTarget, "175.00", "175.00")
+		testWantRow(t, resp, testInvoiceName, api.StatusSkipped, reasonExists)
+		testWantRow(t, resp, testPaymentName, api.StatusReady, "")
+		if got := paymentSettles(t, resp); got != testInvoiceLine {
+			t.Errorf("the payment's A/R line settles %v, want %s", got, testInvoiceLine)
+		}
+	})
+	t.Run("the target is settled already", func(t *testing.T) {
+		resp := plan(t, func(s *api.Snapshot) {
+			storedTarget(s)
+			s.HistoryEntries = append(s.HistoryEntries, testStoredEntry(testOtherEntry, "77", "JE-3", "posted"))
+			s.HistoryLines = append(s.HistoryLines, testStoredLine(testOtherLine, testOtherEntry, 1, 0, 17500, testInvoiceLine))
+		}, "175.00", "175.00")
+		testWantRow(t, resp, testPaymentName, api.StatusReady, "")
+		if got := paymentSettles(t, resp); got != nil {
+			t.Errorf("the payment's A/R line settles %v", got)
+		}
+	})
+	t.Run("a part of the target is settled", func(t *testing.T) {
+		resp := plan(t, func(s *api.Snapshot) {
+			storedTarget(s)
+			s.HistoryEntries = append(s.HistoryEntries, testStoredEntry(testOtherEntry, "77", "JE-3", "posted"))
+			s.HistoryLines = append(s.HistoryLines, testStoredLine(testOtherLine, testOtherEntry, 1, 0, 10000, testInvoiceLine))
+		}, "175.00", "75.00")
+		testWantRow(t, resp, testPaymentName, api.StatusReady, "")
+		if got := paymentSettles(t, resp); got != testInvoiceLine {
+			t.Errorf("the payment's A/R line settles %v, want %s", got, testInvoiceLine)
+		}
+		if line := testEntriesByID(t, resp)["2"].lines[1]; testCents(t, line, "credit") != 7500 {
+			t.Errorf("the payment's A/R line is %v, want a credit of 75.00", line)
+		}
+	})
+	t.Run("the settling entry was voided", func(t *testing.T) {
+		resp := plan(t, storedTarget, "175.00", "175.00")
+		testWantRow(t, resp, testInvoiceName, api.StatusSkipped, reasonExists)
+		if got := paymentSettles(t, resp); got != testInvoiceLine {
+			t.Errorf("the payment's A/R line settles %v, want %s", got, testInvoiceLine)
+		}
+	})
+	t.Run("the target entry was reversed", func(t *testing.T) {
+		resp := plan(t, func(s *api.Snapshot) {
+			storedTarget(s)
+			s.HistoryReversed = []string{testInvoiceEntry}
+		}, "175.00", "175.00")
+		testWantRow(t, resp, testPaymentName, api.StatusReady, "")
+		if got := paymentSettles(t, resp); got != nil {
+			t.Errorf("the payment's A/R line settles %v", got)
+		}
+	})
+	t.Run("a new line before a stored line", func(t *testing.T) {
+		resp := plan(t, func(s *api.Snapshot) {
+			s.HistoryEntries = []api.HistoryEntryRef{paymentEntry}
+			s.HistoryLines = []api.HistoryLineRef{paymentLine}
+		}, "175.00", "175.00")
+		testWantRow(t, resp, testInvoiceName, api.StatusReady, "")
+		testWantRow(t, resp, testPaymentName, api.StatusSkipped, reasonExists)
+		invoice := testEntriesByID(t, resp)["1"].lines
+		if len(invoice) != 2 || invoice[0]["settles"] != testPaymentLine {
+			t.Errorf("the invoice's lines %v; want the A/R line to settle %s", invoice, testPaymentLine)
+		}
+	})
+	t.Run("everything is stored", func(t *testing.T) {
+		resp := plan(t, func(s *api.Snapshot) {
+			s.HistoryEntries = []api.HistoryEntryRef{invoiceEntry, paymentEntry}
+			s.HistoryLines = []api.HistoryLineRef{invoiceLine, testStoredLine(testPaymentLine, testPaymentEntry, 2, 0, 17500, testInvoiceLine)}
+		}, "175.00", "175.00")
+		testWantRow(t, resp, testInvoiceName, api.StatusSkipped, reasonExists)
+		testWantRow(t, resp, testPaymentName, api.StatusSkipped, reasonExists)
+		if writes := testWrites(resp, api.KindHistory); len(writes) != 0 {
+			t.Errorf("%d history writes, want none", len(writes))
+		}
+	})
+}
+
+// An entry that Books holds and that settleHistory makes an Error takes part
+// with the lines of the snapshot (or none for a draft), never the file's.
+func TestPlanHistorySettles_HeldError(t *testing.T) {
+	cases := []struct {
+		name, status, number, reason string
+		lines                        []api.HistoryLineRef
+	}{
+		{
+			// The snapshot's invoice line is settled already: it has nothing
+			// open, so the payment pairs with nothing.
+			"a posted entry", "posted", "JE-1", fmt.Sprintf(msgVoidEntryF, "JE-1"),
+			[]api.HistoryLineRef{
+				testStoredLine(testInvoiceLine, testInvoiceEntry, 1, 17500, 0, ""),
+				testStoredLine(testOtherLine, testOtherEntry, 1, 0, 17500, testInvoiceLine),
+			},
+		},
+		{
+			"a draft", "draft", "", msgDeleteDraft,
+			[]api.HistoryLineRef{testStoredLine(testInvoiceLine, testInvoiceEntry, 1, 17500, 0, "")},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			snapshot := testOpenSnapshot()
+			snapshot.HistoryEntries = []api.HistoryEntryRef{
+				testStoredEntry(testInvoiceEntry, "1", tc.number, tc.status),
+				testStoredEntry(testOtherEntry, "77", "JE-3", "posted"),
+			}
+			snapshot.HistoryLines = tc.lines
+			resp := testPlanHistory(t, snapshot, testInvoicePayment(t, "175.00", "175.00"), testInvoiceOpen(t))
+			testWantRow(t, resp, testInvoiceName, api.StatusError, tc.reason)
+			testWantRow(t, resp, testPaymentName, api.StatusReady, "")
+			payment := testEntriesByID(t, resp)["2"].lines
+			if len(payment) != 2 || payment[1]["settles"] != nil {
+				t.Errorf("the payment's lines %v; want 2, with no settles", payment)
+			}
+		})
+	}
+}
+
+func TestPlanHistorySettles_StoredDraft(t *testing.T) {
+	draft := testStoredEntry(testPaymentEntry, "2", "", "draft")
+	t.Run("a line settles a line Books does not hold", func(t *testing.T) {
+		snapshot := testOpenSnapshot()
+		snapshot.HistoryEntries = []api.HistoryEntryRef{draft}
+		snapshot.HistoryLines = []api.HistoryLineRef{testStoredLine(testPaymentLine, testPaymentEntry, 2, 0, 17500, "snapnoline00001")}
+		resp := testPlanHistory(t, snapshot, testInvoicePayment(t, "175.00", "175.00"))
+		testWantRow(t, resp, testPaymentName, api.StatusError, msgDeleteDraft)
+	})
+	t.Run("a draft takes no new pair", func(t *testing.T) {
+		snapshot := testOpenSnapshot()
+		snapshot.HistoryEntries = []api.HistoryEntryRef{draft}
+		snapshot.HistoryLines = []api.HistoryLineRef{testStoredLine(testPaymentLine, testPaymentEntry, 2, 0, 17500, "")}
+		resp := testPlanHistory(t, snapshot, testInvoicePayment(t, "175.00", "175.00"))
+		testAllReady(t, resp)
+		invoice := testEntriesByID(t, resp)["1"].lines
+		if len(invoice) != 2 || invoice[0]["settles"] != nil {
+			t.Errorf("the invoice's lines %v; want 2, with no settles", invoice)
+		}
+		posted := false
+		for _, w := range testWrites(resp, api.KindHistory) {
+			if w.Op == api.OpUpdate && w.ID == testPaymentEntry {
+				posted = true
+			}
+			if w.Op == api.OpCreate && w.Collection == "books_journal_lines" && testBody(t, w)["entry"] == testPaymentEntry {
+				t.Errorf("a line create %v for the draft", w.ID)
+			}
+		}
+		if !posted {
+			t.Error("the draft is not posted")
+		}
+	})
+	t.Run("a line settles a line of an Error", func(t *testing.T) {
+		snapshot := testOpenSnapshot()
+		snapshot.HistoryEntries = []api.HistoryEntryRef{testStoredEntry(testInvoiceEntry, "1", "JE-1", "posted"), draft}
+		snapshot.HistoryLines = []api.HistoryLineRef{
+			testStoredLine(testInvoiceLine, testInvoiceEntry, 1, 17500, 0, ""),
+			testStoredLine(testPaymentLine, testPaymentEntry, 2, 0, 17500, testInvoiceLine),
+		}
+		resp := testPlanHistory(t, snapshot, testInvoicePayment(t, "175.00", "175.00"), testInvoiceOpen(t))
+		testWantRow(t, resp, testInvoiceName, api.StatusError, fmt.Sprintf(msgVoidEntryF, "JE-1"))
+		testWantRow(t, resp, testPaymentName, api.StatusError, fmt.Sprintf(msgSettleTargetF, testInvoiceName))
+	})
+}
+
 // testSettleLine is one line write of the plan, for the settles invariants.
 type testSettleLine struct {
 	entry, account, customer, vendor, settles string
