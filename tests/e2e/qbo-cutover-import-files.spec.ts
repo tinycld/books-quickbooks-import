@@ -242,6 +242,9 @@ test.describe('qbo-cutover-import: files and columns', () => {
         ).toBeVisible()
         await expect(tab.getByTestId('qbo-import-drop')).toHaveCount(0)
         await expect(tab.getByTestId('qbo-import-choose')).toHaveCount(0)
+        // Checked again once the import tab has answered, so a link query slower than the
+        // New section cannot make the first check pass early.
+        await expect(member.getByTestId('qbo-import-link')).toHaveCount(0)
     })
 
     test('a failed access read shows Retry and then the import', async ({ page }) => {
