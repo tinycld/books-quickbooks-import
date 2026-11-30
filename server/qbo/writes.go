@@ -197,7 +197,10 @@ func (r *run) clearingAccount(kind string) (accountRef, string) {
 	if c, ok := r.clearing[kind]; ok {
 		return c.ref, c.problem
 	}
-	d := clearingDetails[kind]
+	d, known := clearingDetails[kind]
+	if !known {
+		panic(fmt.Sprintf("qbo: unknown clearing account kind %q", kind))
+	}
 	c := &clearingAccount{}
 	r.clearing[kind] = c
 	if ref, ok := r.accounts[Fold(d.name)]; ok {

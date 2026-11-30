@@ -232,6 +232,17 @@ func TestHistoryStock_OrderOfADay(t *testing.T) {
 	}
 }
 
+// An unknown kind is a programmer error: it would make an account with no name.
+func TestClearingAccount_UnknownKind(t *testing.T) {
+	r := newRun(api.PlanRequest{Date: testDate}, testCounter(), map[string]sheet{})
+	defer func() {
+		if recover() == nil {
+			t.Errorf("an unknown clearing kind did not panic")
+		}
+	}()
+	r.clearingAccount("nothing")
+}
+
 func TestClearingAccount(t *testing.T) {
 	account := func(typ string, inactive bool) api.Snapshot {
 		return api.Snapshot{Accounts: []api.SnapshotAccount{{ID: "snapclear000001", FullName: api.ClearingInventoryName, Type: typ, DetailType: typ, Inactive: inactive}}}

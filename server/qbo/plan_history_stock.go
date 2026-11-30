@@ -93,7 +93,7 @@ type stockKey struct {
 	rows            []*stockRow
 	entries         []*historyEntry
 	parts           []stockPart
-	// order is the place of the key among the adjustments of its day.
+	// order is a rank that orders the keys of one day.
 	order int
 	// after is true for a key after the starting date.
 	after   bool
@@ -192,16 +192,14 @@ func readStockRow(r *run, s sheet, row Row) *stockRow {
 	} else {
 		problems = append(problems, fmt.Sprintf(msgStockDateF, text, s.file.DateFormat))
 	}
-	quantity, decimals, ok := ParseQuantity(s.cell(row, "quantity"))
+	hundredths, problem := stockHundredths(s.cell(row, "quantity"))
 	switch {
-	case !ok:
-		problems = append(problems, msgStockQuantity)
-	case decimals > maxQuantityDecimals:
-		problems = append(problems, msgStockDecimals)
-	case math.Abs(quantity)*100 > maxStockQuantity:
+	case problem != "":
+		problems = append(problems, problem)
+	case hundredths > maxStockQuantity || -hundredths > maxStockQuantity:
 		problems = append(problems, msgStockQuantityOver)
 	default:
-		st.hundredths = int64(math.Round(quantity * 100))
+		st.hundredths = hundredths
 	}
 	if text := strings.TrimSpace(s.cell(row, "value")); text != "" {
 		value, ok := ParseCents(text)
@@ -224,6 +222,20 @@ func readStockRow(r *run, s sheet, row Row) *stockRow {
 		st.detail = fmt.Sprintf(detailStockF, st.day, quantityText(st.hundredths), centsText(st.value))
 	}
 	return st
+}
+
+// stockHundredths reads a quantity text as hundredths of a unit. The second
+// answer is the reason when the text is not a number with at most 2 decimals,
+// else "".
+func stockHundredths(text string) (int64, string) {
+	quantity, decimals, ok := ParseQuantity(text)
+	switch {
+	case !ok:
+		return 0, msgStockQuantity
+	case decimals > maxQuantityDecimals:
+		return 0, msgStockDecimals
+	}
+	return int64(math.Round(quantity * 100)), ""
 }
 
 // quantityText is a quantity in hundredths as text: 250 is "2.5".
@@ -281,8 +293,8 @@ func stockAfter(s sheet, row Row, field string, want int64, isQuantity bool) (st
 		return "", false
 	}
 	if isQuantity {
-		quantity, decimals, ok := ParseQuantity(text)
-		return text, !ok || decimals > maxQuantityDecimals || int64(math.Round(quantity*100)) != want
+		hundredths, problem := stockHundredths(text)
+		return text, problem != "" || hundredths != want
 	}
 	value, ok := ParseCents(text)
 	return text, !ok || value != want
