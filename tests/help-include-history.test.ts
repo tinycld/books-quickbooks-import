@@ -67,7 +67,7 @@ describe('help/include-history.md', () => {
     // item in Books, so a paid invoice and its payment never settle.
     it('says what the aging reports and statements show, and what to collect and pay', () => {
         const more = said.match(/^## More about On$([\s\S]*?)^## /m)?.[1] ?? ''
-        expect(more).toMatch(/A\/R Aging.*A\/P Aging.*customer statements/is)
+        expect(more).toMatch(/A\/R Aging.*A\/P Aging.*Open items statement/is)
         expect(more).toMatch(/paid invoice and its payment/i)
         expect(more).toMatch(/balances and the totals are correct/i)
         expect(more).toMatch(/open invoices and unpaid bills.*collect and pay/is)
