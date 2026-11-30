@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
     HISTORY_MEMO_PATTERN,
     historyRefsOf,
-    NO_HISTORY,
+    noHistory,
 } from '../tinycld/books-quickbooks-import/lib/history-refs'
 
 describe('history refs', () => {
@@ -12,12 +12,18 @@ describe('history refs', () => {
     })
 
     it('gives the four lists empty for a cutover', () => {
-        expect(NO_HISTORY).toEqual({
+        expect(noHistory()).toEqual({
             history_entries: [],
             history_adjustments: [],
             history_invoices: [],
             history_bills: [],
         })
+    })
+
+    it('gives each caller its own lists', () => {
+        const first = noHistory()
+        first.history_entries.push({ id: 'a', number: '', memo: '', status: 'draft' })
+        expect(noHistory().history_entries).toEqual([])
     })
 
     // Books leaves an empty field out of a row; the server reads a text.

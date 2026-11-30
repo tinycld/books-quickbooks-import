@@ -16,11 +16,14 @@ export type HistoryLists = Pick<
 >
 
 // A cutover reads none of them (spec 9: the reads are made only with the history on).
-export const NO_HISTORY: HistoryLists = {
-    history_entries: [],
-    history_adjustments: [],
-    history_invoices: [],
-    history_bills: [],
+// New arrays on each call, so a consumer that changes one list cannot change another's.
+export function noHistory(): HistoryLists {
+    return {
+        history_entries: [],
+        history_adjustments: [],
+        history_invoices: [],
+        history_bills: [],
+    }
 }
 
 // Books leaves an empty field out of a row; the server reads a text.

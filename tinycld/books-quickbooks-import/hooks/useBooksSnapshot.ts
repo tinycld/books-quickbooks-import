@@ -9,7 +9,7 @@ import { log } from '@tinycld/core/lib/logger'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo } from 'react'
 import { booksCollection } from '../lib/books-collections'
-import { NO_HISTORY } from '../lib/history-refs'
+import { noHistory } from '../lib/history-refs'
 import { useImportStore } from '../stores/import-store'
 
 // The memos of the records an import made are server/api's, which the planner writes.
@@ -219,7 +219,7 @@ export function useBooksSnapshot(): BooksSnapshot {
                 vendor: row.vendor,
                 memo: row.memo ?? '',
             })),
-            ...NO_HISTORY,
+            ...noHistory(),
         }
         return built
     }, [

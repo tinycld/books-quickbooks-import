@@ -6,7 +6,7 @@ import {
     HISTORY_MEMO_PATTERN,
     type HistoryLists,
     historyRefsOf,
-    NO_HISTORY,
+    noHistory,
 } from '../lib/history-refs'
 
 const KEY = 'books-quickbooks-import.snapshot.history'
@@ -15,6 +15,36 @@ interface QueryState {
     isEnabled: boolean
     isReady: boolean
     isError: boolean
+}
+
+type HistoryCollection =
+    | NonNullable<ReturnType<typeof booksCollection<'books_inventory_adjustments'>>>
+    | NonNullable<ReturnType<typeof booksCollection<'books_invoices'>>>
+    | NonNullable<ReturnType<typeof booksCollection<'books_bills'>>>
+
+// The read of one document collection: not void, memo holds the marker.
+function useHistoryRead(
+    collection: HistoryCollection | undefined,
+    name: string,
+    isActive: boolean
+) {
+    return useLiveQuery({
+        query: q => {
+            if (!isActive || !collection) return null
+            return q
+                .from({ doc: collection })
+                .where(({ doc }) =>
+                    and(not(eq(doc.status, 'void')), like(doc.memo, HISTORY_MEMO_PATTERN))
+                )
+                .select(({ doc }) => ({
+                    id: doc.id,
+                    number: doc.number,
+                    memo: doc.memo,
+                    status: doc.status,
+                }))
+        },
+        queryKey: [KEY, name, isActive],
+    })
 }
 
 /**
@@ -54,67 +84,16 @@ export function useHistorySnapshot(isActive: boolean) {
         },
         queryKey: [KEY, 'entries', isActive],
     })
-    const adjustments = useLiveQuery({
-        query: q => {
-            if (!isActive || !adjustmentsCollection) return null
-            return q
-                .from({ adjustment: adjustmentsCollection })
-                .where(({ adjustment }) =>
-                    and(
-                        not(eq(adjustment.status, 'void')),
-                        like(adjustment.memo, HISTORY_MEMO_PATTERN)
-                    )
-                )
-                .select(({ adjustment }) => ({
-                    id: adjustment.id,
-                    number: adjustment.number,
-                    memo: adjustment.memo,
-                    status: adjustment.status,
-                }))
-        },
-        queryKey: [KEY, 'adjustments', isActive],
-    })
-    const invoices = useLiveQuery({
-        query: q => {
-            if (!isActive || !invoicesCollection) return null
-            return q
-                .from({ invoice: invoicesCollection })
-                .where(({ invoice }) =>
-                    and(not(eq(invoice.status, 'void')), like(invoice.memo, HISTORY_MEMO_PATTERN))
-                )
-                .select(({ invoice }) => ({
-                    id: invoice.id,
-                    number: invoice.number,
-                    memo: invoice.memo,
-                    status: invoice.status,
-                }))
-        },
-        queryKey: [KEY, 'invoices', isActive],
-    })
-    const bills = useLiveQuery({
-        query: q => {
-            if (!isActive || !billsCollection) return null
-            return q
-                .from({ bill: billsCollection })
-                .where(({ bill }) =>
-                    and(not(eq(bill.status, 'void')), like(bill.memo, HISTORY_MEMO_PATTERN))
-                )
-                .select(({ bill }) => ({
-                    id: bill.id,
-                    number: bill.number,
-                    memo: bill.memo,
-                    status: bill.status,
-                }))
-        },
-        queryKey: [KEY, 'bills', isActive],
-    })
+    const adjustments = useHistoryRead(adjustmentsCollection, 'adjustments', isActive)
+    const invoices = useHistoryRead(invoicesCollection, 'invoices', isActive)
+    const bills = useHistoryRead(billsCollection, 'bills', isActive)
 
     const reads: QueryState[] = [entries, adjustments, invoices, bills]
     const isError = isActive && reads.some(read => read.isError)
     const isLoaded = reads.every(read => read.isEnabled && read.isReady)
 
     const lists = useMemo((): HistoryLists | null => {
-        if (!isActive) return NO_HISTORY
+        if (!isActive) return noHistory()
         if (!isLoaded) return null
         return {
             history_entries: historyRefsOf(entries.data),
