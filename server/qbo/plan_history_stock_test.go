@@ -142,12 +142,12 @@ func TestReadHistoryStock_Rows(t *testing.T) {
 	}
 }
 
-// The helper tests the bound on the float, before any int64 conversion, so
-// no caller converts an out-of-range value. ParseQuantity takes at most 15
-// integer digits, so a longer text is refused as not a number.
+// The helper gives msgStockQuantityOver for a quantity over the bound, and a
+// text over 15 integer digits is not a number: ParseQuantity refuses it with
+// msgStockQuantity before the bound is reached.
 func TestStockHundredths_FarOverBound(t *testing.T) {
-	if _, problem := stockHundredths("99999999999999999999"); problem == "" {
-		t.Errorf("a 20-digit quantity is accepted")
+	if _, problem := stockHundredths("99999999999999999999"); problem != msgStockQuantity {
+		t.Errorf("a 20-digit quantity gives the problem %q, want %q", problem, msgStockQuantity)
 	}
 	for _, text := range []string{"999999999999999", "-999999999999999", "1000000.01", "-1000000.01"} {
 		if _, problem := stockHundredths(text); problem != msgStockQuantityOver {
