@@ -1,0 +1,251 @@
+package cli
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"strconv"
+	"testing"
+
+	"tinycld.org/cli/exitcode"
+	"tinycld.org/packages/books-quickbooks-import/api"
+)
+
+// The filters of the reads of an earlier full history, as the spec's data
+// table gives them (section 11).
+const (
+	wantEntriesFilter = "origin = 'manual' && status != 'void' && memo ~ '[QB '"
+	wantRecordsFilter = "status != 'void' && memo ~ '[QB '"
+)
+
+// historyReads are the collections of the four history lists, by the key of
+// the snapshot.
+var historyReads = []struct{ key, collection, filter string }{
+	{"history_entries", "books_journal_entries", wantEntriesFilter},
+	{"history_adjustments", "books_inventory_adjustments", wantRecordsFilter},
+	{"history_invoices", "books_invoices", wantRecordsFilter},
+	{"history_bills", "books_bills", wantRecordsFilter},
+}
+
+// filtersOf are the filters of the list reads of a collection, in order.
+func (f *fakeQBO) filtersOf(collection string) []string {
+	filters := []string{}
+	for _, r := range f.requests {
+		if r.Method == http.MethodGet && r.Path == "/api/collections/"+collection+"/records" {
+			filters = append(filters, r.Query.Get("filter"))
+		}
+	}
+	return filters
+}
+
+// With the history, the snapshot holds the records of an earlier full
+// history: those that are not void and whose memo holds the marker.
+func TestCutoverPlanWithHistoryReadsTheRecordsOfAnEarlierRun(t *testing.T) {
+	f, doc := planFake(t)
+	doc["history"] = true
+	f.rows["books_journal_entries"] = append(f.rows["books_journal_entries"],
+		map[string]any{"id": "entryhist000001", "number": "JE-7", "date": "2026-02-01", "status": "posted", "origin": "manual", "memo": "QuickBooks Invoice 1001 [QB 7 open]"},
+		map[string]any{"id": "entryhist000002", "number": "", "date": "2026-02-02", "status": "draft", "origin": "manual", "memo": "QuickBooks Check 12 [QB 8]"},
+		map[string]any{"id": "entryhist000003", "number": "JE-9", "date": "2026-02-03", "status": "void", "origin": "manual", "memo": "QuickBooks Check 13 [QB 9]"},
+		map[string]any{"id": "entrymanual0001", "number": "JE-10", "date": "2026-02-04", "status": "posted", "origin": "manual", "memo": "Rent of February"},
+	)
+	f.rows["books_inventory_adjustments"] = []map[string]any{
+		{"id": "adjhist00000001", "number": "ADJ-1", "status": "posted", "kind": "manual", "memo": "QuickBooks Bill 55 [QB 20]"},
+		{"id": "adjmanual000001", "number": "ADJ-2", "status": "posted", "kind": "manual", "memo": "Stock count"},
+	}
+	f.rows["books_invoices"] = []map[string]any{
+		{"id": "invhist00000001", "number": "INV-1", "status": "draft", "memo": "QuickBooks Invoice 1001 [QB 7]", "total": 10000},
+		{"id": "invhist00000002", "number": "INV-2", "status": "void", "memo": "QuickBooks Invoice 1002 [QB 10]"},
+	}
+	f.rows["books_bills"] = []map[string]any{
+		{"id": "billhist0000001", "number": "BILL-1", "status": "posted", "memo": "QuickBooks Bill 55 [QB 20]", "ref_no": "55"},
+	}
+	if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	for _, read := range historyReads {
+		filters := f.filtersOf(read.collection)
+		if len(filters) == 0 || filters[len(filters)-1] != read.filter {
+			t.Errorf("%s: filters %q, want the last one to be %q", read.collection, filters, read.filter)
+		}
+	}
+	request, _ := f.planRequestOf(t)
+	if request["history"] != true {
+		t.Errorf("request history = %v, want true", request["history"])
+	}
+	snapshot, _ := request["snapshot"].(map[string]any)
+	want := map[string][]any{
+		"history_entries": {
+			map[string]any{"id": "entryhist000001", "number": "JE-7", "memo": "QuickBooks Invoice 1001 [QB 7 open]", "status": "posted"},
+			map[string]any{"id": "entryhist000002", "number": "", "memo": "QuickBooks Check 12 [QB 8]", "status": "draft"},
+		},
+		"history_adjustments": {map[string]any{"id": "adjhist00000001", "number": "ADJ-1", "memo": "QuickBooks Bill 55 [QB 20]", "status": "posted"}},
+		"history_invoices":    {map[string]any{"id": "invhist00000001", "number": "INV-1", "memo": "QuickBooks Invoice 1001 [QB 7]", "status": "draft"}},
+		"history_bills":       {map[string]any{"id": "billhist0000001", "number": "BILL-1", "memo": "QuickBooks Bill 55 [QB 20]", "status": "posted"}},
+	}
+	for key, rows := range want {
+		if got, _ := snapshot[key].([]any); !reflect.DeepEqual(got, rows) {
+			t.Errorf("snapshot %s = %v\nwant %v", key, snapshot[key], rows)
+		}
+	}
+	// The cutover's fields of the snapshot stay: the history entries are not
+	// taken for the income and expenses entry.
+	if snapshot["income_expenses_id"] != "entryincome0001" || snapshot["opening_balance_id"] != "entryopen000001" {
+		t.Errorf("snapshot income_expenses_id = %v, opening_balance_id = %v", snapshot["income_expenses_id"], snapshot["opening_balance_id"])
+	}
+}
+
+// Without the history, the plan does not read the history lists: a cutover
+// asks Books for what it asked before.
+func TestCutoverPlanWithoutHistoryDoesNotReadTheHistoryRecords(t *testing.T) {
+	f, doc := planFake(t)
+	if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	for _, collection := range []string{"books_inventory_adjustments", "books_invoices", "books_bills"} {
+		if filters := f.filtersOf(collection); len(filters) != 0 {
+			t.Errorf("%s was read %d times, want none", collection, len(filters))
+		}
+	}
+	if filters := f.filtersOf("books_journal_entries"); len(filters) != 2 {
+		t.Errorf("books_journal_entries: filters %q, want the two of a cutover", filters)
+	}
+}
+
+// fullHistoryFiles are the files of the real set, by kind.
+var fullHistoryFiles = []struct{ kind, name string }{
+	{"accounts", "testdrive-accounts.csv"},
+	{"customers", "testdrive-customers.xls"},
+	{"vendors", "testdrive-vendors.xls"},
+	{"products", "testdrive-products.csv"},
+	{"inventory", "testdrive-inventory-valuation.xlsx"},
+	{"balances", "testdrive-trial-balance.csv"},
+	{"purchase-orders", "testdrive-open-po.xlsx"},
+	{api.KindHistory, "testdrive-journal.csv"},
+	{api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"},
+	{api.KindOpenInvoices, "testdrive-open-invoices.csv"},
+	{api.KindUnpaidBills, "testdrive-unpaid-bills.csv"},
+}
+
+// fullHistoryFake answers the plan of the real set (the golden of the
+// planner, server/qbo/testdata/golden/full-history.plan.json) for the eleven
+// real files. The fake does not read the files: the plan is the planner's.
+func fullHistoryFake(t *testing.T) (*fakeQBO, map[string]any, api.PlanResponse) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "server", "qbo", "testdata", "golden", "full-history.plan.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plan api.PlanResponse
+	if err := json.Unmarshal(data, &plan); err != nil {
+		t.Fatalf("the golden is not a plan: %v", err)
+	}
+	f := newFakeQBO(t)
+	f.plan = string(data)
+	files := map[string]string{}
+	for _, file := range fullHistoryFiles {
+		f.knowsKind(file.name, file.kind)
+		files[file.kind] = filepath.Join("..", "tests", "fixtures", "qbo", file.name)
+	}
+	return f, map[string]any{"date": "2026-11-29", "files": files, "history": true}, plan
+}
+
+// The run of a full history writes each group of the planner's plan as one
+// batch: the entries, the adjustments, the invoices and the bills go through
+// the same path as the records of a cutover.
+func TestCutoverRunOfAFullHistoryWritesThePlanOfTheRealSet(t *testing.T) {
+	f, doc, plan := fullHistoryFake(t)
+	out, _, err := runCutoverRun(t, f, doc, "--yes", "--json")
+	if err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	request, _ := f.planRequestOf(t)
+	if request["history"] != true {
+		t.Errorf("request history = %v, want true", request["history"])
+	}
+	if parts := requestParts(t, request); len(parts) != 11 || parts[7] != "file_history" || parts[10] != "file_unpaid-bills" {
+		t.Errorf("request parts = %v, want the eleven kinds in order", parts)
+	}
+
+	var groups []api.WriteGroup
+	created := map[string]int{}
+	for _, g := range plan.Writes {
+		if len(g.Writes) > 0 {
+			groups = append(groups, g)
+		}
+		for _, w := range g.Writes {
+			if w.Op == api.OpCreate {
+				created[w.Collection]++
+			}
+		}
+	}
+	batches := f.batchRequests()
+	if len(batches) != len(groups) {
+		t.Fatalf("batches = %d, want %d: one for each group of the plan that has writes", len(batches), len(groups))
+	}
+	for g, group := range groups {
+		sent := batches[g].Batch
+		if len(sent) != len(group.Writes) {
+			t.Fatalf("batch %d (%s) has %d writes, want %d", g, group.Kind, len(sent), len(group.Writes))
+		}
+		for i, w := range group.Writes {
+			method, url := "POST", "/api/collections/"+w.Collection+"/records"
+			if w.Op == api.OpUpdate {
+				method, url = "PATCH", url+"/"+w.ID
+			}
+			if sent[i].Method != method || sent[i].URL != url {
+				t.Fatalf("batch %d request %d = %s %s, want %s %s", g, i, sent[i].Method, sent[i].URL, method, url)
+			}
+			if w.Op == api.OpCreate && sent[i].Body["id"] != w.ID {
+				t.Fatalf("batch %d request %d has the id %v, want %s", g, i, sent[i].Body["id"], w.ID)
+			}
+		}
+	}
+
+	var result runResult
+	if jsonErr := json.Unmarshal([]byte(out), &result); jsonErr != nil {
+		t.Fatalf("stdout is not one JSON document: %v\n%.300s", jsonErr, out)
+	}
+	imported := map[string]int{}
+	for _, k := range result.Kinds {
+		imported[k.Kind] = k.Imported
+	}
+	for kind, want := range map[string]int{api.KindHistory: 126, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
+		if imported[kind] != want {
+			t.Errorf("%s: %d rows imported, want %d; kinds: %+v", kind, imported[kind], want, result.Kinds)
+		}
+	}
+	got := map[string]int{}
+	for _, record := range result.Created {
+		got[record.Collection]++
+	}
+	if !reflect.DeepEqual(got, created) {
+		t.Errorf("created by collection = %v\nwant the creates of the plan: %v", got, created)
+	}
+	// 126 transactions, 6 adjustments, 20 open invoices and 5 unpaid bills;
+	// with the history, the plan has no other journal entry (spec 5.1).
+	for collection, want := range map[string]int{"books_journal_entries": 126, "books_inventory_adjustments": 6, "books_invoices": 20, "books_bills": 5} {
+		if got[collection] != want {
+			t.Errorf("%s: %d records created, want %d", collection, got[collection], want)
+		}
+	}
+}
+
+// The table of a run names each history kind with its rows.
+func TestCutoverRunOfAFullHistoryNamesTheHistoryKinds(t *testing.T) {
+	f, doc, _ := fullHistoryFake(t)
+	out, _, err := runCutoverRun(t, f, doc, "--yes")
+	if err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	for kind, rows := range map[string]int{api.KindHistory: 126, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
+		// The name starts the cell: "History" is not in "Inventory history".
+		line := regexp.MustCompile(`(?m)^.*\b` + regexp.QuoteMeta(kindName(kind)) + `\b.*\b` + strconv.Itoa(rows) + `\b.*$`)
+		if !line.MatchString(out) {
+			t.Errorf("stdout has no line of %s with %d imported rows:\n%.1500s", kindName(kind), rows, out)
+		}
+	}
+}
