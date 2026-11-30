@@ -142,6 +142,36 @@ func TestReadHistoryStock_Rows(t *testing.T) {
 	}
 }
 
+// The helper tests the bound on the float, before any int64 conversion, so
+// no caller converts an out-of-range value. ParseQuantity takes at most 15
+// integer digits, so a longer text is refused as not a number.
+func TestStockHundredths_FarOverBound(t *testing.T) {
+	if _, problem := stockHundredths("99999999999999999999"); problem == "" {
+		t.Errorf("a 20-digit quantity is accepted")
+	}
+	for _, text := range []string{"999999999999999", "-999999999999999", "1000000.01", "-1000000.01"} {
+		if _, problem := stockHundredths(text); problem != msgStockQuantityOver {
+			t.Errorf("stockHundredths(%q) problem %q, want %q", text, problem, msgStockQuantityOver)
+		}
+	}
+	if h, problem := stockHundredths("-1000000"); problem != "" || h != -maxStockQuantity {
+		t.Errorf("the bound itself: %d %q", h, problem)
+	}
+	var rows []*stockRow
+	testProbe(t, func(r *run) { rows = readHistoryStock(r).rows })
+	testPlanHistory(t, testStockSnapshot(), testJournal(t), testStockFile(t,
+		[9]string{"QBO case Widget", "02/04/2026", "Check", "22", "", "999999999999999", "10.00", "", ""},
+		[9]string{"QBO case Widget", "02/04/2026", "Check", "23", "", "-999999999999999", "-10.00", "", ""}))
+	if len(rows) != 2 {
+		t.Fatalf("%d rows", len(rows))
+	}
+	for _, st := range rows {
+		if st.status != api.StatusError || st.reason != msgStockQuantityOver {
+			t.Errorf("row %d: %q %q", st.row.Number, st.status, st.reason)
+		}
+	}
+}
+
 // A product that is not found by its name is found by the group path of the
 // row, joined with ":".
 func TestReadStockRow_ByGroupPath(t *testing.T) {

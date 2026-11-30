@@ -196,8 +196,6 @@ func readStockRow(r *run, s sheet, row Row) *stockRow {
 	switch {
 	case problem != "":
 		problems = append(problems, problem)
-	case hundredths > maxStockQuantity || -hundredths > maxStockQuantity:
-		problems = append(problems, msgStockQuantityOver)
 	default:
 		st.hundredths = hundredths
 	}
@@ -234,6 +232,10 @@ func stockHundredths(text string) (int64, string) {
 		return 0, msgStockQuantity
 	case decimals > maxQuantityDecimals:
 		return 0, msgStockDecimals
+	}
+	// The bound is tested on the float: a huge float converted to int64 wraps.
+	if math.Abs(quantity)*100 > maxStockQuantity {
+		return 0, msgStockQuantityOver
 	}
 	return int64(math.Round(quantity * 100)), ""
 }
