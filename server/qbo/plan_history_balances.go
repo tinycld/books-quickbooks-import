@@ -15,6 +15,12 @@ const (
 	reasonHistoryBalance = "the history brings the balance"
 	reasonHistoryStock   = "the history brings the stock"
 	detailHistoryStock   = "The history brings the stock."
+	// The details of an Inventory product row when no stock history comes in:
+	// the Journal Error note explains the first, the note noteNoStockHistory
+	// the second. The first names the missing file because a product row that
+	// is Ready with no word of stock leaves the reader to guess.
+	detailNoJournalStock = "The Journal file is missing: the item comes in without stock."
+	detailNoStockHistory = "The item comes in without stock: add the Inventory Valuation Detail report."
 	detailHistoryAgreesF = "The history agrees: %s."
 	msgHistoryBalanceF   = "The history gives %s and the Trial Balance gives %s."
 	noteNoStockHistory   = "Inventory items come in without stock: add the Inventory Valuation Detail report."
@@ -41,8 +47,15 @@ func historyStockRule(r *run, products []*productRow, invRows []*inventoryRow) s
 	for _, p := range products {
 		stock = stock || (p.typ == "inventory" && p.status == api.StatusReady)
 	}
-	if _, has := r.sheets[api.KindInventoryHistory]; stock && !has && hasJournal {
-		r.note(noteNoStockHistory)
+	_, hasStockHistory := r.sheets[api.KindInventoryHistory]
+	switch {
+	case !hasJournal:
+		return detailNoJournalStock
+	case !hasStockHistory:
+		if stock {
+			r.note(noteNoStockHistory)
+		}
+		return detailNoStockHistory
 	}
 	return detailHistoryStock
 }

@@ -137,7 +137,7 @@ func planProducts(r *run) {
 		if p.typ == "inventory" && noStock != "" {
 			// The opening-entry refusal names every Inventory item; a date
 			// rule names only an item that has stock to refuse.
-			if noStock == msgOpeningStockRefused || noStock == detailHistoryStock || hasInventory || p.quantity != 0 {
+			if noStock == msgOpeningStockRefused || r.req.History || hasInventory || p.quantity != 0 {
 				p.details = append(p.details, noStock)
 			}
 		} else if p.typ == "inventory" {

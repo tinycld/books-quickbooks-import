@@ -80,19 +80,35 @@ func TestPlanHistoryBalances_NoOpeningStock(t *testing.T) {
 	if testHasNote(resp, noteNoStockHistory) != 1 {
 		t.Errorf("notes = %q, want the note of the missing Inventory history", resp.Notes)
 	}
-	told := 0
-	for _, row := range testKind(t, resp, "products").Rows {
-		if strings.Contains(row.Detail, detailHistoryStock) {
-			told++
-		}
+	// Without the Inventory history file no stock comes in: the detail says so.
+	if told := testDetailCount(t, resp, detailHistoryStock); told != 0 {
+		t.Errorf("%d product rows say that the history brings the stock, want 0", told)
 	}
-	if told != stocked {
-		t.Errorf("%d product rows say that the history brings the stock, want %d", told, stocked)
+	if told := testDetailCount(t, resp, detailNoStockHistory); told != stocked {
+		t.Errorf("%d product rows say that the item comes in without stock, want %d", told, stocked)
 	}
 	with := testPlanHistory(t, api.Snapshot{}, append(testHistorySet(t), testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"))...)
 	if testHasNote(with, noteNoStockHistory) != 0 {
 		t.Error("the note of the missing Inventory history, with the file")
 	}
+	if told := testDetailCount(t, with, detailHistoryStock); told != stocked {
+		t.Errorf("with the file, %d product rows say that the history brings the stock, want %d", told, stocked)
+	}
+	if told := testDetailCount(t, with, detailNoStockHistory); told != 0 {
+		t.Errorf("with the file, %d product rows say that the item comes in without stock, want 0", told)
+	}
+}
+
+// testDetailCount is the number of product rows whose detail holds text.
+func testDetailCount(t *testing.T, resp api.PlanResponse, text string) int {
+	t.Helper()
+	n := 0
+	for _, row := range testKind(t, resp, "products").Rows {
+		if strings.Contains(row.Detail, text) {
+			n++
+		}
+	}
+	return n
 }
 
 func TestPlanHistoryBalances_NoStockNoteWithoutTheJournal(t *testing.T) {
@@ -128,6 +144,14 @@ func TestPlanHistoryBalances_NoStockNoteWithoutTheJournal(t *testing.T) {
 	}
 	if stocked == 0 {
 		t.Fatal("the real set has no Inventory item")
+	}
+	// The detail does not claim a stock that no history brings: it names the
+	// missing Journal, as the Error note does.
+	if told := testDetailCount(t, resp, detailHistoryStock); told != 0 {
+		t.Errorf("%d product rows say that the history brings the stock, want 0", told)
+	}
+	if told := testDetailCount(t, resp, detailNoJournalStock); told != stocked {
+		t.Errorf("%d product rows say that the Journal is missing, want %d", told, stocked)
 	}
 }
 
