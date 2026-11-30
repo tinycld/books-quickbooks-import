@@ -1,0 +1,41 @@
+Case Company,,,,,,,,
+Journal,,,,,,,,
+All Dates,,,,,,,,
+
+,Transaction date,Transaction type,Num,Name,Description,Account Name,Debit,Credit
+1,,,,,,,,
+,10/01/2026,Journal Entry,1,,A negative debit,Checking,50.00,
+,10/01/2026,Journal Entry,1,,,Sales,-50.00,
+Total for 1,,,,,,,$0.00,$0.00
+2,,,,,,,,
+,10/01/2026,Journal Entry,2,,Not balanced,Checking,100.00,
+,10/01/2026,Journal Entry,2,,,Sales,,90.00
+Total for 2,,,,,,,$100.00,$90.00
+3,,,,,,,,
+,13/45/2026,Journal Entry,3,,A date that is none,Checking,10.00,
+,13/45/2026,Journal Entry,3,,,Sales,,10.00
+Total for 3,,,,,,,$10.00,$10.00
+4,,,,,,,,
+,10/01/2026,Journal Entry,4,,Two dates,Checking,10.00,
+,10/02/2026,Journal Entry,4,,,Sales,,10.00
+Total for 4,,,,,,,$10.00,$10.00
+5,,,,,,,,
+,10/01/2026,Journal Entry,5,,Both amounts,Checking,10.00,10.00
+,10/01/2026,Journal Entry,5,,,Sales,10.00,10.00
+Total for 5,,,,,,,$20.00,$20.00
+6,,,,,,,,
+,10/01/2026,Journal Entry,6,,No amounts,Checking,,
+,10/01/2026,Journal Entry,6,,,Sales,,
+Total for 6,,,,,,,$0.00,$0.00
+7,,,,,,,,
+,10/01/2026,Journal Entry,7,,An amount that is none,Checking,ten,
+,10/01/2026,Journal Entry,7,,,Sales,,10.00
+Total for 7,,,,,,,$10.00,$10.00
+8,,,,,,,,
+,10/01/2026,Journal Entry,8,,No account,Checking,10.00,
+,10/01/2026,Journal Entry,8,,,,,10.00
+Total for 8,,,,,,,$10.00,$10.00
+9,,,,,,,,
+,10/01/2026,Journal Entry,9,,A negative debit with a credit,Checking,-50.00,30.00
+,10/01/2026,Journal Entry,9,,,Sales,80.00,
+Total for 9,,,,,,,$30.00,$30.00
