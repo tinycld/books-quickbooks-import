@@ -108,5 +108,11 @@ func loadSnapshot(ctx context.Context, c *client.Client, date string, history bo
 	if snap.HistoryBills, err = client.ListAll[api.HistoryEntryRef](ctx, c, "books_bills", historyRecordsFilter, ""); err != nil {
 		return snap, err
 	}
+	// A read that finds no rows gives nil: the request still holds [].
+	for _, list := range []*[]api.HistoryEntryRef{&snap.HistoryEntries, &snap.HistoryAdjustments, &snap.HistoryInvoices, &snap.HistoryBills} {
+		if *list == nil {
+			*list = []api.HistoryEntryRef{}
+		}
+	}
 	return snap, nil
 }

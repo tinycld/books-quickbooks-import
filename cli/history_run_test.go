@@ -125,6 +125,27 @@ func TestCutoverPlanWithoutHistoryDoesNotReadTheHistoryRecords(t *testing.T) {
 	}
 }
 
+// With the history and no record of an earlier run, a read finds no rows: the
+// four lists still go out as [], never null (ruling R25).
+func TestCutoverPlanWithHistoryAndNoEarlierRunSendsEmptyLists(t *testing.T) {
+	f, doc := planFake(t)
+	doc["history"] = true
+	for _, read := range historyReads {
+		f.rows[read.collection] = append([]map[string]any{}, f.rows[read.collection]...)
+	}
+	if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	request, _ := f.planRequestOf(t)
+	snapshot, _ := request["snapshot"].(map[string]any)
+	for _, read := range historyReads {
+		list, ok := snapshot[read.key].([]any)
+		if !ok || len(list) != 0 {
+			t.Errorf("snapshot %s = %#v, want an empty JSON array", read.key, snapshot[read.key])
+		}
+	}
+}
+
 // fullHistoryFiles are the files of the real set, by kind.
 var fullHistoryFiles = []struct{ kind, name string }{
 	{"accounts", "testdrive-accounts.csv"},
