@@ -130,9 +130,6 @@ func TestCutoverPlanWithoutHistoryDoesNotReadTheHistoryRecords(t *testing.T) {
 func TestCutoverPlanWithHistoryAndNoEarlierRunSendsEmptyLists(t *testing.T) {
 	f, doc := planFake(t)
 	doc["history"] = true
-	for _, read := range historyReads {
-		f.rows[read.collection] = append([]map[string]any{}, f.rows[read.collection]...)
-	}
 	if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
 		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 	}
