@@ -95,6 +95,20 @@ func TestPlanHistoryBalances_NoOpeningStock(t *testing.T) {
 	}
 }
 
+func TestPlanHistoryBalances_NoStockNoteWithoutTheJournal(t *testing.T) {
+	files := append(testHistoryParties(t),
+		testRealFile(t, "products", "testdrive-products.csv"),
+		testRealFile(t, "inventory", "testdrive-inventory-valuation.xlsx"),
+		testRealFile(t, "balances", "testdrive-trial-balance.csv"))
+	resp := testPlanHistory(t, api.Snapshot{}, files...)
+	if testHasNote(resp, noteNoJournal) != 1 {
+		t.Errorf("notes = %q, want the note of the missing Journal once", resp.Notes)
+	}
+	if testHasNote(resp, noteNoStockHistory) != 0 {
+		t.Errorf("notes = %q, want no note of the missing Inventory history", resp.Notes)
+	}
+}
+
 func TestPlanHistoryBalances_ADifferenceIsAnError(t *testing.T) {
 	journal := testJournal(t, testBlocks(
 		testCheckBlock("1", "02/01/2026", "100", "10.00"),
