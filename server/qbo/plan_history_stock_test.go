@@ -673,6 +673,25 @@ func TestPlanHistoryStock_AKeyOfMoreThan500Lines(t *testing.T) {
 	}
 }
 
+func TestPlanHistoryStock_ADraftAndAPostedAdjustmentOfOneTail(t *testing.T) {
+	rows := [][9]string{{"QBO case Widget", "02/01/2026", "Check", "10", "", "1", "1.00", "", ""}}
+	journal := testJournal(t, testStockBlock("1", "02/01/2026", "Check", "10", "1.00")...)
+	snap := testStockSnapshot()
+	// The draft comes first: the posted adjustment still wins, or the plan posts a second copy.
+	snap.HistoryAdjustments = []api.HistoryEntryRef{
+		{ID: "snapadjustdraft", Memo: "QuickBooks Check 10 [QB 1]", Status: "draft"},
+		{ID: "snapadjustpost1", Number: "IA-1", Memo: "QuickBooks Check 10 [QB 1]", Status: "posted"},
+	}
+	resp := testPlanHistory(t, snap, journal, testStockFile(t, rows...))
+	k := testKind(t, resp, api.KindInventoryHistory)
+	if got := testCounts(k); got["skipped: "+reasonExists] != 1 {
+		t.Errorf("rows: %v, want one skipped as existing", got)
+	}
+	if posts := testPosts(resp, api.KindInventoryHistory); len(posts) != 0 {
+		t.Errorf("posts: %q, want none", posts)
+	}
+}
+
 func TestPlanHistoryStock_ValueOnlyAndSkippedRows(t *testing.T) {
 	journal := testJournal(t, testBlocks(
 		testStockBlock("1", "02/01/2026", "Check", "10", "100.00"), // row 7

@@ -398,7 +398,9 @@ func historyRefs(refs []api.HistoryEntryRef) map[string]api.HistoryEntryRef {
 	stored := map[string]api.HistoryEntryRef{}
 	for _, ref := range refs {
 		if id, _, _, ok := historyTail(ref.Memo); ok {
-			if _, taken := stored[id]; !taken {
+			// The snapshot has no order: a posted record wins over a draft of
+			// the same id, or the plan would post a second copy.
+			if prev, taken := stored[id]; !taken || (prev.Status == "draft" && ref.Status != "draft") {
 				stored[id] = ref
 			}
 		}

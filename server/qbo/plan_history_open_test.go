@@ -354,6 +354,29 @@ func TestPlanHistoryOpen_AnEarlierRun(t *testing.T) {
 	}
 }
 
+func TestPlanHistoryOpen_ADraftAndAPostedRecordOfOneTail(t *testing.T) {
+	bills := testUnpaidBills(t,
+		[8]string{"QBO case Shell"},                                       // row 6
+		[8]string{"", "03/03/2026", "Bill", "", "", "", "40.00", "40.00"}, // row 7
+		[8]string{"Total for QBO case Shell"},                             // row 8
+	)
+	snap := testOpenSnapshot()
+	snap.Accounts = append(snap.Accounts,
+		api.SnapshotAccount{ID: "snapclear000003", FullName: api.ClearingBillsName, Type: "expense", DetailType: "other_business_expenses"})
+	snap.Products = []api.SnapshotProduct{{ID: "snapopenprod001", Name: api.OpenBalanceProductName, Type: "service"}}
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000006", Number: "JE-6", Memo: "QuickBooks Bill [QB 6 open]", Status: "posted"}}
+	// The snapshot has no order: the draft comes first, and the plan must not post it.
+	snap.HistoryBills = []api.HistoryEntryRef{
+		{ID: "snapbilldraft01", Memo: "QuickBooks Bill [QB 6]", Status: "draft"},
+		{ID: "snapbillposted1", Number: "1001", Memo: "QuickBooks Bill [QB 6]", Status: "posted"},
+	}
+	resp := testPlanHistory(t, snap, testOpenJournal(t), testOpenInvoices(t, "November 29, 2026"), bills)
+	testStatus(t, testKind(t, resp, api.KindUnpaidBills), 7, api.StatusSkipped, reasonExists)
+	if posts := testPosts(resp, api.KindUnpaidBills); len(posts) != 0 {
+		t.Errorf("posts: %q, want none", posts)
+	}
+}
+
 func TestPlanHistoryOpen_TwoBillsWithOneKey(t *testing.T) {
 	journal := testJournal(t, testBlocks(
 		testOpenBlock("1", "03/03/2026", "Bill", "", "QBO case Shell", "2,000.00"), // row 7: paid
