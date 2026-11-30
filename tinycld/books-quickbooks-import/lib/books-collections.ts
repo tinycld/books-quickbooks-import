@@ -4,6 +4,7 @@ import type {
     BooksAccessRow,
     BooksAccountRow,
     BooksCustomerRow,
+    BooksHistoryLineRow,
     BooksHistoryRecordRow,
     BooksJournalEntryRow,
     BooksProductRow,
@@ -32,7 +33,7 @@ interface BooksRows {
     books_products: BooksProductRow
     books_settings: BooksSettingsRow
     books_journal_entries: BooksJournalEntryRow
-    books_journal_lines: BooksRecord
+    books_journal_lines: BooksHistoryLineRow
     books_purchase_orders: BooksPurchaseOrderRow
     books_purchase_order_lines: BooksRecord
     books_inventory_adjustments: BooksHistoryRecordRow

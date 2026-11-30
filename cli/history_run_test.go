@@ -68,8 +68,8 @@ func TestCutoverPlanWithHistoryReadsTheRecordsOfAnEarlierRun(t *testing.T) {
 	}
 	for _, read := range historyReads {
 		filters := f.filtersOf(read.collection)
-		if len(filters) == 0 || filters[len(filters)-1] != read.filter {
-			t.Errorf("%s: filters %q, want the last one to be %q", read.collection, filters, read.filter)
+		if countOf(filters, read.filter) != 1 {
+			t.Errorf("%s: filters %q, want one read of %q", read.collection, filters, read.filter)
 		}
 	}
 	request, _ := f.planRequestOf(t)
@@ -141,6 +141,106 @@ func TestCutoverPlanWithHistoryAndNoEarlierRunSendsEmptyLists(t *testing.T) {
 			t.Errorf("snapshot %s = %#v, want an empty JSON array", read.key, snapshot[read.key])
 		}
 	}
+}
+
+// The filters of the reads of the party lines of the history entries and of
+// the entries that a posted entry reverses (spec 13.4).
+const (
+	wantLinesFilter    = "(customer != '' || vendor != '') && entry.origin = 'manual' && entry.status != 'void' && entry.memo ~ '[QB '"
+	wantReversedFilter = "status = 'posted' && reverses != '' && reverses.origin = 'manual' && reverses.status != 'void' && reverses.memo ~ '[QB '"
+)
+
+// countOf is the number of filters equal to want.
+func countOf(filters []string, want string) int {
+	n := 0
+	for _, filter := range filters {
+		if filter == want {
+			n++
+		}
+	}
+	return n
+}
+
+// snapshotOf decodes the snapshot of the one plan request.
+func snapshotOf(t *testing.T, f *fakeQBO) map[string]any {
+	t.Helper()
+	request, _ := f.planRequestOf(t)
+	snapshot, _ := request["snapshot"].(map[string]any)
+	return snapshot
+}
+
+// requireEmptyArray fails unless the snapshot's key is a JSON [], not null.
+func requireEmptyArray(t *testing.T, snapshot map[string]any, key string) {
+	t.Helper()
+	if list, ok := snapshot[key].([]any); !ok || len(list) != 0 {
+		t.Errorf("snapshot %s = %#v, want an empty JSON array", key, snapshot[key])
+	}
+}
+
+// With the history, the snapshot holds the party lines of the history entries
+// and the ids of the history entries that a posted entry reverses.
+func TestSnapshotReadsTheHistoryLines(t *testing.T) {
+	t.Run("with history", func(t *testing.T) {
+		f, doc := planFake(t)
+		doc["history"] = true
+		f.rows["books_journal_lines"] = []map[string]any{
+			{"id": "linehist0000001", "entry": "entryhist000001", "position": 1, "account": "acctar000000001", "customer": "custacme0000001", "vendor": "", "debit": 17500, "credit": 0, "settles": "linehist0000009"},
+			{"id": "linehist0000002", "entry": "entryhist000002", "position": 2, "account": "acctap000000001", "customer": "", "vendor": "vendpaper000001", "debit": 0, "credit": 4250, "settles": ""},
+		}
+		f.rows["books_journal_entries"] = append(f.rows["books_journal_entries"],
+			map[string]any{"id": "entryrev0000001", "status": "posted", "origin": "manual", "memo": "Reversal", "reverses": "entryhist000001"},
+			map[string]any{"id": "entryrev0000002", "status": "posted", "origin": "manual", "memo": "Reversal", "reverses": "entryhist000001"},
+			map[string]any{"id": "entryrev0000003", "status": "posted", "origin": "manual", "memo": "Reversal", "reverses": "entryhist000002"},
+		)
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		if lines := f.filtersOf("books_journal_lines"); len(lines) != 1 || lines[0] != wantLinesFilter {
+			t.Errorf("books_journal_lines: filters %q, want one %q", lines, wantLinesFilter)
+		}
+		if n := countOf(f.filtersOf("books_journal_entries"), wantReversedFilter); n != 1 {
+			t.Errorf("books_journal_entries: %d reads of %q, want 1", n, wantReversedFilter)
+		}
+		snapshot := snapshotOf(t, f)
+		wantLines := []any{
+			map[string]any{"id": "linehist0000001", "entry": "entryhist000001", "position": float64(1), "account": "acctar000000001", "customer": "custacme0000001", "vendor": "", "debit": float64(17500), "credit": float64(0), "settles": "linehist0000009"},
+			map[string]any{"id": "linehist0000002", "entry": "entryhist000002", "position": float64(2), "account": "acctap000000001", "customer": "", "vendor": "vendpaper000001", "debit": float64(0), "credit": float64(4250), "settles": ""},
+		}
+		if got, _ := snapshot["history_lines"].([]any); !reflect.DeepEqual(got, wantLines) {
+			t.Errorf("snapshot history_lines = %v\nwant %v", snapshot["history_lines"], wantLines)
+		}
+		wantReversed := []any{"entryhist000001", "entryhist000002"}
+		if got, _ := snapshot["history_reversed"].([]any); !reflect.DeepEqual(got, wantReversed) {
+			t.Errorf("snapshot history_reversed = %v, want %v", snapshot["history_reversed"], wantReversed)
+		}
+	})
+
+	t.Run("without history", func(t *testing.T) {
+		f, doc := planFake(t)
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		if lines := f.filtersOf("books_journal_lines"); len(lines) != 0 {
+			t.Errorf("books_journal_lines was read %d times, want none", len(lines))
+		}
+		if n := countOf(f.filtersOf("books_journal_entries"), wantReversedFilter); n != 0 {
+			t.Errorf("books_journal_entries: %d reads of the reversals, want none", n)
+		}
+		snapshot := snapshotOf(t, f)
+		requireEmptyArray(t, snapshot, "history_lines")
+		requireEmptyArray(t, snapshot, "history_reversed")
+	})
+
+	t.Run("with history and no rows", func(t *testing.T) {
+		f, doc := planFake(t)
+		doc["history"] = true
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		snapshot := snapshotOf(t, f)
+		requireEmptyArray(t, snapshot, "history_lines")
+		requireEmptyArray(t, snapshot, "history_reversed")
+	})
 }
 
 // fullHistoryFiles are the files of the real set, by kind.

@@ -76,6 +76,24 @@ export interface BooksJournalEntryRow {
     number?: string
     memo?: string
     origin: string
+    /** The id of the entry this entry reverses, or absent. */
+    reverses?: string
+}
+
+/**
+ * One row of books_journal_lines, as the history lines read takes it: `debit` and
+ * `credit` in integer cents, `settles` the id of the line it settles.
+ */
+export interface BooksHistoryLineRow {
+    id: string
+    entry: string
+    position: number
+    account: string
+    customer?: string
+    vendor?: string
+    debit?: number
+    credit?: number
+    settles?: string
 }
 
 /**
