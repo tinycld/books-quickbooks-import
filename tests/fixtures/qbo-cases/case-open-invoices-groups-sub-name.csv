@@ -1,0 +1,14 @@
+Case Company,,,,,,
+Open Invoices Report,,,,,,
+"As of Nov 29, 2026",,,,,,
+
+,Date,Transaction type,Num,Term,Due date,Open balance
+Roofers,,,,,,
+,10/01/2026,Invoice,3001,Net 30,10/31/2026,10.00
+Total for Roofers,,,,,,$10.00
+,10/02/2026,Invoice,3002,Net 30,11/01/2026,20.00
+Roofers with sub-contractors,,,,,,
+,10/03/2026,Invoice,3003,Net 30,11/02/2026,30.00
+Total for Roofers with sub-contractors,,,,,,$30.00
+,10/04/2026,Invoice,3004,Net 30,11/03/2026,40.00
+TOTAL,,,,,,$100.00

@@ -153,3 +153,30 @@ func TestGroupPaths_AParentWithItsOwnRows(t *testing.T) {
 		t.Errorf("groups = %q, want %q", got, want)
 	}
 }
+
+// A group "Roofers" closes at its plain total, although a later group has the
+// name "Roofers with sub-contractors": that later total is a plain total too.
+func TestGroupPaths_ASubsNameOfALaterGroup(t *testing.T) {
+	table, err := ReadTable(fileBytes(t, testCasesDir, "case-open-invoices-groups-sub-name.csv"), kindOf(t, api.KindOpenInvoices))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{
+		{"Roofers"},
+		nil,
+		{"Roofers with sub-contractors"},
+		nil,
+	}
+	var got [][]string
+	for _, row := range table.Rows {
+		got = append(got, row.Group)
+	}
+	if len(got) != len(want) {
+		t.Fatalf("groups = %q, want %q", got, want)
+	}
+	for i := range want {
+		if len(got[i]) != len(want[i]) || (len(want[i]) > 0 && got[i][0] != want[i][0]) {
+			t.Errorf("row %d: group = %q, want %q", i, got[i], want[i])
+		}
+	}
+}

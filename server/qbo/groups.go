@@ -7,18 +7,19 @@ import "strings"
 // "Total for Filtration with sub-items".
 const subGroupsMarker = " with sub-"
 
-// totalName answers the folded group name of a total row and whether it is the
+// totalName answers the folded group name of a total row, its full folded name
+// (with any " with sub-<word>" ending kept), and whether the row looks like the
 // total of the group with its sub-groups. The report's last total row, "TOTAL",
 // has the name "".
-func totalName(first string) (name string, withSubs bool) {
-	name = strings.TrimSpace(strings.TrimPrefix(Fold(first), "total for"))
-	if name == "total" {
-		return "", false
+func totalName(first string) (name, full string, withSubs bool) {
+	full = strings.TrimSpace(strings.TrimPrefix(Fold(first), "total for"))
+	if full == "total" {
+		return "", "", false
 	}
-	if i := strings.LastIndex(name, subGroupsMarker); i >= 0 && !strings.Contains(name[i+len(subGroupsMarker):], " ") {
-		return strings.TrimSpace(name[:i]), true
+	if i := strings.LastIndex(full, subGroupsMarker); i >= 0 && !strings.Contains(full[i+len(subGroupsMarker):], " ") {
+		return strings.TrimSpace(full[:i]), full, true
 	}
-	return name, false
+	return full, full, false
 }
 
 // groupPaths answers, for each data row below the header (by its 0-based grid
@@ -34,12 +35,23 @@ func groupPaths(grid [][]string, header int, kind Kind, mapping map[string]int) 
 	// The gate of dataRows: without a column for the kind's first field no row
 	// is a group row, and every row keeps an empty path.
 	groups := mapping[kind.nameField()] >= 0
+	// seen holds the folded names of the group rows above the row: a total whose
+	// full name is one of them is the plain total of that group, not a
+	// sub-groups total.
+	seen := map[string]bool{}
 	for i := header + 1; i < len(grid); i++ {
 		columns := nonBlankColumns(grid[i])
-		if len(columns) == 0 || !isTotalRow(grid[i][columns[0]]) {
+		if len(columns) == 0 {
 			continue
 		}
-		if name, withSubs := totalName(grid[i][columns[0]]); withSubs {
+		first := grid[i][columns[0]]
+		if !isTotalRow(first) {
+			if groups && isGroupRow(grid[i], kind, mapping) {
+				seen[Fold(first)] = true
+			}
+			continue
+		}
+		if name, full, withSubs := totalName(first); withSubs && !seen[full] {
 			lastSubsTotal[name] = i
 		}
 	}
@@ -53,7 +65,7 @@ func groupPaths(grid [][]string, header int, kind Kind, mapping map[string]int) 
 		}
 		first := cells[columns[0]]
 		if isTotalRow(first) {
-			name, withSubs := totalName(first)
+			name, full, withSubs := totalName(first)
 			if name == "" {
 				open = nil
 				continue
@@ -61,7 +73,7 @@ func groupPaths(grid [][]string, header int, kind Kind, mapping map[string]int) 
 			// A group's own name can end in " with sub-<word>": when the short
 			// name is not open, the row is the plain total of the full name.
 			if withSubs && !isOpen(open, name) {
-				name, withSubs = strings.TrimSpace(strings.TrimPrefix(Fold(first), "total for")), false
+				name, withSubs = full, false
 			}
 			// inner and outer are the innermost and the outermost open group
 			// with the name; a sub-group may have the name of its parent.
