@@ -55,6 +55,17 @@ func TestInspect_TheTransactionListIsNoKind(t *testing.T) {
 	}
 }
 
+// An Open Invoices export with the optional Past due column stays open
+// invoices: Past due alone does not make it the Unpaid Bills report.
+func TestInspect_OpenInvoicesWithAPastDueColumn(t *testing.T) {
+	csv := "Open Invoices\n" +
+		",Date,Transaction type,Num,Term,Due date,Past due,Open balance\n" +
+		"Amy's Bird Sanctuary,,,,,,,\n" +
+		",11/01/2026,Invoice,1001,Net 30,12/01/2026,0,100.00\n"
+	got := Inspect("report.csv", []byte(csv), "")
+	requireKind(t, "report.csv", got, api.KindOpenInvoices)
+}
+
 func TestInspect_HistoryGolden(t *testing.T) {
 	for _, f := range testHistoryFiles {
 		t.Run(f.name, func(t *testing.T) {

@@ -154,8 +154,11 @@ var signatures = []signature{
 	{"inventory-history", func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Qty", "Quantity") && s.any("Inventory cost")
 	}},
+	// Past due is an optional column of Open Invoices too: Unpaid Bills also
+	// needs its Amount column and the absence of Open Invoices' Term column.
 	{"unpaid-bills", func(s headingSet) bool {
-		return s.any("Transaction type") && s.any("Open balance") && s.any("Due date") && s.any("Past due")
+		return s.any("Transaction type") && s.any("Open balance") && s.any("Due date") && s.any("Past due") &&
+			s.any("Amount") && !s.any("Term", "Terms")
 	}},
 	{"open-invoices", func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Open balance") && s.any("Due date")
