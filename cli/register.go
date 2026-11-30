@@ -21,12 +21,14 @@ import (
 // name.
 const groupName = "books-quickbooks-import"
 
-// Register adds the group to the shell. No command of the scaffold calls the
-// server, so the client is not used yet; each import command takes it.
-func Register(root *cobra.Command, _ *client.Client) {
+// Register adds the group to the shell. The commands that call the server
+// take the client.
+func Register(root *cobra.Command, c *client.Client) {
 	group := newGroup(groupName, "Import QuickBooks data into Books")
 	group.Aliases = []string{"qb-import"}
 	group.AddCommand(newSourcesCmd())
+	group.AddCommand(newInspectCmd(c))
+	group.AddCommand(newCutoverCmd(c))
 	group.AddCommand(newSchemaCmd(group))
 	root.AddCommand(group)
 }

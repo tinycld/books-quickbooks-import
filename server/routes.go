@@ -7,11 +7,6 @@ import (
 	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
-const (
-	inspectPath = "/api/books-quickbooks-import/inspect"
-	planPath    = "/api/books-quickbooks-import/plan"
-)
-
 // maxInspectBody is the largest inspect request: one file of the size limit
 // plus 1 MB for the multipart framing and the form fields. A file between the
 // limit and this bound reaches qbo.Inspect, which answers ProblemTooBig.
@@ -21,6 +16,6 @@ const maxInspectBody = api.MaxFileBytes + 1<<20
 // BodyLimit answers its own "Request entity too large." in place of
 // ProblemTooBig, and its default bound is below a plan of several files.
 func bindRoutes(e *core.ServeEvent) {
-	e.Router.POST(inspectPath, serveInspect).Unbind(apis.DefaultBodyLimitMiddlewareId)
-	e.Router.POST(planPath, servePlan).Unbind(apis.DefaultBodyLimitMiddlewareId)
+	e.Router.POST(api.InspectPath, serveInspect).Unbind(apis.DefaultBodyLimitMiddlewareId)
+	e.Router.POST(api.PlanPath, servePlan).Unbind(apis.DefaultBodyLimitMiddlewareId)
 }

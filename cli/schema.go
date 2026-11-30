@@ -160,8 +160,9 @@ func newSchemaCmd(group *cobra.Command) *cobra.Command {
 		Long: "Print, as JSON, what holds for every command of the group (output, input,\n" +
 			"errors, exit codes) and for each command its arguments, flags, the JSON\n" +
 			"Schema of its --input document and the JSON Schema of its --json result.\n\n" +
-			"  tinycld " + groupName + " schema            everything\n" +
-			"  tinycld " + groupName + " schema sources    one command",
+			"  tinycld " + groupName + " schema                everything\n" +
+			"  tinycld " + groupName + " schema inspect        one command\n" +
+			"  tinycld " + groupName + " schema cutover run    the input document and the result of a run",
 		Args:        cobra.ArbitraryArgs,
 		Annotations: schemaAnnotations(args, nil, outputSchema),
 	}

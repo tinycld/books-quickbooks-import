@@ -1,10 +1,11 @@
+import { FormatDMY, FormatISO, FormatMDY } from '@tinycld/app-generated/books-quickbooks-import-api'
 import { type FieldErrors, useForm, z, zodResolver } from '@tinycld/core/ui/form'
 import { useMemo, useState } from 'react'
 import { type KindId, kindName } from '../lib/kinds'
 import { type ImportFile, useImportStore } from '../stores/import-store'
 
-// The day orders the server reads (server/qbo FormatMDY and its two siblings).
-export const DATE_FORMATS = ['M/D/YYYY', 'D/M/YYYY', 'YYYY-MM-DD'] as const
+// The day orders the server reads (server/api DateFormats).
+export const DATE_FORMATS = [FormatMDY, FormatDMY, FormatISO] as const
 
 export interface KindMapping {
     // Field id → column index (0-based), -1 for no column.

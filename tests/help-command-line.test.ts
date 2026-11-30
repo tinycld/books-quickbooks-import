@@ -26,6 +26,40 @@ const commandWords = [...registerGo.matchAll(/group\.AddCommand\(new(\w+)Cmd\(/g
     match[1].toLowerCase()
 )
 
+// The sub-commands that cli/cutover.go adds to `cutover` (newPlanCmd or newCutoverPlanCmd).
+const cutoverGoPath = path.join(root, 'cli', 'cutover.go')
+const cutoverGo = fs.existsSync(cutoverGoPath) ? fs.readFileSync(cutoverGoPath, 'utf8') : ''
+const cutoverWords = [...cutoverGo.matchAll(/cutover\.AddCommand\(new(\w+)Cmd\(/g)].map(match =>
+    match[1].toLowerCase().replace(/^cutover/, '')
+)
+
+// Every command line of the group, from the two files.
+const groupCommands = [
+    ...commandWords.filter(word => word !== 'cutover'),
+    ...cutoverWords.map(word => `cutover ${word}`),
+]
+
+// A command line that runs the command, with or without arguments after it.
+function showsCommand(command: string): boolean {
+    const line = `tinycld ${groupName} ${command}`
+    return commandLines.some(shown => shown === line || shown.startsWith(`${line} `))
+}
+
+const KIND_IDS = [
+    'accounts',
+    'customers',
+    'vendors',
+    'products',
+    'inventory',
+    'balances',
+    'purchase-orders',
+]
+
+// The JSON of the fenced ```json blocks, which may be indented under a list item.
+const jsonExamples = [...body.matchAll(/^[ \t]*```json[ \t]*\n([\s\S]*?)^[ \t]*```/gm)].map(
+    match => match[1]
+)
+
 describe('help/command-line.md', () => {
     it('is declared by the manifest', () => {
         expect(manifest.help).toEqual({ directory: 'help' })
@@ -37,29 +71,51 @@ describe('help/command-line.md', () => {
     })
 
     it('starts with the task', () => {
-        expect(firstParagraph).toMatch(/^To see which QuickBooks data you can import/)
+        expect(firstParagraph).toMatch(/^To import QuickBooks Online data from a terminal/)
     })
 
-    it('reads the group, its alias and two commands from cli/register.go', () => {
+    it('reads the group, its alias and its commands from cli/register.go and cli/cutover.go', () => {
         expect(groupName).toBe(manifest.slug)
         expect(alias).toBe('qb-import')
-        expect(commandWords).toEqual(['sources', 'schema'])
+        expect([...commandWords].sort()).toEqual(['cutover', 'inspect', 'schema', 'sources'])
+        expect([...cutoverWords].sort()).toEqual(['plan', 'run'])
     })
 
     it('shows every command of the group', () => {
-        for (const word of commandWords) {
-            expect(commandLines).toContain(`tinycld ${groupName} ${word}`)
+        for (const command of ['sources', 'inspect', 'cutover plan', 'cutover run', 'schema']) {
+            expect(groupCommands, command).toContain(command)
+            expect(showsCommand(command), `tinycld ${groupName} ${command}`).toBe(true)
         }
     })
 
     it('shows only commands that exist', () => {
         const known = new Set(commandWords)
+        const knownCutover = new Set(cutoverWords)
         const groupLines = commandLines.filter(
             line => line.startsWith(`tinycld ${groupName} `) || line.startsWith(`tinycld ${alias} `)
         )
         expect(groupLines.length).toBeGreaterThan(0)
         for (const line of groupLines) {
-            expect(known.has(line.split(' ')[2]), line).toBe(true)
+            const words = line.split(' ')
+            expect(known.has(words[2]), line).toBe(true)
+            if (words[2] === 'cutover') expect(knownCutover.has(words[3]), line).toBe(true)
+        }
+    })
+
+    it('names inspect, cutover plan and cutover run', () => {
+        for (const command of ['inspect', 'cutover plan', 'cutover run']) {
+            expect(body).toContain(command)
+        }
+    })
+
+    it('shows an example input document of the cutover commands', () => {
+        const documents = jsonExamples.map(example => JSON.parse(example))
+        const input = documents.find(doc => 'date' in doc && 'files' in doc)
+        expect(input, 'a ```json block with date and files').toBeDefined()
+        expect(input.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        expect(Object.keys(input.files).length).toBeGreaterThan(0)
+        for (const kind of Object.keys(input.files)) {
+            expect(KIND_IDS, kind).toContain(kind)
         }
     })
 
@@ -78,8 +134,8 @@ describe('help/command-line.md', () => {
         expect(body).toContain('(help://books:command-line)')
     })
 
-    // Until an import exists, the topic must not promise one.
-    it('says that this version imports no data', () => {
-        expect(body).toMatch(/imports no data yet/)
+    // The commands import: the topic must not say that nothing is imported.
+    it('no longer says that this version imports no data', () => {
+        expect(body).not.toMatch(/imports no data yet/)
     })
 })

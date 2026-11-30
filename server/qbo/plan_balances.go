@@ -17,7 +17,7 @@ const (
 
 const (
 	memoOpening         = "QuickBooks import: opening balances"
-	memoIncomeF         = "QuickBooks import: income and expenses through %s"
+	memoIncomeF         = api.MemoIncomeExpensesPrefix + "%s"
 	postedBody          = `{"revision":2,"status":"posted"}`
 	reasonOpeningExists = "Books has opening balances already"
 	reasonIncomeExists  = "the income and expenses entry exists already"

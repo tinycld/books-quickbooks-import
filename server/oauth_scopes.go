@@ -1,6 +1,10 @@
 package booksquickbooksimport
 
-import "tinycld.org/core/oauth"
+import (
+	"tinycld.org/core/oauth"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
+)
 
 // scopePlan admits a token to both routes. They read the posted files and
 // answer a plan; they store nothing, so the package has no write scope.
@@ -16,8 +20,8 @@ func registerOAuth() {
 			{ID: scopePlan, Label: "Read QuickBooks export files to plan an import"},
 		},
 		Endpoints: map[string][]string{
-			"POST " + inspectPath: {scopePlan},
-			"POST " + planPath:    {scopePlan},
+			"POST " + api.InspectPath: {scopePlan},
+			"POST " + api.PlanPath:    {scopePlan},
 		},
 	})
 }

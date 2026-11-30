@@ -6,13 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-)
 
-// The date formats of a date column.
-const (
-	FormatMDY = "M/D/YYYY"
-	FormatDMY = "D/M/YYYY"
-	FormatISO = "YYYY-MM-DD"
+	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
 // minYear is the first year a day may have (the Books date rule).
@@ -129,9 +124,9 @@ func ParseDay(text, format string) (string, bool) {
 		year, month, day = atoi(m[1]), atoi(m[2]), atoi(m[3])
 	} else if m := slashDay.FindStringSubmatch(s); m != nil {
 		switch format {
-		case FormatMDY:
+		case api.FormatMDY:
 			month, day = atoi(m[1]), atoi(m[2])
-		case FormatDMY:
+		case api.FormatDMY:
 			day, month = atoi(m[1]), atoi(m[2])
 		default:
 			return "", false
@@ -179,16 +174,16 @@ func SuggestDateFormat(values []string) string {
 		}
 		slashes++
 		if atoi(m[1]) > 12 {
-			return FormatDMY
+			return api.FormatDMY
 		}
 		if atoi(m[2]) > 12 {
-			return FormatMDY
+			return api.FormatMDY
 		}
 	}
 	if slashes == 0 && isos > 0 {
-		return FormatISO
+		return api.FormatISO
 	}
-	return FormatMDY
+	return api.FormatMDY
 }
 
 // asOfLayouts are the forms of the day in a report title "As of Nov 29, 2026".

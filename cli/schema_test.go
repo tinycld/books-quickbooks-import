@@ -2,6 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"reflect"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 
@@ -58,7 +61,8 @@ func TestSchemaOfEverything(t *testing.T) {
 			t.Errorf("%s has no output schema", spec.Command)
 		}
 	}
-	want := "tinycld books-quickbooks-import schema, tinycld books-quickbooks-import sources"
+	want := "tinycld books-quickbooks-import cutover plan, tinycld books-quickbooks-import cutover run, " +
+		"tinycld books-quickbooks-import inspect, tinycld books-quickbooks-import schema, tinycld books-quickbooks-import sources"
 	if got := strings.Join(commands, ", "); got != want {
 		t.Errorf("commands = %s\nwant       %s", got, want)
 	}
@@ -136,6 +140,65 @@ func TestSchemaOfOneCommand(t *testing.T) {
 	}
 	if !strings.Contains(string(spec.Output), `"sources"`) {
 		t.Errorf("output schema = %s, want the sources property", spec.Output)
+	}
+}
+
+// schemaProperties reads the property names and the required list of a JSON
+// Schema.
+func schemaProperties(t *testing.T, raw json.RawMessage) ([]string, []string) {
+	t.Helper()
+	var schema struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+		Required   []string                   `json:"required"`
+	}
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		t.Fatalf("not a JSON Schema: %v\n%s", err, raw)
+	}
+	names := []string{}
+	for name := range schema.Properties {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names, schema.Required
+}
+
+func specOfCommand(t *testing.T, words ...string) commandSpec {
+	t.Helper()
+	out, _, err := runCmd(t, nil, "", append([]string{groupName, "schema"}, words...)...)
+	if err != nil {
+		t.Fatalf("schema %v: %v", words, err)
+	}
+	var spec commandSpec
+	if jsonErr := json.Unmarshal([]byte(out), &spec); jsonErr != nil {
+		t.Fatalf("stdout is not one JSON document: %v\n%s", jsonErr, out)
+	}
+	return spec
+}
+
+func TestSchemaOfCutoverRunDescribesTheInputDocumentAndTheResult(t *testing.T) {
+	spec := specOfCommand(t, "cutover", "run")
+	input, required := schemaProperties(t, spec.Input)
+	if want := []string{"date", "date_format", "files", "income_and_expenses", "mappings"}; !reflect.DeepEqual(input, want) {
+		t.Errorf("input properties = %v, want %v", input, want)
+	}
+	if !reflect.DeepEqual(required, []string{"date", "files"}) {
+		t.Errorf("input required = %v, want [date files]", required)
+	}
+	output, _ := schemaProperties(t, spec.Output)
+	for _, want := range []string{"kinds", "created"} {
+		if !slices.Contains(output, want) {
+			t.Errorf("output properties = %v, want %s among them", output, want)
+		}
+	}
+}
+
+func TestSchemaOfInspectDescribesTheAnswer(t *testing.T) {
+	spec := specOfCommand(t, "inspect")
+	output, _ := schemaProperties(t, spec.Output)
+	for _, want := range []string{"kind", "headings", "mapping", "row_count", "as_of"} {
+		if !slices.Contains(output, want) {
+			t.Errorf("output properties = %v, want %s among them", output, want)
+		}
 	}
 }
 

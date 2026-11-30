@@ -6,6 +6,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
 	tinycld.org/cli v0.0.0
+	tinycld.org/packages/books-quickbooks-import v0.0.0
 )
 
 require (
@@ -25,3 +26,8 @@ require (
 	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/term v0.45.0 // indirect
 )
+
+// The api package (server/api) imports nothing but the standard library, so
+// this pulls in none of the server's PocketBase dependencies. tinycld.org/cli
+// resolves through the generated go.work, as in mail/cli.
+replace tinycld.org/packages/books-quickbooks-import => ../server

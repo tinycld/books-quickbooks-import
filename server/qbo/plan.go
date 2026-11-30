@@ -3,6 +3,7 @@ package qbo
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -73,7 +74,7 @@ func startsWith(start string) func(string) bool {
 
 // runTotalOrder is the order of PlanResponse.RunTotals: the order Import
 // writes the kinds in.
-var runTotalOrder = []string{"accounts", "customers", "vendors", "products", "inventory", "balances", api.KindIncomeExpenses, "purchase-orders"}
+var runTotalOrder = []string{api.KindAccounts, api.KindCustomers, api.KindVendors, api.KindProducts, api.KindInventory, api.KindBalances, api.KindIncomeExpenses, api.KindPurchaseOrders}
 
 // sheet is the table of one file, read by its mapping.
 type sheet struct {
@@ -145,7 +146,7 @@ type run struct {
 // bad request: an unknown kind id, two files of one kind, a mapping that the
 // file does not fit, a file that cannot be read, or a date that is not a day.
 func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, error) {
-	if _, ok := ParseDay(req.Date, FormatISO); !ok {
+	if _, ok := ParseDay(req.Date, api.FormatISO); !ok {
 		return api.PlanResponse{}, fmt.Errorf("The starting date is not a day: %q.", req.Date)
 	}
 	sheets := map[string]sheet{}
@@ -192,7 +193,7 @@ func readSheet(f File) (sheet, error) {
 	}
 	f.Mapping = mapping
 	if kindHasDate(kind) && !knownDateFormat(f.DateFormat) {
-		return sheet{}, fmt.Errorf("%s: the date format %q is not one of %s, %s, %s.", kind.Name, f.DateFormat, FormatMDY, FormatDMY, FormatISO)
+		return sheet{}, fmt.Errorf("%s: the date format %q is not one of %s.", kind.Name, f.DateFormat, strings.Join(api.DateFormats, ", "))
 	}
 	return sheet{file: f, kind: kind, table: table}, nil
 }
@@ -237,7 +238,7 @@ func kindHasDate(kind Kind) bool {
 }
 
 func knownDateFormat(format string) bool {
-	return format == FormatMDY || format == FormatDMY || format == FormatISO
+	return slices.Contains(api.DateFormats, format)
 }
 
 func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *run {

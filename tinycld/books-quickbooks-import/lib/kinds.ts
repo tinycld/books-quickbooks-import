@@ -1,4 +1,28 @@
-import { KindIncomeExpenses } from '@tinycld/app-generated/books-quickbooks-import-api'
+import {
+    KindAccounts,
+    KindAccountsExport,
+    KindAccountsName,
+    KindBalances,
+    KindBalancesExport,
+    KindBalancesName,
+    KindCustomers,
+    KindCustomersExport,
+    KindCustomersName,
+    KindIncomeExpenses,
+    KindIncomeExpensesName,
+    KindInventory,
+    KindInventoryExport,
+    KindInventoryName,
+    KindProducts,
+    KindProductsExport,
+    KindProductsName,
+    KindPurchaseOrders,
+    KindPurchaseOrdersExport,
+    KindPurchaseOrdersName,
+    KindVendors,
+    KindVendorsExport,
+    KindVendorsName,
+} from '@tinycld/app-generated/books-quickbooks-import-api'
 import {
     Boxes,
     ClipboardList,
@@ -10,16 +34,16 @@ import {
     Users,
 } from 'lucide-react-native'
 
-// The seven files of a cutover, in the order of the spec's Terms table. The ids are the
-// `kind` values of the server's answers (server/qbo).
+// The seven files of a cutover, in the order of the spec's Terms table. The ids, names
+// and exports are server/api's, the `kind` values of the server's answers.
 export type KindId =
-    | 'accounts'
-    | 'customers'
-    | 'vendors'
-    | 'products'
-    | 'inventory'
-    | 'balances'
-    | 'purchase-orders'
+    | typeof KindAccounts
+    | typeof KindCustomers
+    | typeof KindVendors
+    | typeof KindProducts
+    | typeof KindInventory
+    | typeof KindBalances
+    | typeof KindPurchaseOrders
 
 export interface KindDef {
     id: KindId
@@ -31,45 +55,45 @@ export interface KindDef {
 
 export const KINDS: readonly KindDef[] = [
     {
-        id: 'accounts',
-        name: 'Chart of accounts',
-        exportName: 'Account List report',
+        id: KindAccounts,
+        name: KindAccountsName,
+        exportName: KindAccountsExport,
         icon: ListTree,
     },
     {
-        id: 'customers',
-        name: 'Customers',
-        exportName: 'Customers list, Export to Excel',
+        id: KindCustomers,
+        name: KindCustomersName,
+        exportName: KindCustomersExport,
         icon: Users,
     },
     {
-        id: 'vendors',
-        name: 'Vendors',
-        exportName: 'Vendors list, Export to Excel',
+        id: KindVendors,
+        name: KindVendorsName,
+        exportName: KindVendorsExport,
         icon: Truck,
     },
     {
-        id: 'products',
-        name: 'Products and services',
-        exportName: 'Products and Services list, Export to Excel',
+        id: KindProducts,
+        name: KindProductsName,
+        exportName: KindProductsExport,
         icon: Package,
     },
     {
-        id: 'inventory',
-        name: 'Inventory value',
-        exportName: 'Inventory Valuation Summary report, as of the starting date',
+        id: KindInventory,
+        name: KindInventoryName,
+        exportName: KindInventoryExport,
         icon: Boxes,
     },
     {
-        id: 'balances',
-        name: 'Opening balances',
-        exportName: 'Trial Balance report, as of the starting date',
+        id: KindBalances,
+        name: KindBalancesName,
+        exportName: KindBalancesExport,
         icon: Scale,
     },
     {
-        id: 'purchase-orders',
-        name: 'Open purchase orders',
-        exportName: 'Open Purchase Order Detail report',
+        id: KindPurchaseOrders,
+        name: KindPurchaseOrdersName,
+        exportName: KindPurchaseOrdersExport,
         icon: ClipboardList,
     },
 ]
@@ -82,6 +106,6 @@ export function kindIdOf(kind: string): KindId | undefined {
 // The name of a kind on the screen. The income and expenses entry is a write group of
 // the plan, not a file kind, so it has a name but no block. An unknown id shows as is.
 export function kindName(id: string): string {
-    if (id === KindIncomeExpenses) return 'Income and expenses'
+    if (id === KindIncomeExpenses) return KindIncomeExpensesName
     return KINDS.find(def => def.id === id)?.name ?? id
 }

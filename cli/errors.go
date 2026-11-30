@@ -64,10 +64,16 @@ func report(cmd *cobra.Command, o output.Options, err error) error {
 	return classified
 }
 
+// storedError is a write the server stored, whose next step failed. Its text
+// names the row, which the server's message does not.
+type storedError struct{ error }
+
+func (e *storedError) Unwrap() error { return e.error }
+
 // The server's message replaces the wrap context, so a command that needs the
 // row in the error (an import) puts the row identity in its own error text.
-// No command writes yet: the first one that does copies, with its tests, the
-// stored-write and lost-answer branch of bodyOf in books/cli/errors.go.
+// The stored-write and lost-answer branch is the one of books/cli/errors.go;
+// a refused write of `cutover run` (rowError) keeps its words the same way.
 func bodyOf(err error) errorBody {
 	code := exitcode.Of(exitcode.Classify(err))
 	body := errorBody{Code: exitcode.Name(code), Exit: code, Message: err.Error()}
@@ -76,7 +82,13 @@ func bodyOf(err error) errorBody {
 		return body
 	}
 	body.Status = api.Status
-	if api.Message != "" {
+	// A write that was stored, or whose answer was lost, or a refused row of a
+	// run, has the CLI's words: they name the row, which the server's message
+	// does not.
+	var stored *storedError
+	var lost *unansweredError
+	var row *rowError
+	if api.Message != "" && !errors.As(err, &stored) && !errors.As(err, &lost) && !errors.As(err, &row) {
 		body.Message = api.Message
 	}
 	body.Fields = refusedFields(api.Body)

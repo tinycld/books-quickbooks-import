@@ -1,17 +1,18 @@
 import { and, eq, like, not } from '@tanstack/db'
 import { useLiveQuery } from '@tanstack/react-db'
-import type { Snapshot } from '@tinycld/app-generated/books-quickbooks-import-api'
+import {
+    MemoIncomeExpensesPrefix,
+    MemoOrderPrefix,
+    type Snapshot,
+} from '@tinycld/app-generated/books-quickbooks-import-api'
 import { log } from '@tinycld/core/lib/logger'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo } from 'react'
 import { booksCollection } from '../lib/books-collections'
 import { useImportStore } from '../stores/import-store'
 
-// The memo prefix of the purchase orders an import made (server/qbo plan_orders.go).
-const PO_MEMO_PATTERN = 'QuickBooks PO %'
-// The memo of the income and expenses entry of a Starting date (server/qbo
-// plan_balances.go memoIncomeF).
-const INCOME_MEMO_PREFIX = 'QuickBooks import: income and expenses through '
+// The memos of the records an import made are server/api's, which the planner writes.
+const PO_MEMO_PATTERN = `${MemoOrderPrefix}%`
 
 const KEY = 'books-quickbooks-import.snapshot'
 
@@ -131,7 +132,7 @@ export function useBooksSnapshot(): BooksSnapshot {
         queryKey: [KEY, 'opening', isActive],
     })
     // The exact memo of this Starting date: an entry of another date is not this run's.
-    const incomeMemo = `${INCOME_MEMO_PREFIX}${date}`
+    const incomeMemo = `${MemoIncomeExpensesPrefix}${date}`
     const income = useLiveQuery({
         query: q => {
             if (!isActive || !entriesCollection) return null

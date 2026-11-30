@@ -23,10 +23,17 @@ func required(id, label string) api.FieldDef {
 	return api.FieldDef{ID: id, Label: label, Required: true}
 }
 
-// kinds is in the order of the spec's Terms table.
-var kinds = []Kind{
-	{
-		ID: "accounts", Name: "Chart of accounts", Export: "Account List report",
+// kindDetail is what this package adds to a kind of api.Kinds.
+type kindDetail struct {
+	Export string
+	Fields []api.FieldDef
+}
+
+// kindDetails holds the export and the fields of each kind of api.Kinds,
+// which holds the ids, the names and the order.
+var kindDetails = map[string]kindDetail{
+	api.KindAccounts: {
+		Export: api.KindAccountsExport,
 		Fields: []api.FieldDef{
 			required("name", "Name"),
 			required("type", "Type"),
@@ -35,8 +42,8 @@ var kinds = []Kind{
 			field("description", "Description"),
 		},
 	},
-	{
-		ID: "customers", Name: "Customers", Export: "Customers list, Export to Excel",
+	api.KindCustomers: {
+		Export: api.KindCustomersExport,
 		Fields: []api.FieldDef{
 			required("name", "Name"),
 			field("company", "Company"),
@@ -50,8 +57,8 @@ var kinds = []Kind{
 			field("country", "Country"),
 		},
 	},
-	{
-		ID: "vendors", Name: "Vendors", Export: "Vendors list, Export to Excel",
+	api.KindVendors: {
+		Export: api.KindVendorsExport,
 		Fields: []api.FieldDef{
 			required("name", "Name"),
 			field("company", "Company"),
@@ -68,8 +75,8 @@ var kinds = []Kind{
 			field("country", "Country"),
 		},
 	},
-	{
-		ID: "products", Name: "Products and services", Export: "Products and Services list, Export to Excel",
+	api.KindProducts: {
+		Export: api.KindProductsExport,
 		Fields: []api.FieldDef{
 			required("name", "Name"),
 			required("type", "Type"),
@@ -82,24 +89,24 @@ var kinds = []Kind{
 			field("quantity", "Quantity on hand"),
 		},
 	},
-	{
-		ID: "inventory", Name: "Inventory value", Export: "Inventory Valuation Summary report, as of the starting date",
+	api.KindInventory: {
+		Export: api.KindInventoryExport,
 		Fields: []api.FieldDef{
 			required("name", "Item"),
 			required("quantity", "Quantity"),
 			required("value", "Asset value"),
 		},
 	},
-	{
-		ID: "balances", Name: "Opening balances", Export: "Trial Balance report, as of the starting date",
+	api.KindBalances: {
+		Export: api.KindBalancesExport,
 		Fields: []api.FieldDef{
 			required("account", "Account"),
 			required("debit", "Debit"),
 			required("credit", "Credit"),
 		},
 	},
-	{
-		ID: "purchase-orders", Name: "Open purchase orders", Export: "Open Purchase Order Detail report",
+	api.KindPurchaseOrders: {
+		Export: api.KindPurchaseOrdersExport,
 		Fields: []api.FieldDef{
 			required("number", "Order number"),
 			{ID: "date", Label: "Date", Required: true, IsDate: true},
@@ -113,12 +120,13 @@ var kinds = []Kind{
 	},
 }
 
-// Kinds answers the seven kinds, in the order of the spec's Terms table.
+// Kinds answers the seven kinds, in the order of api.Kinds (the spec's Terms
+// table).
 func Kinds() []Kind {
-	out := make([]Kind, len(kinds))
-	for i, k := range kinds {
-		k.Fields = append([]api.FieldDef(nil), k.Fields...)
-		out[i] = k
+	out := make([]Kind, len(api.Kinds))
+	for i, k := range api.Kinds {
+		detail := kindDetails[k.ID]
+		out[i] = Kind{ID: k.ID, Name: k.Name, Export: detail.Export, Fields: append([]api.FieldDef(nil), detail.Fields...)}
 	}
 	return out
 }
@@ -140,7 +148,7 @@ func (k Kind) nameField() string {
 }
 
 // asOfKinds are the reports whose title names the day they are as of.
-var asOfKinds = map[string]bool{"inventory": true, "balances": true}
+var asOfKinds = map[string]bool{api.KindInventory: true, api.KindBalances: true}
 
 // groupKinds are the reports that put a group row above the rows of a group.
-var groupKinds = map[string]bool{"inventory": true, "purchase-orders": true}
+var groupKinds = map[string]bool{api.KindInventory: true, api.KindPurchaseOrders: true}

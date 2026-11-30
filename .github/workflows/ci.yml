@@ -88,19 +88,28 @@ jobs:
           test -z "$(gofmt -l .)"
           go vet ./...
           go test ./...
-      # The commands of cli/ are a Go module of their own; tinycld-pkg check
-      # runs no Go. The install writes cli/go.work; go mod download fills
-      # go.work.sum, which a workspace-mode build needs.
+      # cli/ is a second Go module (tinycld.org/packages/books-quickbooks-import/cli)
+      # that tinycld-pkg does not cover. Its go.work, which resolves
+      # tinycld.org/cli against the assembled app shell, is emitted by the
+      # generator during the install above, so this must follow it.
+      #
+      # Deliberately no `go mod download`: with no arguments it resolves the
+      # ENTIRE module graph, including the tinycld.org/core requirement this
+      # module inherits through `replace tinycld.org/packages/books-quickbooks-import
+      # => ../server` and which only the server's own go.work resolves.
+      # build, vet and test are fine because pruning means they only load what
+      # is actually imported, and the api package this depends on imports
+      # nothing outside the standard library.
       - name: Go CLI
         working-directory: ws/${{ env.PACKAGE }}/cli
         run: |
-          go mod download
           test -z "$(gofmt -l .)"
-          go vet ./...
-          go test ./...
+          go build ./... && go vet ./... && go test ./...
       # go mod tidy ignores go.work, and tinycld.org/cli resolves only through
       # its replace there, so this checks the part of tidy that can drift:
-      # each module the code imports is a direct requirement of go.mod.
+      # each module the code imports is a direct requirement of go.mod. The
+      # package's own server module is one of them: go.mod requires it, with
+      # the replace to ../server.
       - name: Go CLI requirements
         working-directory: ws/${{ env.PACKAGE }}/cli
         run: |

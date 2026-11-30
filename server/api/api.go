@@ -29,9 +29,88 @@ const (
 	OpUpdate = "update"
 )
 
+// The routes of the import. The server binds them, and the app and the
+// command line call them.
+const (
+	InspectPath = "/api/books-quickbooks-import/inspect"
+	PlanPath    = "/api/books-quickbooks-import/plan"
+)
+
+// The memo texts of the records an import makes. The plan writes them, and
+// the snapshot finds an earlier import's records by them.
+const (
+	// MemoIncomeExpensesPrefix is the memo of the income and expenses entry,
+	// before its date.
+	MemoIncomeExpensesPrefix = "QuickBooks import: income and expenses through "
+	// MemoOrderPrefix is the memo of an imported purchase order, before its
+	// QuickBooks order number.
+	MemoOrderPrefix = "QuickBooks PO "
+)
+
 // KindIncomeExpenses is the write group of the income and expenses entry,
 // which is no file kind of its own.
 const KindIncomeExpenses = "income-expenses"
+
+// KindIncomeExpensesName is the name of the income and expenses group on the
+// screen and in the command line's output.
+const KindIncomeExpensesName = "Income and expenses"
+
+// The ids of the seven kinds of file. Kinds lists them in order.
+const (
+	KindAccounts       = "accounts"
+	KindCustomers      = "customers"
+	KindVendors        = "vendors"
+	KindProducts       = "products"
+	KindInventory      = "inventory"
+	KindBalances       = "balances"
+	KindPurchaseOrders = "purchase-orders"
+)
+
+// The name of each kind on the screen and in the command line's output.
+const (
+	KindAccountsName       = "Chart of accounts"
+	KindCustomersName      = "Customers"
+	KindVendorsName        = "Vendors"
+	KindProductsName       = "Products and services"
+	KindInventoryName      = "Inventory value"
+	KindBalancesName       = "Opening balances"
+	KindPurchaseOrdersName = "Open purchase orders"
+)
+
+// The QuickBooks Online export of each kind, which the app shows as the
+// source of its file.
+const (
+	KindAccountsExport       = "Account List report"
+	KindCustomersExport      = "Customers list, Export to Excel"
+	KindVendorsExport        = "Vendors list, Export to Excel"
+	KindProductsExport       = "Products and Services list, Export to Excel"
+	KindInventoryExport      = "Inventory Valuation Summary report, as of the starting date"
+	KindBalancesExport       = "Trial Balance report, as of the starting date"
+	KindPurchaseOrdersExport = "Open Purchase Order Detail report"
+)
+
+// Kinds are the seven kinds, in the order of the spec's Terms table, which is
+// the order of the app and of the command line. server/qbo adds the fields of
+// each; the CLI checks the kind ids of its input against this list.
+var Kinds = []struct{ ID, Name string }{
+	{KindAccounts, KindAccountsName},
+	{KindCustomers, KindCustomersName},
+	{KindVendors, KindVendorsName},
+	{KindProducts, KindProductsName},
+	{KindInventory, KindInventoryName},
+	{KindBalances, KindBalancesName},
+	{KindPurchaseOrders, KindPurchaseOrdersName},
+}
+
+// The date formats of a date column. DateFormats lists them.
+const (
+	FormatMDY = "M/D/YYYY"
+	FormatDMY = "D/M/YYYY"
+	FormatISO = "YYYY-MM-DD"
+)
+
+// DateFormats are the date formats a file may have.
+var DateFormats = []string{FormatMDY, FormatDMY, FormatISO}
 
 // FieldDef is one field of a kind that a column maps to.
 type FieldDef struct {

@@ -1,17 +1,16 @@
-import type {
-    InspectResponse,
-    PlanRequest,
-    PlanResponse,
-    Snapshot,
+import {
+    InspectPath,
+    type InspectResponse,
+    PlanPath,
+    type PlanRequest,
+    type PlanResponse,
+    type Snapshot,
 } from '@tinycld/app-generated/books-quickbooks-import-api'
 import type { PickedFile } from '@tinycld/core/file-viewer/picked-file'
 import { UploadError, uploadFormDataWithProgress } from '@tinycld/core/file-viewer/upload-file'
 import { pb } from '@tinycld/core/lib/pocketbase'
 import type { ImportFile } from '../stores/import-store'
 import type { KindId } from './kinds'
-
-const INSPECT_PATH = '/api/books-quickbooks-import/inspect'
-const PLAN_PATH = '/api/books-quickbooks-import/plan'
 
 // The text core's UploadError has when the answer held no message.
 const STATUS_ONLY_FAILURE = /^Upload failed \(\d+\)$/
@@ -36,7 +35,7 @@ export async function inspectFile(file: PickedFile, kind?: KindId): Promise<Insp
     formData.append('file', file.file, file.name)
     if (kind) formData.append('kind', kind)
     const answer = await uploadFormDataWithProgress({
-        url: pb.buildURL(INSPECT_PATH),
+        url: pb.buildURL(InspectPath),
         formData,
         authToken: pb.authStore.token ?? '',
     })
@@ -80,7 +79,7 @@ export async function requestPlan(input: PlanInput): Promise<PlanResponse> {
         formData.append(partOf(file.kind), file.picked.file, file.picked.name)
     }
     const answer = await uploadFormDataWithProgress({
-        url: pb.buildURL(PLAN_PATH),
+        url: pb.buildURL(PlanPath),
         formData,
         authToken: pb.authStore.token ?? '',
         signal: input.signal,

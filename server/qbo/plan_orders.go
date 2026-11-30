@@ -14,7 +14,7 @@ import (
 const maxOrderLines = 250
 
 const (
-	memoOrderF          = "QuickBooks PO %s"
+	memoOrderF          = api.MemoOrderPrefix + "%s"
 	reasonFullyReceived = "fully received"
 	msgNoOrderNumber    = "The row has no order number."
 	msgNoVendor         = "The row has no vendor."
