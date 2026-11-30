@@ -21,19 +21,26 @@ const (
 )
 
 // historyStockRule is inventoryDateRule with Include history on: no Inventory
-// item gets opening stock, and each Inventory value row is Skipped. It answers
+// item gets opening stock, and each Inventory value row is Skipped (an Error
+// without the Journal). It answers
 // the detail of an Inventory item. Without the Journal it writes no note of the
 // missing Inventory history: the plan then answers the one Error note of the
 // missing Journal and nothing else of the history (spec section 3).
 func historyStockRule(r *run, products []*productRow, invRows []*inventoryRow) string {
+	_, hasJournal := r.sheets[api.KindHistory]
 	stock := len(invRows) > 0
 	for _, inv := range invRows {
-		inv.status, inv.reason = api.StatusSkipped, reasonHistoryStock
+		// Without the Journal no history brings the stock: the row has the
+		// Error of the Trial Balance rows in that case.
+		if hasJournal {
+			inv.status, inv.reason = api.StatusSkipped, reasonHistoryStock
+		} else {
+			inv.status, inv.reason = api.StatusError, msgNoJournal
+		}
 	}
 	for _, p := range products {
 		stock = stock || (p.typ == "inventory" && p.status == api.StatusReady)
 	}
-	_, hasJournal := r.sheets[api.KindHistory]
 	if _, has := r.sheets[api.KindInventoryHistory]; stock && !has && hasJournal {
 		r.note(noteNoStockHistory)
 	}

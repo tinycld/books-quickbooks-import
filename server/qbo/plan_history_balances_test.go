@@ -107,9 +107,11 @@ func TestPlanHistoryBalances_NoStockNoteWithoutTheJournal(t *testing.T) {
 	if testHasNote(resp, noteNoStockHistory) != 0 {
 		t.Errorf("notes = %q, want no note of the missing Inventory history", resp.Notes)
 	}
+	// No history comes in, so the Summary rows have the Error of the Trial
+	// Balance rows: the one Error note of the missing Journal holds.
 	inv := testKind(t, resp, "inventory")
-	if counts := testCounts(inv); counts["skipped: "+reasonHistoryStock] != len(inv.Rows) || len(inv.Rows) == 0 {
-		t.Errorf("inventory rows: %v, want every row Skipped", counts)
+	if counts := testCounts(inv); counts["error: "+msgNoJournal] != len(inv.Rows) || len(inv.Rows) == 0 {
+		t.Errorf("inventory rows: %v, want every row an Error of the missing Journal", counts)
 	}
 	stocked := 0
 	for _, w := range testWrites(resp, "products") {
