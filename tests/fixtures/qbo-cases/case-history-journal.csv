@@ -23,4 +23,20 @@ Total for 9004,,,,,,,$80.00,$80.00
 ,12/05/2026,Check,9102,,QBO hist late rent,QBO hist Rent,10.00,
 ,12/05/2026,Check,9102,,,QBO hist Checking,,10.00
 Total for 9005,,,,,,,$10.00,$10.00
-TOTAL,,,,,,,"$1,260.00","$1,260.00"
+9006,,,,,,,,
+,11/06/2026,Invoice,9103,QBO hist Customer,,QBO hist Receivable,175.00,
+,11/06/2026,Invoice,9103,QBO hist Customer,QBO hist service,QBO hist Sales,,175.00
+Total for 9006,,,,,,,$175.00,$175.00
+9007,,,,,,,,
+,11/10/2026,Payment,,QBO hist Customer,,QBO hist Checking,175.00,
+,11/10/2026,Payment,,QBO hist Customer,,QBO hist Receivable,,175.00
+Total for 9007,,,,,,,$175.00,$175.00
+9008,,,,,,,,
+,11/07/2026,Bill,,QBO hist Vendor,QBO hist rent,QBO hist Payable,,60.00
+,11/07/2026,Bill,,QBO hist Vendor,,QBO hist Rent,60.00,
+Total for 9008,,,,,,,$60.00,$60.00
+9009,,,,,,,,
+,11/11/2026,Bill Payment (Check),9104,QBO hist Vendor,,QBO hist Checking,,60.00
+,11/11/2026,Bill Payment (Check),9104,QBO hist Vendor,,QBO hist Payable,60.00,
+Total for 9009,,,,,,,$60.00,$60.00
+TOTAL,,,,,,,"$1,730.00","$1,730.00"

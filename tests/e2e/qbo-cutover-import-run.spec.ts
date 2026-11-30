@@ -1,17 +1,24 @@
 import fs from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
+import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import {
     chooseFiles,
     continueToReview,
+    csvCents,
     expectFilesRead,
     fixturePath,
+    openBooksReport,
     openImport,
+    pickReportParty,
+    reportCsvRecords,
     toReview,
 } from './qbo-helpers'
 
 // The Import step. Two tests store records, and their order in this file is a rule.
 // First "imports a full history, and a second run imports nothing" stores the hand-built
-// set case-history-*.csv (every name starts with "QBO hist"). Then "imports the
+// set case-history-*.csv (every name starts with "QBO hist"). The two tests after it,
+// "a paid QuickBooks invoice ..." and "a paid QuickBooks bill ...", read what it stored
+// in the Books reports, so they stay right after it. Then "imports the
 // QuickBooks files, and a second run imports nothing" stores the real QuickBooks files
 // and a permanent opening balance entry. With an opening balance entry in Books every
 // history transaction is an Error, so the full history must be first; Playwright runs
@@ -151,16 +158,16 @@ const HISTORY_READY: Record<string, number> = {
     customers: 1,
     vendors: 1,
     products: 1,
-    history: 4,
+    history: 8,
     'inventory-history': 1,
     'open-invoices': 1,
     'unpaid-bills': 1,
 }
 
 // The rows of each history tab that exist already on the second run. The history tab's
-// fifth row is after the starting date, so it never exists.
+// row of 12/05/2026 is after the starting date, so it never exists.
 const HISTORY_EXISTING: Record<string, number> = {
-    history: 4,
+    history: 8,
     'inventory-history': 1,
     'open-invoices': 1,
     'unpaid-bills': 1,
@@ -199,15 +206,15 @@ test.describe('qbo-full-history: run', () => {
         const historyTab = page.getByTestId('qbo-review-tab-history')
         await expect(historyTab).toContainText('1 skipped')
         await historyTab.click()
-        await expect(reviewRows(page)).toHaveCount(5)
+        await expect(reviewRows(page)).toHaveCount(9)
         await expect(reviewRows(page).filter({ hasText: 'after the starting date' })).toHaveCount(1)
 
         expect(await importCount(page)).toBeGreaterThan(0)
         await page.getByTestId('qbo-import-run').click()
 
         await expect(page.getByText('The import is finished', { exact: true })).toBeVisible()
-        expect(await importedCount(page, 'history')).toBe(4)
-        await expect(page.getByTestId('qbo-run-history')).toContainText('4 imported, 1 skipped')
+        expect(await importedCount(page, 'history')).toBe(8)
+        await expect(page.getByTestId('qbo-run-history')).toContainText('8 imported, 1 skipped')
         for (const kind of ['inventory-history', 'open-invoices', 'unpaid-bills']) {
             expect(await importedCount(page, kind), kind).toBe(1)
         }
@@ -246,7 +253,68 @@ test.describe('qbo-full-history: run', () => {
             await expect(exist.filter({ hasText: 'Skipped' }), kind).toHaveCount(existing)
         }
     })
+
+    test('a paid QuickBooks invoice and its payment are not open items in Books', async ({
+        page,
+    }) => {
+        await login(page)
+        await navigateToPackage(page, 'books')
+        // The label of a Books invoice item is "Invoice <number>" (invoices have no prefix in
+        // a new book, 2100000001_create_books_settings.js); a detail row reads
+        // "<date> · Invoice <n>" and does not match.
+        for (const title of ['A/R Aging', 'Statement: Open Items']) {
+            await openBooksReport(page, title)
+            await pickReportParty(page, 'customers', 'QBO hist Customer')
+            await expectOnlyTheBooksDocument(
+                page,
+                title,
+                'QBO hist Customer',
+                /^Invoice \S+$/,
+                12000
+            )
+        }
+    })
+
+    test('a paid QuickBooks bill and its payment are not open items in Books', async ({ page }) => {
+        await login(page)
+        await navigateToPackage(page, 'books')
+        // The label of a Books bill item in A/P Aging is "<kind label> <item_number>"
+        // (agingItemGroup, report_spec_helpers.go:384-387; the kind label of 'bill' is "Bill",
+        // report_sources.go:454; the number is be.number, payable_items.go:68).
+        await openBooksReport(page, 'A/P Aging')
+        await pickReportParty(page, 'vendors', 'QBO hist Vendor')
+        await expectOnlyTheBooksDocument(page, 'A/P Aging', 'QBO hist Vendor', /^Bill \S+$/, 8000)
+    })
 })
+
+// The open report holds the party's rows (so "no history item" means something), the one
+// open item is the document that Books holds, and no item is a history journal entry.
+async function expectOnlyTheBooksDocument(
+    page: Page,
+    title: string,
+    party: string,
+    itemLabel: RegExp,
+    openCents: number
+): Promise<void> {
+    const records = await reportCsvRecords(page)
+    const total = records[0].indexOf('Total')
+    if (total < 0) throw new Error(`${title}: no Total column in ${records[0].join(' | ')}`)
+    const cellsOf = (isWanted: (cell: string) => boolean) =>
+        records.filter(record => record.some(cell => isWanted(cell.trim())))
+
+    const partyRecords = cellsOf(cell => cell === party)
+    expect(partyRecords.length, `${title}: records of ${party}`).toBeGreaterThanOrEqual(1)
+    for (const record of partyRecords) {
+        expect(csvCents(record[total]), `${title}: Total of ${party}`).toBe(openCents)
+    }
+
+    const itemRecords = cellsOf(cell => itemLabel.test(cell))
+    expect(itemRecords.length, `${title}: open item records`).toBe(1)
+    expect(csvCents(itemRecords[0][total]), `${title}: Total of the open item`).toBe(openCents)
+
+    const historyItems = cellsOf(cell => cell.includes('Journal entry'))
+    expect(historyItems, `${title}: history items`).toHaveLength(0)
+}
 
 test.describe('qbo-cutover-import: run', () => {
     test('imports the QuickBooks files, and a second run imports nothing', async ({ page }) => {
