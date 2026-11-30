@@ -60,6 +60,10 @@ const (
 	ClearingBillsName     = "QuickBooks unpaid bills clearing"
 )
 
+// OpenBalanceProductName is the Service product of the line of an imported
+// open invoice. Its income account is the open invoices clearing account.
+const OpenBalanceProductName = "QuickBooks open balance"
+
 // KindIncomeExpenses is the write group of the income and expenses entry,
 // which is no file kind of its own.
 const KindIncomeExpenses = "income-expenses"
@@ -268,6 +272,10 @@ type Snapshot struct {
 	// HistoryAdjustments are the inventory adjustments that are not void and
 	// whose memo holds MemoHistoryMarker.
 	HistoryAdjustments []HistoryEntryRef `json:"history_adjustments"`
+	// HistoryInvoices and HistoryBills are the invoices and the bills that
+	// are not void and whose memo holds MemoHistoryMarker.
+	HistoryInvoices []HistoryEntryRef `json:"history_invoices"`
+	HistoryBills    []HistoryEntryRef `json:"history_bills"`
 }
 
 // PlanFile is the mapping of one uploaded file of a plan request.

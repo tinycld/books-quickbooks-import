@@ -1,0 +1,627 @@
+package qbo
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
+)
+
+// The open invoices and the unpaid bills of the plan: one Books document for
+// each open balance, and the A/R (A/P) line of the entry split.
+
+const (
+	testReceivable = "snapar000000001"
+	testPayable    = "snapap000000001"
+	testMarina     = "snapcust0000001"
+	testDock       = "snapcust0000002"
+	testShell      = "snapvend0000001"
+)
+
+// testOpenSnapshot is Books with the accounts of the balance cases, an A/R and
+// an A/P account, three customers and a vendor.
+func testOpenSnapshot() api.Snapshot {
+	snap := testBalanceSnapshot()
+	snap.Accounts = append(snap.Accounts,
+		api.SnapshotAccount{ID: testReceivable, FullName: "QBO case Receivable", Type: "accounts_receivable", DetailType: "accounts_receivable"},
+		api.SnapshotAccount{ID: testPayable, FullName: "QBO case Payable", Type: "accounts_payable", DetailType: "accounts_payable"})
+	snap.Customers = []api.SnapshotCustomer{
+		{ID: testMarina, DisplayName: "QBO case Marina"},
+		{ID: testDock, DisplayName: "Dock 4", Parent: testMarina},
+		{ID: "snapcust0000003", DisplayName: "QBO case Gone", Inactive: true},
+	}
+	snap.Vendors = []api.SnapshotVendor{{ID: testShell, DisplayName: "QBO case Shell"}}
+	return snap
+}
+
+// testOpenBlock is the rows of one transaction of testJournal: an Invoice
+// (QBO case Receivable to QBO case Sales), or a Bill (QBO case Van:Fuel to
+// QBO case Payable) when typ is "Bill".
+func testOpenBlock(id, date, typ, num, name, amount string) [][9]string {
+	if typ == "Bill" {
+		return [][9]string{
+			{id},
+			{"", date, typ, num, name, "", "QBO case Payable", "", amount},
+			{"", "", "", "", "", "", "QBO case Van:Fuel", amount, ""},
+			{"Total for " + id, "", "", "", "", "", "", amount, amount},
+		}
+	}
+	return [][9]string{
+		{id},
+		{"", date, typ, num, name, "", "QBO case Receivable", amount, ""},
+		{"", "", "", "", "", "", "QBO case Sales", "", amount},
+		{"Total for " + id, "", "", "", "", "", "", amount, amount},
+	}
+}
+
+// testOpenInvoices is an Open Invoices report in the layout of
+// testdrive-open-invoices.csv. A row with text only in its first cell is a
+// group row or a total row. Each data row is: "", date, type, num, term, due
+// date, open balance. Row i is file row i+6.
+func testOpenInvoices(t *testing.T, asOf string, rows ...[7]string) File {
+	t.Helper()
+	all := [][]string{
+		{"QBO case Pool Company"}, {"Open Invoices Report"}, {"As of " + asOf}, {""},
+		{"", "Date", "Transaction type", "Num", "Term", "Due date", "Open balance"},
+	}
+	for _, r := range rows {
+		all = append(all, r[:])
+	}
+	all = append(all, []string{"TOTAL", "", "", "", "", "", ""})
+	return testFile(t, api.KindOpenInvoices, "case-open-invoices.csv", testCSV(t, all...), nil)
+}
+
+// testUnpaidBills is an Unpaid Bills report in the layout of
+// testdrive-unpaid-bills.csv. Each data row is: "", date, type, num, due date,
+// past due, amount, open balance. Row i is file row i+6.
+func testUnpaidBills(t *testing.T, rows ...[8]string) File {
+	t.Helper()
+	all := [][]string{
+		{"QBO case Pool Company"}, {"Unpaid Bills Report"}, {"All Dates"}, {""},
+		{"", "Date", "Transaction type", "Num", "Due date", "Past due", "Amount", "Open balance"},
+	}
+	for _, r := range rows {
+		all = append(all, r[:])
+	}
+	all = append(all, []string{"TOTAL", "", "", "", "", "", "", ""})
+	return testFile(t, api.KindUnpaidBills, "case-unpaid-bills.csv", testCSV(t, all...), nil)
+}
+
+// testOpenDocs are the documents that the groups of a kind create, each with
+// its lines. parent is the field of a line that names its document.
+func testOpenDocs(t *testing.T, resp api.PlanResponse, kind, collection, parent string) []testAdjustment {
+	t.Helper()
+	var out []testAdjustment
+	for _, w := range testWrites(resp, kind) {
+		switch {
+		case w.Op != api.OpCreate:
+		case w.Collection == collection:
+			out = append(out, testAdjustment{id: w.ID, body: testBody(t, w)})
+		case len(out) > 0 && testBody(t, w)[parent] == out[len(out)-1].id:
+			out[len(out)-1].lines = append(out[len(out)-1].lines, testBody(t, w))
+		default:
+			t.Fatalf("a create of %s that is no line of the document before it", w.Collection)
+		}
+	}
+	return out
+}
+
+func testInvoices(t *testing.T, resp api.PlanResponse) []testAdjustment {
+	t.Helper()
+	return testOpenDocs(t, resp, api.KindOpenInvoices, "books_invoices", "invoice")
+}
+
+func testBills(t *testing.T, resp api.PlanResponse) []testAdjustment {
+	t.Helper()
+	return testOpenDocs(t, resp, api.KindUnpaidBills, "books_bills", "bill")
+}
+
+// testEntriesByID are the entries the plan creates, by QuickBooks' id.
+func testEntriesByID(t *testing.T, resp api.PlanResponse) map[string]testEntry {
+	t.Helper()
+	byID := map[string]testEntry{}
+	for _, e := range testHistoryEntries(t, resp) {
+		id, _, _, _ := historyTail(e.entry["memo"].(string))
+		byID[id] = e
+	}
+	return byID
+}
+
+// testOpenJournal is the Journal of the row cases.
+func testOpenJournal(t *testing.T) File {
+	t.Helper()
+	return testJournal(t, testBlocks(
+		testOpenBlock("5", "03/02/2026", "Invoice", "1001", "QBO case Marina:Dock 4", "75.00"), // row 7
+		testOpenBlock("6", "03/03/2026", "Bill", "", "QBO case Shell", "40.00"),                // row 11
+		testOpenBlock("7", "03/04/2026", "Invoice", "1002", "QBO case Marina", "100.00"),       // row 15
+		testOpenBlock("8", "03/05/2026", "Invoice", "1003", "QBO case Gone", "15.00"),          // row 19
+		testOpenBlock("9", "03/06/2026", "Invoice", "1004", "QBO case Marina", "20.00"),        // row 23
+	)...)
+}
+
+func TestPlanHistoryOpen_Rows(t *testing.T) {
+	invoices := testOpenInvoices(t, "November 29, 2026",
+		[7]string{"QBO case Marina"}, // row 6
+		[7]string{"", "03/04/2026", "Invoice", "1002", "Net 30", "04/03/2026", "30.00"}, // row 7: part paid
+		[7]string{"", "03/06/2026", "Invoice", "1004", "", "", "25.00"},                 // row 8: more than the transaction
+		[7]string{"", "03/07/2026", "Invoice", "1009", "", "", "5.00"},                  // row 9: not in the Journal
+		[7]string{"", "03/04/2026", "Payment", "", "", "", "-10.00"},                    // row 10
+		[7]string{"", "11/30/2026", "Invoice", "1010", "", "", "5.00"},                  // row 11: after the starting date
+		[7]string{"Dock 4"}, // row 12
+		[7]string{"", "03/02/2026", "Invoice", "1001", "Net 45", "", "75.00"},     // row 13
+		[7]string{"Total for Dock 4"},                                             // row 14
+		[7]string{"Total for QBO case Marina with sub-customers"},                 // row 15
+		[7]string{"QBO case Gone"},                                                // row 16
+		[7]string{"", "03/05/2026", "Invoice", "1003", "", "03/01/2026", "15.00"}, // row 17: an inactive customer
+		[7]string{"Total for QBO case Gone"},                                      // row 18
+	)
+	bills := testUnpaidBills(t,
+		[8]string{"QBO case Shell"}, // row 6
+		[8]string{"", "03/03/2026", "Bill", "", "04/02/2026", "", "40.00", "40.00"}, // row 7
+		[8]string{"Total for QBO case Shell"},                                       // row 8
+	)
+	resp := testPlanHistory(t, testOpenSnapshot(), testOpenJournal(t), invoices, bills)
+
+	k := testKind(t, resp, api.KindOpenInvoices)
+	if len(k.Rows) != 7 {
+		t.Fatalf("%d open invoices rows, want 7: %+v", len(k.Rows), k.Rows)
+	}
+	testStatus(t, k, 7, api.StatusReady, "")
+	testStatus(t, k, 8, api.StatusError, "Open balance 25.00 is above the Accounts receivable amount of the transaction, 20.00.")
+	testStatus(t, k, 9, api.StatusError, "The Journal has no transaction Invoice 1009 on 2026-03-07.")
+	testStatus(t, k, 10, api.StatusSkipped, reasonNotDocument)
+	testStatus(t, k, 11, api.StatusSkipped, reasonAfterStart)
+	testStatus(t, k, 13, api.StatusReady, "")
+	testStatus(t, k, 17, api.StatusError, "QBO case Gone is inactive in Books.")
+	if got := testRow(t, k, 7); got.Name != "Invoice 1002 · QBO case Marina" || got.Detail != "2026-03-04, open 30.00. Part paid in QuickBooks: 30.00 of 100.00 is open." {
+		t.Errorf("row 7: name %q, detail %q", got.Name, got.Detail)
+	}
+	if got := testRow(t, k, 13); got.Name != "Invoice 1001 · QBO case Marina:Dock 4" || got.Detail != "2026-03-02, open 75.00. Terms Net 45 not imported: Books has no such terms." {
+		t.Errorf("row 13: name %q, detail %q", got.Name, got.Detail)
+	}
+	b := testKind(t, resp, api.KindUnpaidBills)
+	testStatus(t, b, 7, api.StatusReady, "")
+
+	h := testKind(t, resp, api.KindHistory)
+	testStatus(t, h, 7, api.StatusReady, "")
+	testStatus(t, h, 11, api.StatusReady, "")
+	testStatus(t, h, 15, api.StatusReady, "")
+	testStatus(t, h, 19, api.StatusError, "Row 17 of the Open invoices file has an error.")
+	testStatus(t, h, 23, api.StatusError, "Row 8 of the Open invoices file has an error.")
+
+	// The Invoices side has Error rows, so it has the note; the Bills side has
+	// none, so it has no note.
+	if got := testHasNote(resp, fmt.Sprintf(noteClearingBalanceF, api.KindOpenInvoicesName, api.ClearingInvoicesName)); got != 1 {
+		t.Errorf("%d notes for the open invoices, want 1", got)
+	}
+	if got := testHasNote(resp, fmt.Sprintf(noteClearingBalanceF, api.KindUnpaidBillsName, api.ClearingBillsName)); got != 0 {
+		t.Errorf("%d notes for the unpaid bills, want 0", got)
+	}
+
+	invoiceClearing := testClearingID(t, resp, api.ClearingInvoicesName)
+	billClearing := testClearingID(t, resp, api.ClearingBillsName)
+	if invoiceClearing == "" || billClearing == "" {
+		t.Fatalf("clearing accounts %q and %q, want both made", invoiceClearing, billClearing)
+	}
+	// The product of the invoice lines, in a group of its own.
+	product := ""
+	for _, w := range testWrites(resp, api.KindProducts) {
+		p := testBody(t, w)
+		if p["name"] != api.OpenBalanceProductName || p["type"] != "service" || p["income_account"] != invoiceClearing || product != "" {
+			t.Errorf("a products write %v", p)
+		}
+		product = w.ID
+	}
+	if product == "" {
+		t.Fatal("the plan does not make the open balance product")
+	}
+
+	docs := testInvoices(t, resp)
+	if len(docs) != 2 {
+		t.Fatalf("%d invoices, want 2", len(docs))
+	}
+	// By day: Invoice 1001 (03/02), then Invoice 1002 (03/04).
+	if d := docs[0]; d.body["customer"] != testDock || d.body["date"] != "2026-03-02" || d.body["due_date"] != "2026-03-02" || d.body["terms"] != nil ||
+		d.body["memo"] != "QuickBooks Invoice 1001 [QB 5]" || d.body["status"] != "draft" {
+		t.Errorf("the invoice of 1001: %v", d.body)
+	}
+	if d := docs[1]; d.body["customer"] != testMarina || d.body["date"] != "2026-03-04" || d.body["due_date"] != "2026-04-03" || d.body["terms"] != "net_30" ||
+		d.body["memo"] != "QuickBooks Invoice 1002 [QB 7]" {
+		t.Errorf("the invoice of 1002: %v", d.body)
+	}
+	if len(docs[1].lines) != 1 {
+		t.Fatalf("the invoice of 1002 has %d lines, want 1", len(docs[1].lines))
+	}
+	if l := docs[1].lines[0]; l["kind"] != "item" || l["product"] != product || l["quantity"] != float64(1) || l["rate"] != float64(3000) || l["position"] != float64(1) || l["taxable"] != nil {
+		t.Errorf("the line of the invoice of 1002: %v", l)
+	}
+	billDocs := testBills(t, resp)
+	if len(billDocs) != 1 || len(billDocs[0].lines) != 1 {
+		t.Fatalf("bills: %+v, want one with one line", billDocs)
+	}
+	if d := billDocs[0]; d.body["vendor"] != testShell || d.body["date"] != "2026-03-03" || d.body["due_date"] != "2026-04-02" || d.body["ref_no"] != nil ||
+		d.body["memo"] != "QuickBooks Bill [QB 6]" || d.body["status"] != "draft" {
+		t.Errorf("the bill: %v", d.body)
+	}
+	if l := billDocs[0].lines[0]; l["kind"] != "account" || l["account"] != billClearing || l["amount"] != float64(4000) || l["position"] != float64(1) {
+		t.Errorf("the line of the bill: %v", l)
+	}
+	for kind, want := range map[string]int{api.KindOpenInvoices: 2, api.KindUnpaidBills: 1} {
+		posts := testPosts(resp, kind)
+		if len(posts) != want {
+			t.Errorf("%s: %d posts, want %d", kind, len(posts), want)
+		}
+		for _, post := range posts {
+			if !strings.HasSuffix(post, " "+postedBody) {
+				t.Errorf("%s: post %q", kind, post)
+			}
+		}
+	}
+
+	// The entries: the open balance is on the clearing account.
+	byID := testEntriesByID(t, resp)
+	if len(byID) != 3 {
+		t.Fatalf("%d entries, want 3 (transactions 5, 6, 7)", len(byID))
+	}
+	if e := byID["5"]; e.entry["memo"] != "QuickBooks Invoice 1001 · QBO case Marina:Dock 4 [QB 5 open]" || len(e.lines) != 2 ||
+		e.lines[0]["account"] != invoiceClearing || e.lines[0]["debit"] != float64(7500) || e.lines[0]["customer"] != nil {
+		t.Errorf("the entry of Invoice 1001: %v %v", e.entry, e.lines)
+	}
+	if e := byID["6"]; e.entry["memo"] != "QuickBooks Bill · QBO case Shell [QB 6 open]" || len(e.lines) != 2 ||
+		e.lines[0]["account"] != billClearing || e.lines[0]["credit"] != float64(4000) || e.lines[0]["vendor"] != nil {
+		t.Errorf("the entry of the bill: %v %v", e.entry, e.lines)
+	}
+	// Part paid: the paid part stays on A/R with the customer, and the open
+	// part is the line after it.
+	e := byID["7"]
+	if len(e.lines) != 3 {
+		t.Fatalf("the entry of Invoice 1002 has %d lines, want 3: %v", len(e.lines), e.lines)
+	}
+	if l := e.lines[0]; l["account"] != testReceivable || l["debit"] != float64(7000) || l["customer"] != testMarina || l["position"] != float64(1) {
+		t.Errorf("the A/R line of Invoice 1002: %v", l)
+	}
+	if l := e.lines[1]; l["account"] != invoiceClearing || l["debit"] != float64(3000) || l["customer"] != nil || l["position"] != float64(2) {
+		t.Errorf("the clearing line of Invoice 1002: %v", l)
+	}
+	if l := e.lines[2]; l["account"] != "snapsales000001" || l["credit"] != float64(10000) {
+		t.Errorf("the income line of Invoice 1002: %v", l)
+	}
+
+	// The groups: the clearing accounts, then the product, then the documents.
+	first := map[string]int{}
+	for i, g := range resp.Writes {
+		for _, w := range g.Writes {
+			if _, seen := first[w.ID]; !seen {
+				first[w.ID] = i
+			}
+		}
+	}
+	if !(first[invoiceClearing] < first[product] && first[product] < first[docs[0].id]) {
+		t.Errorf("groups: clearing account %d, product %d, first invoice %d", first[invoiceClearing], first[product], first[docs[0].id])
+	}
+	for _, total := range resp.RunTotals {
+		if (total.Kind == api.KindOpenInvoices && total.Rows != 2) || (total.Kind == api.KindUnpaidBills && total.Rows != 1) {
+			t.Errorf("run total %+v", total)
+		}
+	}
+}
+
+func TestPlanHistoryOpen_AnEarlierRun(t *testing.T) {
+	invoices := testOpenInvoices(t, "November 29, 2026",
+		[7]string{"QBO case Marina"},                                    // row 6
+		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "30.00"}, // row 7
+		[7]string{"Dock 4"},                                             // row 8
+		[7]string{"", "03/02/2026", "Invoice", "1001", "", "", "75.00"}, // row 9
+		[7]string{"Total for Dock 4"},                                   // row 10
+		[7]string{"Total for QBO case Marina with sub-customers"},       // row 11
+	)
+	bills := testUnpaidBills(t,
+		[8]string{"QBO case Shell"},                                       // row 6
+		[8]string{"", "03/03/2026", "Bill", "", "", "", "40.00", "40.00"}, // row 7
+		[8]string{"Total for QBO case Shell"},                             // row 8
+	)
+	snap := testOpenSnapshot()
+	snap.Accounts = append(snap.Accounts,
+		api.SnapshotAccount{ID: "snapclear000002", FullName: api.ClearingInvoicesName, Type: "income", DetailType: "other_primary_income"},
+		api.SnapshotAccount{ID: "snapclear000003", FullName: api.ClearingBillsName, Type: "expense", DetailType: "other_business_expenses"})
+	snap.Products = []api.SnapshotProduct{{ID: "snapopenprod001", Name: api.OpenBalanceProductName, Type: "service"}}
+	snap.HistoryEntries = []api.HistoryEntryRef{
+		{ID: "snapentry000005", Number: "JE-5", Memo: "QuickBooks Invoice 1001 [QB 5 open]", Status: "posted"},
+		{ID: "snapentry000006", Number: "JE-6", Memo: "QuickBooks Bill [QB 6 open]", Status: "posted"},
+		// The entry of Invoice 1002 came in without the open flag.
+		{ID: "snapentry000007", Number: "JE-7", Memo: "QuickBooks Invoice 1002 [QB 7]", Status: "posted"},
+	}
+	snap.HistoryInvoices = []api.HistoryEntryRef{{ID: "snapinvoice0001", Memo: "QuickBooks Invoice 1001 [QB 5]", Status: "draft"}}
+	snap.HistoryBills = []api.HistoryEntryRef{{ID: "snapbill0000001", Number: "1001", Memo: "QuickBooks Bill [QB 6]", Status: "posted"}}
+	resp := testPlanHistory(t, snap, testOpenJournal(t), invoices, bills)
+
+	k := testKind(t, resp, api.KindOpenInvoices)
+	testStatus(t, k, 7, api.StatusError, "The transaction Invoice 1002 · QBO case Marina has an error in the Journal: Void the entry JE-7 in Books, then import again.")
+	testStatus(t, k, 9, api.StatusReady, "")
+	if got := testRow(t, k, 9).Detail; !strings.HasSuffix(got, detailOpenEarlierRun) {
+		t.Errorf("row 9: detail %q", got)
+	}
+	testStatus(t, testKind(t, resp, api.KindUnpaidBills), 7, api.StatusSkipped, reasonExists)
+	if got := len(testInvoices(t, resp)) + len(testBills(t, resp)); got != 0 {
+		t.Errorf("%d documents created, want none", got)
+	}
+	if posts := testPosts(resp, api.KindOpenInvoices); len(posts) != 1 || posts[0] != "snapinvoice0001 "+postedBody {
+		t.Errorf("posts: %q, want the draft of the earlier run", posts)
+	}
+	if got := len(testWrites(resp, api.KindProducts)) + len(testWrites(resp, api.KindAccounts)); got != 0 {
+		t.Errorf("%d writes of accounts and products, want none: Books has them", got)
+	}
+}
+
+func TestPlanHistoryOpen_TwoBillsWithOneKey(t *testing.T) {
+	journal := testJournal(t, testBlocks(
+		testOpenBlock("1", "03/03/2026", "Bill", "", "QBO case Shell", "2,000.00"), // row 7: paid
+		testOpenBlock("2", "03/03/2026", "Bill", "", "QBO case Shell", "40.00"),    // row 11: unpaid
+	)...)
+	rows := [][8]string{
+		{"QBO case Shell"},
+		{"", "03/03/2026", "Bill", "", "", "", "40.00", "40.00"}, // row 7
+		{"Total for QBO case Shell"},
+	}
+	resp := testPlanHistory(t, testOpenSnapshot(), journal, testUnpaidBills(t, rows...))
+	docs := testBills(t, resp)
+	if len(docs) != 1 || docs[0].body["memo"] != "QuickBooks Bill [QB 2]" {
+		t.Fatalf("bills: %+v, want the one of transaction 2", docs)
+	}
+	byID := testEntriesByID(t, resp)
+	if _, open, _, _ := historyTail(byID["1"].entry["memo"].(string)); open {
+		t.Errorf("the entry of transaction 1 has the open flag: %v", byID["1"].entry)
+	}
+	// Without the Amount column the row takes the first transaction of the key.
+	bills := testUnpaidBills(t, rows...)
+	bills.Mapping["amount"] = -1
+	resp = testPlanHistory(t, testOpenSnapshot(), journal, bills)
+	docs = testBills(t, resp)
+	if len(docs) != 1 || docs[0].body["memo"] != "QuickBooks Bill [QB 1]" {
+		t.Fatalf("bills without the Amount column: %+v, want the one of transaction 1", docs)
+	}
+	if got := testRow(t, testKind(t, resp, api.KindUnpaidBills), 7).Detail; !strings.Contains(got, "Part paid in QuickBooks: 40.00 of 2,000.00 is open.") {
+		t.Errorf("row 7: detail %q", got)
+	}
+}
+
+func TestPlanHistoryOpen_TheFileRules(t *testing.T) {
+	journal := testOpenJournal(t)
+	row := [7]string{"", "03/04/2026", "Invoice", "1002", "", "", "30.00"}
+	// The report is as of another day: each row is an Error, and the entry
+	// comes in whole.
+	resp := testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 30, 2026", [7]string{"QBO case Marina"}, row))
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, fmt.Sprintf(msgAsOfF, "2026-11-30", testDate))
+	testStatus(t, testKind(t, resp, api.KindHistory), 15, api.StatusReady, "")
+	if e := testEntriesByID(t, resp)["7"]; e.entry["memo"] != "QuickBooks Invoice 1002 · QBO case Marina [QB 7]" || len(e.lines) != 2 {
+		t.Errorf("the entry of Invoice 1002: %v %v", e.entry, e.lines)
+	}
+	cases := []struct {
+		name   string
+		group  string
+		row    [7]string
+		reason string
+	}{
+		{"no group", "", row, msgOpenNoCustomer},
+		{"a customer Books does not have", "QBO case Stranger", row, "No customer named QBO case Stranger."},
+		{"no date", "QBO case Marina", [7]string{"", "", "Invoice", "1002", "", "", "30.00"}, msgStockNoDate},
+		{"an open balance that is no amount", "QBO case Marina", [7]string{"", "03/04/2026", "Invoice", "1002", "", "", "thirty"}, msgOpenAmount},
+		{"an open balance of 0", "QBO case Marina", [7]string{"", "03/04/2026", "Invoice", "1002", "", "", "0.00"}, msgOpenNotAboveZero},
+		{"a due date that is no date", "QBO case Marina", [7]string{"", "03/04/2026", "Invoice", "1002", "", "soon", "30.00"}, `The due date "soon" is not a date in the format M/D/YYYY.`},
+	}
+	// Each case file has a second row with a date, so that Inspect finds the
+	// date format of the file also when the case row has no date.
+	other := [7]string{"", "03/05/2026", "Payment", "", "", "", "-1.00"}
+	for _, c := range cases {
+		rows, number := [][7]string{c.row, other}, 6
+		if c.group != "" {
+			rows, number = [][7]string{{c.group}, c.row, other}, 7
+		}
+		resp := testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 29, 2026", rows...))
+		k := testKind(t, resp, api.KindOpenInvoices)
+		if got := testRow(t, k, number); len(k.Rows) != 2 || got.Status != api.StatusError || got.Reason != c.reason {
+			t.Errorf("%s: rows %+v; want row %d an Error %q", c.name, k.Rows, number, c.reason)
+		}
+		if got := len(testInvoices(t, resp)); got != 0 {
+			t.Errorf("%s: %d invoices", c.name, got)
+		}
+	}
+	// The books are closed through the day of the invoice, and Books holds its
+	// entry: the row is an Error and the entry stays.
+	snap := testOpenSnapshot()
+	snap.CloseDate = "2026-03-04"
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000007", Number: "JE-7", Memo: "QuickBooks Invoice 1002 [QB 7 open]", Status: "posted"}}
+	resp = testPlanHistory(t, snap, journal, testOpenInvoices(t, "November 29, 2026", [7]string{"QBO case Marina"}, row))
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, fmt.Sprintf(msgClosedF, "2026-03-04"))
+	testStatus(t, testKind(t, resp, api.KindHistory), 15, api.StatusSkipped, reasonExists)
+	// A due date before the date is not written.
+	early := [7]string{"", "03/04/2026", "Invoice", "1002", "", "03/01/2026", "30.00"}
+	resp = testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 29, 2026", [7]string{"QBO case Marina"}, early))
+	if docs := testInvoices(t, resp); len(docs) != 1 || docs[0].body["due_date"] != "2026-03-04" {
+		t.Errorf("an invoice with a due date before its date: %+v", docs)
+	}
+	if got := testRow(t, testKind(t, resp, api.KindOpenInvoices), 7).Detail; !strings.Contains(got, "Due date 2026-03-01 is before the date: the document is due on its date.") {
+		t.Errorf("row 7: detail %q", got)
+	}
+}
+
+func TestPlanHistoryOpen_AProductThatCannotBeUsed(t *testing.T) {
+	snap := testOpenSnapshot()
+	snap.Products = []api.SnapshotProduct{{ID: "snapopenprod001", Name: api.OpenBalanceProductName, Type: "inventory"}}
+	invoices := testOpenInvoices(t, "November 29, 2026",
+		[7]string{"QBO case Marina"},
+		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "30.00"})
+	resp := testPlanHistory(t, snap, testOpenJournal(t), invoices)
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, msgOpenProductType)
+	testStatus(t, testKind(t, resp, api.KindHistory), 15, api.StatusError, "Row 7 of the Open invoices file has an error.")
+	// A Service that is inactive.
+	snap.Products = []api.SnapshotProduct{{ID: "snapopenprod001", Name: api.OpenBalanceProductName, Type: typeService, Inactive: true}}
+	resp = testPlanHistory(t, snap, testOpenJournal(t), invoices)
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, "QuickBooks open balance is inactive in Books.")
+	if got := len(testInvoices(t, resp)); got != 0 {
+		t.Errorf("%d invoices on an inactive product", got)
+	}
+}
+
+// A Num over 40 characters is not written to ref_no; a shorter one is.
+func TestPlanHistoryOpen_TheNumOfABill(t *testing.T) {
+	long := strings.Repeat("7", 41)
+	journal := testJournal(t, testBlocks(
+		testOpenBlock("1", "03/03/2026", "Bill", "B-55", "QBO case Shell", "40.00"),
+		testOpenBlock("2", "03/04/2026", "Bill", long, "QBO case Shell", "60.00"),
+	)...)
+	bills := testUnpaidBills(t,
+		[8]string{"QBO case Shell"},
+		[8]string{"", "03/03/2026", "Bill", "B-55", "", "", "40.00", "40.00"}, // row 7
+		[8]string{"", "03/04/2026", "Bill", long, "", "", "60.00", "60.00"})   // row 8
+	resp := testPlanHistory(t, testOpenSnapshot(), journal, bills)
+	docs := testBills(t, resp)
+	if len(docs) != 2 || docs[0].body["ref_no"] != "B-55" || docs[1].body["ref_no"] != nil {
+		t.Fatalf("bills %+v; want ref_no B-55 on the first and none on the second", docs)
+	}
+	k := testKind(t, resp, api.KindUnpaidBills)
+	if got := testRow(t, k, 8); got.Status != api.StatusReady || !strings.Contains(got.Detail, detailRefNo) {
+		t.Errorf("row 8: %+v, want Ready with the detail %q", got, detailRefNo)
+	}
+	if got := testRow(t, k, 7).Detail; strings.Contains(got, detailRefNo) {
+		t.Errorf("row 7: detail %q", got)
+	}
+}
+
+// An account of Books with the name of a clearing account that is inactive:
+// the rows that need it are Errors.
+func TestPlanHistoryOpen_AClearingAccountThatCannotBeUsed(t *testing.T) {
+	snap := testOpenSnapshot()
+	snap.Accounts = append(snap.Accounts, api.SnapshotAccount{
+		ID: "snapclearing001", FullName: clearingDetails[clearingBills].name, Type: "expense", Inactive: true,
+	})
+	journal := testJournal(t, testOpenBlock("1", "03/03/2026", "Bill", "B-55", "QBO case Shell", "40.00")...)
+	bills := testUnpaidBills(t,
+		[8]string{"QBO case Shell"},
+		[8]string{"", "03/03/2026", "Bill", "B-55", "", "", "40.00", "40.00"})
+	resp := testPlanHistory(t, snap, journal, bills)
+	if got := testRow(t, testKind(t, resp, api.KindUnpaidBills), 7); got.Status != api.StatusError || got.Reason == "" {
+		t.Errorf("row 7: %+v, want an Error with the reason of the account", got)
+	}
+	if got := len(testBills(t, resp)); got != 0 {
+		t.Errorf("%d bills on a clearing account that is inactive", got)
+	}
+}
+
+// An entry of 1000 lines whose A/R line is split in part has 1001 lines.
+func TestPlanHistoryOpen_ASplitOverTheLinesBound(t *testing.T) {
+	block := [][9]string{
+		{"1"},
+		{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "QBO case Receivable", "9.99", ""},
+	}
+	for i := 0; i < 999; i++ {
+		block = append(block, [9]string{"", "", "", "", "", "", "QBO case Sales", "", "0.01"})
+	}
+	block = append(block, [9]string{"Total for 1", "", "", "", "", "", "", "9.99", "9.99"})
+	invoices := testOpenInvoices(t, "November 29, 2026",
+		[7]string{"QBO case Marina"},
+		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "5.00"})
+	resp := testPlanHistory(t, testOpenSnapshot(), testJournal(t, block...), invoices)
+	lines := "Books takes at most 1,000 lines in one entry; the transaction has 1001."
+	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusError, lines)
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, "The transaction Invoice 1002 · QBO case Marina has an error in the Journal: "+lines)
+	if len(resp.Writes) != 0 {
+		t.Errorf("%d groups, want none", len(resp.Writes))
+	}
+}
+
+// Spec 5.4: each side that has an Error row says that its clearing account can
+// have a balance until the rows come in.
+func TestPlanHistoryOpen_ANoteForErrorRows(t *testing.T) {
+	invoices := testOpenInvoices(t, "November 29, 2026",
+		[7]string{"QBO case Marina"},
+		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "thirty"})
+	bills := testUnpaidBills(t,
+		[8]string{"QBO case Shell"},
+		[8]string{"", "03/03/2026", "Bill", "", "", "", "40.00", "forty"})
+	resp := testPlanHistory(t, testOpenSnapshot(), testOpenJournal(t), invoices, bills)
+	sides := []struct{ kind, label, account string }{
+		{api.KindOpenInvoices, api.KindOpenInvoicesName, api.ClearingInvoicesName},
+		{api.KindUnpaidBills, api.KindUnpaidBillsName, api.ClearingBillsName},
+	}
+	for _, s := range sides {
+		if got := testKind(t, resp, s.kind).Errors; got != 1 {
+			t.Errorf("%s: %d Errors, want 1", s.kind, got)
+		}
+		if got := testHasNote(resp, fmt.Sprintf(noteClearingBalanceF, s.label, s.account)); got != 1 {
+			t.Errorf("%s: %d notes, want 1", s.kind, got)
+		}
+	}
+}
+
+// The real set. The numbers are from the files: 20 Invoice rows of 5,281.52
+// and 5 Bill rows of 1,602.67; Invoice 1021 has 239.00 open of 459.00; the two
+// bills of Whitcombe Assurance Groups share a key (QuickBooks ids 1 and 19) and
+// the unpaid one is id 19; Invoice 1035 (id 119) and the bill of Kessler
+// Timber (id 126) move stock too.
+func TestPlanHistoryOpen_TheRealSet(t *testing.T) {
+	resp := testPlanHistory(t, api.Snapshot{}, append(testHistorySet(t),
+		testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"),
+		testRealFile(t, api.KindOpenInvoices, "testdrive-open-invoices.csv"),
+		testRealFile(t, api.KindUnpaidBills, "testdrive-unpaid-bills.csv"))...)
+	for kind, rows := range map[string]int{api.KindOpenInvoices: 20, api.KindUnpaidBills: 5, api.KindInventoryHistory: 16} {
+		k := testKind(t, resp, kind)
+		if got := testCounts(k); len(k.Rows) != rows || got["ready: "] != rows {
+			t.Fatalf("%s: %d rows: %v; want %d Ready", kind, len(k.Rows), got, rows)
+		}
+	}
+	if got := testCounts(testKind(t, resp, api.KindHistory)); got["ready: "] != 126 {
+		t.Fatalf("history rows: %v; want 126 Ready", got)
+	}
+	if bal := testKind(t, resp, api.KindBalances); bal.Errors != 0 {
+		t.Errorf("the Trial Balance check has %d Errors", bal.Errors)
+	}
+	if got := testRow(t, testKind(t, resp, api.KindOpenInvoices), 7).Detail; !strings.Contains(got, "Part paid in QuickBooks: 239.00 of 459.00 is open.") {
+		t.Errorf("Invoice 1021: detail %q", got)
+	}
+	invoiceClearing := testClearingID(t, resp, api.ClearingInvoicesName)
+	billClearing := testClearingID(t, resp, api.ClearingBillsName)
+	var rates, amounts float64
+	for _, d := range testInvoices(t, resp) {
+		rates += d.lines[0]["rate"].(float64)
+	}
+	memos := map[string]bool{}
+	for _, d := range testBills(t, resp) {
+		amounts += d.lines[0]["amount"].(float64)
+		memos[d.body["memo"].(string)] = true
+	}
+	if rates != 528152 || amounts != 160267 {
+		t.Errorf("the invoices add up to %v and the bills to %v; want 528152 and 160267", rates, amounts)
+	}
+	if !memos["QuickBooks Bill [QB 19]"] || memos["QuickBooks Bill [QB 1]"] {
+		t.Errorf("bill memos %v: the bill of Whitcombe Assurance Groups is transaction 19", memos)
+	}
+	// The entries: the clearing lines hold the same amounts, on the other side.
+	flagged, both := 0, 0
+	var debits, credits float64
+	for _, e := range testHistoryEntries(t, resp) {
+		_, open, stock, _ := historyTail(e.entry["memo"].(string))
+		if open {
+			flagged++
+		}
+		if open && stock {
+			both++
+		}
+		for _, line := range e.lines {
+			switch line["account"] {
+			case invoiceClearing:
+				debits += line["debit"].(float64)
+			case billClearing:
+				credits += line["credit"].(float64)
+			}
+		}
+	}
+	if flagged != 25 || debits != 528152 || credits != 160267 {
+		t.Errorf("%d entries with the open flag, %v on the invoices clearing account and %v on the bills clearing account", flagged, debits, credits)
+	}
+	// Invoices 1035, 1036, 1037 and the bill of Kessler Timber.
+	if both != 4 {
+		t.Errorf("%d entries with both flags, want 4", both)
+	}
+}

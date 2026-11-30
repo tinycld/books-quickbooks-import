@@ -1,0 +1,514 @@
+package qbo
+
+import (
+	"fmt"
+	"strings"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
+)
+
+// The open invoices and the unpaid bills (the full history design, section
+// 7): each row of type Invoice (Bill) becomes one posted Books document for
+// its open balance. The document posts the open balance to A/R (A/P), so the
+// journal entry of the same transaction posts that part of its A/R (A/P) line
+// to a clearing account.
+
+// maxRefNoLength is the Books bound of a bill's ref_no
+// (../books/pb-migrations, books_bills).
+const maxRefNoLength = 40
+
+const (
+	reasonNotDocument    = "Books brings only invoices and bills as documents"
+	msgOpenNoCustomer    = "The row is under no customer."
+	msgOpenNoVendor      = "The row is under no vendor."
+	msgOpenAmount        = "Open balance is not an amount."
+	msgOpenNotAboveZero  = "Open balance is not above 0."
+	msgOpenDueF          = "The due date %q is not a date in the format %s."
+	msgOpenOverF         = "Open balance %s is above the %s amount of the transaction, %s."
+	msgOpenProductType   = "QuickBooks open balance is not a Service in Books."
+	msgEntryOpenF        = "Row %d of the %s file has an error."
+	detailOpenF          = "%s, open %s."
+	detailPartPaidF      = "Part paid in QuickBooks: %s of %s is open."
+	detailDueBeforeF     = "Due date %s is before the date: the document is due on its date."
+	detailRefNo          = "Num not imported: it is over 40 characters."
+	detailOpenEarlierRun = "Written by an earlier run: the document is posted now."
+	openLineDescription  = "Open balance in QuickBooks"
+	typeService          = "service"
+)
+
+// openSide is what differs between the Open Invoices and the Unpaid Bills.
+type openSide struct {
+	kind, fileName string
+	// typ is the Transaction type of a row that becomes a document.
+	typ string
+	// accountType is the Books type of the account whose line is split, and
+	// accountLabel its name in a text.
+	accountType, accountLabel string
+	// clearing is the kind of the clearing account; clearingName its name.
+	clearing, clearingName string
+	// lineParent is the field of a line that names its document.
+	collection, lineCollection, lineParent string
+	noParty, noPartyF                      string
+}
+
+var (
+	openInvoicesSide = &openSide{
+		kind: api.KindOpenInvoices, fileName: api.KindOpenInvoicesName, typ: "Invoice",
+		accountType: "accounts_receivable", accountLabel: "Accounts receivable",
+		clearing: clearingInvoices, clearingName: api.ClearingInvoicesName,
+		collection: "books_invoices", lineCollection: "books_invoice_lines", lineParent: "invoice",
+		noParty: msgOpenNoCustomer, noPartyF: msgNoCustomerF,
+	}
+	unpaidBillsSide = &openSide{
+		kind: api.KindUnpaidBills, fileName: api.KindUnpaidBillsName, typ: "Bill",
+		accountType: "accounts_payable", accountLabel: "Accounts payable",
+		clearing: clearingBills, clearingName: api.ClearingBillsName,
+		collection: "books_bills", lineCollection: "books_bill_lines", lineParent: "bill",
+		noParty: msgOpenNoVendor, noPartyF: msgNoVendorF,
+	}
+	openSides = []*openSide{openInvoicesSide, unpaidBillsSide}
+)
+
+// signed is the amount of a line on the side's account: a debit of A/R, a
+// credit of A/P.
+func (side *openSide) signed(line historyEntryLine) int64 {
+	if side == openInvoicesSide {
+		return line.Debit - line.Credit
+	}
+	return line.Credit - line.Debit
+}
+
+// setAmount gives a line the amount on the side of the side's account.
+func (side *openSide) setAmount(line *historyEntryLine, amount int64) {
+	if side == openInvoicesSide {
+		line.Debit, line.Credit = amount, 0
+		return
+	}
+	line.Debit, line.Credit = 0, amount
+}
+
+// amountOf is the A/R (A/P) amount of the lines.
+func (side *openSide) amountOf(lines []historyEntryLine) int64 {
+	var total int64
+	for _, line := range lines {
+		if line.account.typ == side.accountType {
+			total += side.signed(line)
+		}
+	}
+	return total
+}
+
+// openRow is one row of the Open Invoices or the Unpaid Bills.
+type openRow struct {
+	side *openSide
+	row  Row
+	// name is the name of the row in the review; title is "Invoice 1021".
+	name, title string
+	day, number string
+	// party is the customer or vendor text of the row's groups, and partyID
+	// its Books record.
+	party, partyID    string
+	due, terms, refNo string
+	// open is the Open balance in cents. amount is the Amount of the row, when
+	// the file has the column and the cell is an amount.
+	open, amount int64
+	hasAmount    bool
+	// entry is the Journal transaction of the row.
+	entry *historyEntry
+	// status is "" until the plan knows what it does with the row.
+	status, reason string
+	details        []string
+	// draft is the id of the draft an earlier run wrote.
+	draft string
+}
+
+// fail makes a row that is still open an Error. It answers whether the row
+// changed.
+func (o *openRow) fail(reason string) bool {
+	if o.status != "" {
+		return false
+	}
+	o.status, o.reason = api.StatusError, reason
+	return true
+}
+
+// historyOpen is the Open Invoices and the Unpaid Bills of a run.
+type historyOpen struct {
+	// rows are the rows of the invoices file, then those of the bills file.
+	rows []*openRow
+	// product is the id of the "QuickBooks open balance" product, once an
+	// invoice of the plan names it; productWrite is its create when the plan
+	// makes it.
+	product      string
+	productWrite *api.RecordWrite
+}
+
+// matchHistoryOpen reads the Open Invoices and the Unpaid Bills, matches each
+// row to its Journal transaction, and splits the A/R (A/P) line of the
+// transaction. It runs before settleHistory, which reads the open flag of an
+// entry.
+func matchHistoryOpen(r *run) *historyOpen {
+	h := &historyOpen{}
+	byKey := historyByKey(r)
+	used := map[*historyEntry]bool{}
+	for _, side := range openSides {
+		s, ok := r.sheets[side.kind]
+		if !ok {
+			continue
+		}
+		asOf := ""
+		if day := s.table.AsOf; day != "" && day != r.req.Date {
+			asOf = fmt.Sprintf(msgAsOfF, day, r.req.Date)
+		}
+		for _, row := range s.table.Rows {
+			o := readOpenRow(r, side, s, row)
+			h.rows = append(h.rows, o)
+			if asOf != "" {
+				o.status, o.reason = api.StatusError, asOf
+				continue
+			}
+			if o.status == api.StatusSkipped || o.day == "" {
+				continue
+			}
+			o.entry = takeOpenEntry(byKey[historyKey(o.day, side.typ, o.number, o.party)], used, o)
+			h.match(r, o)
+		}
+	}
+	return h
+}
+
+// readOpenRow reads the cells of one row. A row of another type, and a row
+// after the starting date, are Skipped, whatever their other cells hold.
+func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
+	o := &openRow{side: side, row: row, party: strings.Join(row.Group, ":")}
+	typ := strings.TrimSpace(s.cell(row, "type"))
+	o.number = strings.TrimSpace(s.cell(row, "number"))
+	o.title = historyTitle(typ, o.number)
+	o.name = historyRowName(s, row)
+	if o.party != "" {
+		o.name += " · " + o.party
+	}
+	if Fold(typ) != Fold(side.typ) {
+		o.status, o.reason = api.StatusSkipped, reasonNotDocument
+		return o
+	}
+	var problems []string
+	if text := strings.TrimSpace(s.cell(row, "date")); text == "" {
+		problems = append(problems, msgStockNoDate)
+	} else if day, ok := ParseDay(text, s.file.DateFormat); ok {
+		o.day = day
+	} else {
+		problems = append(problems, fmt.Sprintf(msgStockDateF, text, s.file.DateFormat))
+	}
+	if o.day != "" && o.day > r.req.Date {
+		o.status, o.reason = api.StatusSkipped, reasonAfterStart
+		return o
+	}
+	byName, inactive := r.customers, r.inactiveCustomers
+	if side == unpaidBillsSide {
+		byName, inactive = r.vendors, r.inactiveVendors
+	}
+	id, found := byName[Fold(o.party)]
+	switch {
+	case o.party == "":
+		problems = append(problems, side.noParty)
+	case !found:
+		problems = append(problems, fmt.Sprintf(side.noPartyF, o.party))
+	case inactive[id]:
+		problems = append(problems, fmt.Sprintf(msgInactiveF, o.party))
+	default:
+		o.partyID = id
+	}
+	open, ok := ParseCents(strings.TrimSpace(s.cell(row, "open_balance")))
+	switch {
+	case !ok:
+		problems = append(problems, msgOpenAmount)
+	case open <= 0:
+		problems = append(problems, msgOpenNotAboveZero)
+	default:
+		o.open = open
+	}
+	if text := strings.TrimSpace(s.cell(row, "amount")); text != "" {
+		o.amount, o.hasAmount = ParseCents(text)
+	}
+	o.due = o.day
+	if text := strings.TrimSpace(s.cell(row, "due_date")); text != "" {
+		due, ok := ParseDay(text, s.file.DateFormat)
+		switch {
+		case !ok:
+			problems = append(problems, fmt.Sprintf(msgOpenDueF, text, s.file.DateFormat))
+		case o.day != "" && due < o.day:
+			o.details = append(o.details, fmt.Sprintf(detailDueBeforeF, due))
+		default:
+			o.due = due
+		}
+	}
+	if terms := strings.TrimSpace(s.cell(row, "terms")); terms != "" {
+		if key, ok := termsOf[Fold(terms)]; ok {
+			o.terms = key
+		} else {
+			o.details = append(o.details, fmt.Sprintf(detailTermsF, terms))
+		}
+	}
+	if side == unpaidBillsSide && o.number != "" {
+		if tooLong(o.number, maxRefNoLength) {
+			o.details = append(o.details, detailRefNo)
+		} else {
+			o.refNo = o.number
+		}
+	}
+	if len(problems) > 0 {
+		o.fail(problems[0])
+	}
+	return o
+}
+
+// takeOpenEntry answers the Journal transaction of a row and marks it used:
+// the first unused one of the key whose A/R (A/P) amount is the Amount of the
+// row, else the first unused one. It answers nil when the key has none left.
+func takeOpenEntry(entries []*historyEntry, used map[*historyEntry]bool, o *openRow) *historyEntry {
+	var first *historyEntry
+	for _, e := range entries {
+		if used[e] {
+			continue
+		}
+		if !o.hasAmount || o.side.amountOf(e.Lines) == o.amount {
+			used[e] = true
+			return e
+		}
+		if first == nil {
+			first = e
+		}
+	}
+	if first != nil {
+		used[first] = true
+	}
+	return first
+}
+
+// match applies the rules that need the Journal transaction of a row, and
+// splits the A/R (A/P) lines of the transaction: the open balance goes to the
+// clearing account, and the paid part stays.
+func (h *historyOpen) match(r *run, o *openRow) {
+	e := o.entry
+	switch {
+	case e == nil:
+		o.fail(fmt.Sprintf(msgStockNoBlockF, o.title, o.day))
+		return
+	case o.status != "" || e.status == api.StatusError:
+		// spread carries the Error between the row and the transaction.
+		return
+	}
+	side := o.side
+	total := side.amountOf(e.Lines)
+	if o.open > total {
+		o.fail(fmt.Sprintf(msgOpenOverF, centsText(o.open), side.accountLabel, centsText(total)))
+		return
+	}
+	clearing, problem := r.clearingAccount(side.clearing)
+	if problem == "" && side == openInvoicesSide {
+		problem = openProductProblem(r)
+	}
+	if problem != "" {
+		o.fail(problem)
+		return
+	}
+	// remaining ends at 0: amountOf nets the lines, so the debit (credit)
+	// lines alone hold total or more, and o.open is not above total.
+	remaining := o.open
+	out := make([]historyEntryLine, 0, len(e.Out)+1)
+	for _, line := range e.Out {
+		amount := side.signed(line)
+		if remaining == 0 || line.account.typ != side.accountType || amount <= 0 {
+			out = append(out, line)
+			continue
+		}
+		take := min(amount, remaining)
+		remaining -= take
+		moved := line
+		moved.account, moved.customer, moved.vendor = clearing, "", ""
+		if take < amount {
+			kept := line
+			side.setAmount(&kept, amount-take)
+			side.setAmount(&moved, take)
+			out = append(out, kept)
+		}
+		out = append(out, moved)
+	}
+	e.Out = out
+	e.open = true
+	if o.open < total {
+		o.details = append(o.details, fmt.Sprintf(detailPartPaidF, centsText(o.open), centsText(total)))
+	}
+	// Spec 4.3: the bound of the lines of an entry is counted after the split.
+	if len(e.Out) > maxEntryLines {
+		e.failPending(fmt.Sprintf(msgHistoryLinesF, len(e.Out)))
+	}
+}
+
+// openProductProblem is why a product of Books named "QuickBooks open balance"
+// cannot be on an invoice line, or "".
+func openProductProblem(r *run) string {
+	ref, ok := r.products[Fold(api.OpenBalanceProductName)]
+	switch {
+	case !ok:
+		return ""
+	case ref.typ != typeService:
+		return msgOpenProductType
+	case ref.inactive:
+		return fmt.Sprintf(msgInactiveF, api.OpenBalanceProductName)
+	}
+	return ""
+}
+
+// settle applies the rules that need the Books records: a document that an
+// earlier run wrote, and the close date. It runs after settleHistory.
+func (h *historyOpen) settle(r *run) {
+	if h == nil {
+		return
+	}
+	stored := map[string]map[string]api.HistoryEntryRef{
+		api.KindOpenInvoices: historyRefs(r.req.Snapshot.HistoryInvoices),
+		api.KindUnpaidBills:  historyRefs(r.req.Snapshot.HistoryBills),
+	}
+	closeDate := r.req.Snapshot.CloseDate
+	for _, o := range h.rows {
+		if o.status != "" || o.entry == nil {
+			continue
+		}
+		ref, known := stored[o.side.kind][o.entry.Block.ID]
+		switch {
+		case known && ref.Status != "draft":
+			o.status, o.reason = api.StatusSkipped, reasonExists
+		case closeDate != "" && o.day <= closeDate:
+			o.fail(fmt.Sprintf(msgClosedF, closeDate))
+		case known:
+			o.draft = ref.ID
+		}
+	}
+}
+
+// spread carries an Error on between a row and its Journal transaction. A
+// transaction that Books holds stays as it is. It answers whether a row or an
+// entry changed; the driver calls it until nothing changes.
+func (h *historyOpen) spread() bool {
+	if h == nil {
+		return false
+	}
+	changed := false
+	for _, o := range h.rows {
+		e := o.entry
+		if e == nil {
+			continue
+		}
+		if o.status == api.StatusError {
+			changed = e.failPending(fmt.Sprintf(msgEntryOpenF, o.row.Number, o.side.fileName)) || changed
+		}
+		if e.status == api.StatusError {
+			changed = o.fail(fmt.Sprintf(msgStockBlockF, historyName(e.Block), e.reason)) || changed
+		}
+	}
+	return changed
+}
+
+// finish adds the documents to the documents of the run and adds the row of
+// each row of the two files. It runs after the last spread. A side with an
+// Error row says that its clearing account can have a balance until the rows
+// come in (spec 5.4).
+func (h *historyOpen) finish(r *run) {
+	if h == nil {
+		return
+	}
+	failed := map[*openSide]bool{}
+	for i, o := range h.rows {
+		if o.status == "" {
+			o.status = api.StatusReady
+			r.docs = append(r.docs, h.doc(r, o, i))
+		}
+		failed[o.side] = failed[o.side] || o.status == api.StatusError
+		details := o.details
+		if o.status == api.StatusReady {
+			details = append([]string{fmt.Sprintf(detailOpenF, o.day, centsText(o.open))}, details...)
+		}
+		r.addRow(o.side.kind, rowOf(o.row, o.name, details, o.status, o.reason))
+	}
+	for _, side := range openSides {
+		if failed[side] {
+			r.note(fmt.Sprintf(noteClearingBalanceF, side.fileName, side.clearingName))
+		}
+	}
+}
+
+// doc is the invoice or the bill of a row: a draft with one line for the open
+// balance, then the post. A draft of an earlier run is only posted.
+func (h *historyOpen) doc(r *run, o *openRow, order int) plannedDoc {
+	side := o.side
+	clearing, _ := r.clearingAccount(side.clearing)
+	r.useAccount(clearing.id)
+	doc := plannedDoc{
+		day: o.day, rank: docRankDocument, order: order, kind: side.kind,
+		done: []api.KindCount{{Kind: side.kind, Rows: 1}},
+	}
+	id := o.draft
+	if id != "" {
+		o.details = append(o.details, detailOpenEarlierRun)
+	} else {
+		id = r.id()
+		lineID := r.id()
+		record := map[string]any{
+			"id": id, "status": "draft", "date": o.day, "due_date": o.due,
+			"memo": docMemo(o.title, o.entry.Block.ID),
+		}
+		line := map[string]any{"id": lineID, side.lineParent: id, "position": 1, "description": openLineDescription}
+		if side == openInvoicesSide {
+			record["customer"], record["terms"] = o.partyID, o.terms
+			line["kind"], line["product"], line["quantity"], line["rate"] = "item", h.productID(r), 1, o.open
+		} else {
+			record["vendor"], record["ref_no"] = o.partyID, o.refNo
+			line["kind"], line["account"], line["amount"] = "account", clearing.id, o.open
+		}
+		doc.creates = []api.RecordWrite{
+			{Op: api.OpCreate, Collection: side.collection, ID: id, Body: body(record), Row: o.row.Number, Name: o.name, Kind: side.kind},
+			{Op: api.OpCreate, Collection: side.lineCollection, ID: lineID, Body: body(line), Row: o.row.Number, Name: o.name, Kind: side.kind},
+		}
+	}
+	doc.post = api.RecordWrite{
+		Op: api.OpUpdate, Collection: side.collection, ID: id, Body: postedBody,
+		Row: o.row.Number, Name: o.name, Kind: side.kind,
+	}
+	return doc
+}
+
+// productID answers the "QuickBooks open balance" product: the one of Books,
+// else one that the plan makes, with the open invoices clearing account as
+// its income account.
+func (h *historyOpen) productID(r *run) string {
+	if h.product != "" {
+		return h.product
+	}
+	if ref, ok := r.products[Fold(api.OpenBalanceProductName)]; ok {
+		h.product = ref.id
+		return h.product
+	}
+	clearing, _ := r.clearingAccount(clearingInvoices)
+	h.product = r.id()
+	h.productWrite = &api.RecordWrite{
+		Op: api.OpCreate, Collection: "books_products", ID: h.product,
+		Body: body(map[string]any{
+			"id": h.product, "type": typeService, "name": api.OpenBalanceProductName, "income_account": clearing.id,
+		}),
+		Name: api.OpenBalanceProductName, Kind: api.KindProducts,
+	}
+	r.products[Fold(api.OpenBalanceProductName)] = productRef{id: h.product, typ: typeService}
+	return h.product
+}
+
+// emitProduct adds the group of the "QuickBooks open balance" product when
+// the plan makes it. It runs after emitSetup (the product names the clearing
+// account) and before emitDocs (the invoices name the product).
+func (h *historyOpen) emitProduct(r *run) {
+	if h == nil || h.productWrite == nil {
+		return
+	}
+	r.addGroup(api.WriteGroup{Kind: api.KindProducts, Done: []api.KindCount{}, Writes: []api.RecordWrite{*h.productWrite}})
+}
