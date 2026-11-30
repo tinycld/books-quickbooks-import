@@ -1,13 +1,12 @@
-import { expect, type Locator, type Page, test } from '@playwright/test'
-import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import type { Locator, Page } from '@playwright/test'
+import { expect, navigateToPackage, test } from '@tinycld/core/e2e-helpers'
 import {
     chooseFiles,
     dropFiles,
     expectCurrentStep,
+    IMPORT_PATH,
     isImportScreenAccessRead,
     openImport,
-    setBooksAccessLevel,
-    setImportScreenAccessLevel,
 } from './qbo-helpers'
 
 // The Files and Map columns steps. No test here stores a Books record: each one stops
@@ -222,31 +221,27 @@ test.describe('qbo-cutover-import: files and columns', () => {
         await expect(page.getByTestId('qbo-not-added')).toHaveCount(0)
     })
 
-    test('a user who is not a Books admin cannot import', async ({ page }) => {
-        await setBooksAccessLevel(page, 'bookkeeper')
-        const accessRead = page.waitForResponse(response =>
-            response.url().includes('/api/collections/books_access/records')
-        )
-        await login(page)
-        await navigateToPackage(page, 'books')
-        await accessRead
-        // The Books sidebar is drawn, so its slot after the navigation is too.
+    // A new member of the org is a Books bookkeeper (books_access: a member has full core
+    // access and no books_admins row), so every read of the level gives the one real
+    // answer, in whatever order the reads land.
+    test('a user who is not a Books admin cannot import', async ({ freshMember }) => {
+        const member = freshMember.page
+        await navigateToPackage(member, 'books')
+        // The New section shows only once the level has loaded and is a writer's.
         await expect(
-            page.getByTestId('books-sidebar-reports-toggle').filter({ visible: true })
+            member.getByTestId('books-sidebar-new-toggle').filter({ visible: true })
         ).toBeVisible()
-        await expect(page.getByTestId('qbo-import-link')).toHaveCount(0)
+        await expect(member.getByTestId('qbo-import-link')).toHaveCount(0)
 
-        // A second tab of the same session, where the sidebar reads the level admin and
-        // the screen's own read reads bookkeeper.
-        const second = await page.context().newPage()
-        await setBooksAccessLevel(second, 'admin')
-        await setImportScreenAccessLevel(second, 'bookkeeper')
-        await openImport(second)
+        // With no link, the member's way to the import is its address (a bookmark, or a
+        // link an admin sent). A new tab's first load of it tears down no running app.
+        const tab = await member.context().newPage()
+        await tab.goto(IMPORT_PATH)
         await expect(
-            second.getByText('Only a Books admin can import from QuickBooks.', { exact: true })
+            tab.getByText('Only a Books admin can import from QuickBooks.', { exact: true })
         ).toBeVisible()
-        await expect(second.getByTestId('qbo-import-drop')).toHaveCount(0)
-        await expect(second.getByTestId('qbo-import-choose')).toHaveCount(0)
+        await expect(tab.getByTestId('qbo-import-drop')).toHaveCount(0)
+        await expect(tab.getByTestId('qbo-import-choose')).toHaveCount(0)
     })
 
     test('a failed access read shows Retry and then the import', async ({ page }) => {

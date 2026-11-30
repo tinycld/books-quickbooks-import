@@ -69,57 +69,18 @@ export async function dropFiles(page: Page, names: string[]): Promise<void> {
     await dataTransfer.dispose()
 }
 
-export type BooksAccessLevel = 'none' | 'read_only' | 'bookkeeper' | 'admin'
+// The import screen's address (orgHref('books-quickbooks-import')).
+export const IMPORT_PATH = '/a/books-quickbooks-import'
 
-const ACCESS_RECORDS_PATH = '/api/collections/books_access/records'
-
-function isAccessRead(url: URL): boolean {
-    return url.pathname === ACCESS_RECORDS_PATH
-}
-
-// The import screen's own access read. Its orderBy + limit(1) (useImportAccess) makes
-// it the only books_access read with perPage=1; the Books sidebar and the Books
-// screens read with no limit. A fake scoped to this read leaves the sidebar's reads
-// alone, whenever a Books query sends one.
+// The import screen's own access read: useImportAccess's orderBy(user) + limit(1) sends
+// sort=user and perPage=1. Both are matched, not perPage alone, so a later Books query
+// with a limit of 1 on books_access does not also fall under a test's route on this read.
 export function isImportScreenAccessRead(url: URL): boolean {
-    return isAccessRead(url) && url.searchParams.get('perPage') === '1'
-}
-
-// Gives the signed-in user this Books access level by rewriting the books_access
-// read's answer; it fakes a read only, never a write (as Books' fakeReadOnlyAccess,
-// books/tests/e2e/banking-helpers.ts). Realtime is cut too: an access event would
-// undo the fake. A later call takes over from an earlier one: Playwright runs the
-// handler added last first.
-export async function setBooksAccessLevel(page: Page, level: BooksAccessLevel): Promise<void> {
-    await fakeAccessLevel(page, level, isAccessRead)
-}
-
-// The same fake for the import screen's own read only.
-export async function setImportScreenAccessLevel(
-    page: Page,
-    level: BooksAccessLevel
-): Promise<void> {
-    await fakeAccessLevel(page, level, isImportScreenAccessRead)
-}
-
-async function fakeAccessLevel(
-    page: Page,
-    level: BooksAccessLevel,
-    isFaked: (url: URL) => boolean
-): Promise<void> {
-    await page.route('**/api/realtime*', route => route.abort())
-    await page.route(isFaked, async route => {
-        const response = await route.fetch()
-        const body = await response.json()
-        const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
-            ...item,
-            level,
-            can_read: level !== 'none',
-            can_write: level === 'bookkeeper' || level === 'admin',
-            is_admin: level === 'admin',
-        }))
-        await route.fulfill({ response, json: { ...body, items } })
-    })
+    return (
+        url.pathname === '/api/collections/books_access/records' &&
+        url.searchParams.get('perPage') === '1' &&
+        url.searchParams.get('sort') === 'user'
+    )
 }
 
 // Each file name shows in the screen once the server has read the file.
