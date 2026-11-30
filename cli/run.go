@@ -84,7 +84,7 @@ func newCutoverRunCmd(c *client.Client) *cobra.Command {
 	var input string
 	cmd := newCommand(commandDef{
 		Name:  "run",
-		Short: "Import the files: write the plan to Books",
+		Short: "Import the files (a cutover or a full history): write the plan to Books",
 		Long: "Make the plan of `cutover plan` and write it to Books in the order of the app:\n" +
 			"each group of writes is one transaction. Prints, for each kind, the rows\n" +
 			"imported and skipped, and the id of each record created. It writes to Books,\n" +

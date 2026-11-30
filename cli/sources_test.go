@@ -22,8 +22,8 @@ var twoSources = []source{
 	{ID: "quickbooks-desktop", Name: "QuickBooks Desktop", Formats: []string{"iif"}, Modes: []string{"cutover", "full-history"}},
 }
 
-// This version imports a cutover and a full history of QuickBooks Online from CSV, .xlsx and
-// .xls files.
+// This version imports a cutover and a full history of QuickBooks Online from
+// CSV, .xlsx and .xls files.
 func TestSourcesListsQuickBooksOnline(t *testing.T) {
 	out, errOut, err := runCmd(t, nil, "", groupName, "sources", "--json")
 	if err != nil {

@@ -113,6 +113,16 @@ func TestCutoverPlanWithoutHistoryDoesNotReadTheHistoryRecords(t *testing.T) {
 	if filters := f.filtersOf("books_journal_entries"); len(filters) != 2 {
 		t.Errorf("books_journal_entries: filters %q, want the two of a cutover", filters)
 	}
+	// The screen sends [] for the four lists too: a null here would make the
+	// two clients differ.
+	request, _ := f.planRequestOf(t)
+	snapshot, _ := request["snapshot"].(map[string]any)
+	for _, read := range historyReads {
+		list, ok := snapshot[read.key].([]any)
+		if !ok || len(list) != 0 {
+			t.Errorf("snapshot %s = %#v, want an empty JSON array", read.key, snapshot[read.key])
+		}
+	}
 }
 
 // fullHistoryFiles are the files of the real set, by kind.

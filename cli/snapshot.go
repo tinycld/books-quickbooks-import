@@ -88,6 +88,11 @@ func loadSnapshot(ctx context.Context, c *client.Client, date string, history bo
 			break
 		}
 	}
+	// Empty, not nil, so the request holds [] and not null, as the screen's.
+	snap.HistoryEntries = []api.HistoryEntryRef{}
+	snap.HistoryAdjustments = []api.HistoryEntryRef{}
+	snap.HistoryInvoices = []api.HistoryEntryRef{}
+	snap.HistoryBills = []api.HistoryEntryRef{}
 	if !history {
 		return snap, nil
 	}

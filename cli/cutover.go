@@ -106,7 +106,7 @@ func newCutoverPlanCmd(c *client.Client) *cobra.Command {
 	var input string
 	cmd := newCommand(commandDef{
 		Name:  "plan",
-		Short: "Show what a cutover import of the files would write",
+		Short: "Show what an import of the files (a cutover or a full history) would write",
 		Long: "Send the files of the --input document to the server with a snapshot of the\n" +
 			"Books data, and print the plan: the counts of each kind, every row with its\n" +
 			"status and reason, and the notes. Nothing is written. With `history: true` in\n" +
