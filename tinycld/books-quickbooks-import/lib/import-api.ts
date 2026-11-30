@@ -48,6 +48,8 @@ export interface PlanInput {
     // The files to plan: each kind once, none with a problem.
     files: ImportFile[]
     incomeAndExpenses: boolean
+    // The "Include history" choice (spec 3).
+    includeHistory: boolean
     snapshot: Snapshot
     // Aborts the request when the answer is no longer wanted.
     signal?: AbortSignal
@@ -71,6 +73,7 @@ export async function requestPlan(input: PlanInput): Promise<PlanResponse> {
             date_format: file.dateFormat,
         })),
         income_and_expenses: input.incomeAndExpenses,
+        history: input.includeHistory,
         snapshot: input.snapshot,
     }
     const formData = new FormData()
