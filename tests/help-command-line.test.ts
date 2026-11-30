@@ -132,7 +132,7 @@ describe('help/command-line.md', () => {
     it('names the full-history mode that sources lists', () => {
         expect(cliSource('sources.go')).toContain('"full-history"')
         expect(body).toContain('`full-history`')
-        expect(body).toContain('`cutover`')
+        expect(body).toMatch(/in the `cutover` and `full-history` modes/)
     })
 
     it('shows an input document of a full history', () => {
@@ -165,6 +165,7 @@ describe('help/command-line.md', () => {
         expect(body).toMatch(/Trial Balance file \(`balances`\) is a check only/)
         expect(body).toMatch(/stock comes from the Inventory Valuation Detail report/)
         expect(body).toMatch(/document for its open balance/)
+        expect(body).toMatch(/part-paid invoice or bill comes in for its open balance only/)
     })
 
     it('shows the alias and --json', () => {

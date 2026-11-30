@@ -134,7 +134,7 @@ When Books refuses a record, the import stops and shows the row, its name, the r
 
 ## Run the import again
 
-You can run the import again with the same files: rows that exist are skipped, so a second run imports only what the first run did not. After a run that stopped, fix the file and import again; the records of the first run are not written twice. With Include history on, a journal entry, an adjustment, an invoice or a bill that an earlier run made is skipped too.
+You can run the import again with the same files: rows that exist are skipped, so a second run imports only what the first run did not. After a run that stopped, fix the file and import again; the records of the first run are not written twice. With Include history on, a journal entry, an adjustment, an invoice or a bill that an earlier run made is skipped too. When an earlier run left a journal entry as a draft, a stored draft is posted instead.
 
 ## From the command line
 

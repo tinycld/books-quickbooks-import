@@ -103,7 +103,7 @@ The four reports are Journal, Inventory Valuation Detail, Open Invoices and Unpa
 
 - With `history`, a Trial Balance file (`balances`) is a check only. The import writes no opening balances; a difference between the history and the Trial Balance is an error of that account in the plan.
 - The stock comes from the Inventory Valuation Detail report, at the quantities and the values of QuickBooks. Each row of an `inventory` file is skipped.
-- Each open invoice and each unpaid bill becomes a Books document for its open balance.
+- Each open invoice and each unpaid bill becomes a Books document for its open balance. A part-paid invoice or bill comes in for its open balance only.
 
 ## To see the plan
 

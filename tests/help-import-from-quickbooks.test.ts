@@ -149,8 +149,9 @@ describe('help/import-from-quickbooks.md', () => {
 
     it('has the section of the choice, with a link to its full text', () => {
         const said = plainText(/^Include history: on or off$/)
-        expect(said).toMatch(/Off/)
-        expect(said).toMatch(/On/)
+        const raw = sectionNamed(/^Include history: on or off$/)?.text ?? ''
+        expect(raw).toMatch(/^- \*\*Off\*\* starts Books/m)
+        expect(raw).toMatch(/^- \*\*On\*\* brings every/m)
         expect(said).toMatch(/Journal report/)
         expect(said).toMatch(/no opening balances yet/)
         expect(said).toContain('(help://books-quickbooks-import:include-history)')
@@ -229,6 +230,7 @@ describe('help/import-from-quickbooks.md', () => {
         const section = sectionNamed(/^Run the import again$/)
         expect(section).toBeDefined()
         expect(section?.text ?? '').toContain('rows that exist are skipped')
+        expect(section?.text ?? '').toMatch(/stored draft is posted/)
     })
 
     it('links the command line topic', () => {
