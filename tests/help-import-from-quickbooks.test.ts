@@ -230,7 +230,15 @@ describe('help/import-from-quickbooks.md', () => {
         const section = sectionNamed(/^Run the import again$/)
         expect(section).toBeDefined()
         expect(section?.text ?? '').toContain('rows that exist are skipped')
-        expect(section?.text ?? '').toMatch(/stored draft is posted/)
+        expect(section?.text ?? '').toMatch(
+            /an adjustment, an invoice or a bill as a draft, the draft is posted/
+        )
+        expect(section?.text ?? '').toMatch(
+            /the row is an Error: void the entry \(or delete the draft\)/
+        )
+        expect(section?.text ?? '').not.toMatch(
+            /an invoice or a bill that an earlier run made is skipped/
+        )
     })
 
     it('links the command line topic', () => {
