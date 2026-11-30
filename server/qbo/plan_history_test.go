@@ -501,12 +501,20 @@ func TestPlanHistory_AFlagTheStoredEntryLacks(t *testing.T) {
 		{ID: "snapentry000002", Memo: "QuickBooks Invoice 2 [QB 2 open]", Status: "draft"},
 		{ID: "snapentry000003", Number: "JE-8", Memo: "QuickBooks Invoice 3 [QB 3 open stock]", Status: "posted"},
 		{ID: "snapentry000004", Number: "JE-9", Memo: "QuickBooks Invoice 4 [QB 4 open]", Status: "posted"},
+		{ID: "snapentry000005", Memo: "QuickBooks Invoice 5 [QB 5 open]", Status: "draft"},
+		{ID: "snapentry000006", Memo: "QuickBooks Invoice 6 [QB 6 stock]", Status: "draft"},
+		{ID: "snapentry000007", Memo: "QuickBooks Invoice 7 [QB 7 open stock]", Status: "draft"},
+		{ID: "snapentry000008", Memo: "QuickBooks Invoice 8 [QB 8 open stock]", Status: "draft"},
 	}}}}
 	r.history = []*historyEntry{
 		{Block: block("1"), stock: true},
 		{Block: block("2"), open: true, stock: true},
 		{Block: block("3"), open: true, stock: true},
 		{Block: block("4")},
+		{Block: block("5")},
+		{Block: block("6")},
+		{Block: block("7"), open: true, stock: true},
+		{Block: block("8"), stock: true},
 	}
 	settleHistory(r)
 	want := [][2]string{
@@ -516,6 +524,12 @@ func TestPlanHistory_AFlagTheStoredEntryLacks(t *testing.T) {
 		// A flag that the stored entry has and the file no longer asks for
 		// changes nothing: the entry is in Books.
 		{api.StatusSkipped, reasonExists},
+		// A draft keeps the split of its flags, so a flag the file no longer
+		// asks for leaves a clearing account unbalanced when it is posted.
+		{api.StatusError, msgDeleteDraft},
+		{api.StatusError, msgDeleteDraft},
+		{"", ""},
+		{api.StatusError, msgDeleteDraft},
 	}
 	for i, e := range r.history {
 		if e.status != want[i][0] || e.reason != want[i][1] {

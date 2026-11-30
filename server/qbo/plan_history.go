@@ -326,6 +326,10 @@ func settleHistory(r *run) {
 			}
 		case exists && ref.Status != "draft":
 			e.status, e.reason = api.StatusSkipped, reasonExists
+		// A draft keeps the split of its flags: posted with a flag the file no
+		// longer asks for, it leaves a clearing account unbalanced.
+		case exists && ((open && !e.open) || (stock && !e.stock)):
+			e.fail(msgDeleteDraft)
 		case closeDate != "" && e.Block.Day <= closeDate:
 			e.fail(fmt.Sprintf(msgClosedF, closeDate))
 		case exists:
