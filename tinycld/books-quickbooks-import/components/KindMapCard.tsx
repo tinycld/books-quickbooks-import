@@ -4,7 +4,7 @@ import { PickMenu } from '@tinycld/core/ui/pick-menu'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import { DATE_FORMATS, type MapControl, missingRequired } from '../hooks/useMapForm'
-import { KINDS, kindName } from '../lib/kinds'
+import { ALL_KINDS, kindName } from '../lib/kinds'
 import type { ImportFile } from '../stores/import-store'
 import { MappingRow } from './MappingRow'
 
@@ -18,7 +18,7 @@ interface CardProps {
 
 function KindIcon({ file }: { file: ImportFile }) {
     const color = useThemeColor('muted-foreground')
-    const Icon = KINDS.find(kind => kind.id === file.kind)?.icon
+    const Icon = ALL_KINDS.find(kind => kind.id === file.kind)?.icon
     if (!Icon) return null
     return (
         <View className="h-9 w-9 items-center justify-center rounded-lg bg-secondary">
