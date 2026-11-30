@@ -351,3 +351,313 @@ func (h *historyStock) order() {
 		}
 	}
 }
+
+// maxAdjustmentLines is the Books bound of the lines of one inventory
+// adjustment (../books/server/inventory_adjustment_guards.go).
+const maxAdjustmentLines = 500
+
+// postedAdjustmentBody posts a draft adjustment. An adjustment has no
+// revision (measured: plan2-measure-post.log, line 17).
+const postedAdjustmentBody = `{"status":"posted"}`
+
+const (
+	msgStockEarlierF          = "Row %d of the same item has an error."
+	msgStockKeyRowF           = "Row %d of the same transaction has an error."
+	msgStockNoBlockF          = "The Journal has no transaction %s on %s."
+	msgStockBlockF            = "The transaction %s has an error in the Journal: %s"
+	msgStockSumsF             = "The Journal gives %s on the inventory asset accounts for this transaction, and the Inventory Valuation Detail gives %s."
+	msgEntryStockF            = "Row %d of the Inventory history file has an error."
+	msgEntryStockKeyF         = "The Inventory history file has an error for this transaction: %s"
+	detailStockEarlierRun     = "Written by an earlier run: the adjustment is posted now."
+	detailInventoryAsset      = "inventory"
+	adjustmentsCollection     = "books_inventory_adjustments"
+	adjustmentLinesCollection = "books_inventory_adjustment_lines"
+)
+
+// historyByKey is the transactions of the Journal by key, in file order,
+// without those after the starting date.
+func historyByKey(r *run) map[string][]*historyEntry {
+	byKey := map[string][]*historyEntry{}
+	for _, e := range r.history {
+		b := e.Block
+		if b.Day == "" || b.Day > r.req.Date {
+			continue
+		}
+		key := historyKey(b.Day, b.Type, b.Number, b.Name)
+		byKey[key] = append(byKey[key], e)
+	}
+	return byKey
+}
+
+// historyRefs is the records of an earlier run by the id of their memo tail.
+func historyRefs(refs []api.HistoryEntryRef) map[string]api.HistoryEntryRef {
+	stored := map[string]api.HistoryEntryRef{}
+	for _, ref := range refs {
+		if id, _, _, ok := historyTail(ref.Memo); ok {
+			if _, taken := stored[id]; !taken {
+				stored[id] = ref
+			}
+		}
+	}
+	return stored
+}
+
+// docMemo is the memo of an adjustment, an invoice or a bill of the history:
+// "QuickBooks <type> <num> [QB <id>]".
+func docMemo(title, tailID string) string {
+	tail := historyTailText(tailID)
+	text, _ := cut(strings.TrimSpace(historyMemoStarter+" "+title), maxMemoLength-len([]rune(tail))-1)
+	return strings.TrimSpace(text) + " " + tail
+}
+
+// failPending makes an entry that the plan would write an Error. An entry
+// that Books holds, or that the plan skips, stays as it is. It answers
+// whether the entry changed.
+func (e *historyEntry) failPending(reason string) bool {
+	if e.status != "" {
+		return false
+	}
+	e.status, e.reason = api.StatusError, reason
+	return true
+}
+
+// matchHistoryStock reads the Inventory Valuation Detail and matches the rows
+// of each key to the Journal transactions of the key. In a matched
+// transaction the lines on an inventory asset account go to the inventory
+// clearing account. It runs before settleHistory, which reads the stock flag
+// of an entry. It answers nil without the file.
+func matchHistoryStock(r *run) *historyStock {
+	h := readHistoryStock(r)
+	if h == nil {
+		return nil
+	}
+	byKey := historyByKey(r)
+	for _, k := range h.keys {
+		if !k.after {
+			k.entries = byKey[k.key]
+			matchStockKey(r, k)
+		}
+	}
+	return h
+}
+
+// matchStockKey matches the rows of a key to its Journal transactions: the
+// lines of the transactions on inventory asset accounts must add up to the
+// Inventory cost of the rows. Then those lines go to the clearing account.
+func matchStockKey(r *run, k *stockKey) {
+	var cost, asset int64
+	open := 0
+	for _, st := range k.rows {
+		if st.status == api.StatusError {
+			return
+		}
+		cost += st.value
+		if st.status == "" {
+			open++
+		}
+	}
+	for _, e := range k.entries {
+		if e.status == api.StatusError {
+			return
+		}
+		for _, line := range e.Lines {
+			if line.account.detail == detailInventoryAsset {
+				asset += line.Debit - line.Credit
+			}
+		}
+	}
+	switch {
+	case k.problem != "":
+		return
+	case len(k.entries) == 0:
+		// Rows that the plan skips need no transaction.
+		if open > 0 {
+			k.fail(fmt.Sprintf(msgStockNoBlockF, k.title, k.day))
+		}
+		return
+	case asset != cost:
+		k.fail(fmt.Sprintf(msgStockSumsF, centsText(asset), centsText(cost)))
+		return
+	case open == 0:
+		return
+	}
+	clearing, problem := r.clearingAccount(clearingStock)
+	if problem != "" {
+		k.fail(problem)
+		return
+	}
+	for _, e := range k.entries {
+		for i := range e.Out {
+			if e.Out[i].account.detail == detailInventoryAsset {
+				e.Out[i].account = clearing
+				e.stock = true
+			}
+		}
+	}
+}
+
+// settle cuts the open rows of each key into adjustments and applies the
+// rules that need the Books records: an adjustment that an earlier run wrote,
+// and the close date. It runs after settleHistory.
+func (h *historyStock) settle(r *run) {
+	if h == nil {
+		return
+	}
+	stored := historyRefs(r.req.Snapshot.HistoryAdjustments)
+	closeDate := r.req.Snapshot.CloseDate
+	for _, k := range h.keys {
+		if k.after || k.problem != "" || len(k.entries) == 0 {
+			continue
+		}
+		var open []*stockRow
+		for _, st := range k.rows {
+			if st.status == "" {
+				open = append(open, st)
+			}
+		}
+		for start := 0; start < len(open); start += maxAdjustmentLines {
+			part := stockPart{rows: open[start:min(start+maxAdjustmentLines, len(open))], tail: k.entries[0].Block.ID}
+			if n := len(k.parts) + 1; n > 1 {
+				part.tail = fmt.Sprintf("%s/%d", part.tail, n)
+			}
+			ref, known := stored[part.tail]
+			switch {
+			case known && ref.Status != "draft":
+				part.exists = true
+				for _, st := range part.rows {
+					st.status, st.reason = api.StatusSkipped, reasonExists
+				}
+			case closeDate != "" && k.day <= closeDate:
+				k.fail(fmt.Sprintf(msgClosedF, closeDate))
+			case known:
+				part.draft = ref.ID
+			}
+			k.parts = append(k.parts, part)
+		}
+	}
+}
+
+// spread carries an Error on: from a row to its key, between a key and its
+// Journal transactions, and from a row to each later row of the same item
+// (Books would cost those from other stock). It answers whether a row or an
+// entry changed; the driver calls it until nothing changes.
+func (h *historyStock) spread() bool {
+	if h == nil {
+		return false
+	}
+	changed := false
+	for _, k := range h.keys {
+		if k.after {
+			continue
+		}
+		for _, st := range k.rows {
+			if k.problem == "" && st.status == api.StatusError {
+				k.problem = fmt.Sprintf(msgStockKeyRowF, st.row.Number)
+			}
+		}
+		for _, e := range k.entries {
+			if k.problem == "" && e.status == api.StatusError {
+				k.problem = fmt.Sprintf(msgStockBlockF, historyName(e.Block), e.reason)
+			}
+		}
+		if k.problem == "" {
+			continue
+		}
+		for _, st := range k.rows {
+			changed = st.fail(k.problem) || changed
+		}
+		// The entry names the first row with the Error. A key whose rows the
+		// plan all skips has none: the entry gets the problem of the key.
+		reason := fmt.Sprintf(msgEntryStockKeyF, k.problem)
+		for i := len(k.rows) - 1; i >= 0; i-- {
+			if k.rows[i].status == api.StatusError {
+				reason = fmt.Sprintf(msgEntryStockF, k.rows[i].row.Number)
+			}
+		}
+		for _, e := range k.entries {
+			changed = e.failPending(reason) || changed
+		}
+	}
+	for _, rows := range h.items {
+		failed := 0
+		for _, st := range rows {
+			switch {
+			case failed != 0:
+				changed = st.fail(fmt.Sprintf(msgStockEarlierF, failed)) || changed
+			case st.status == api.StatusError:
+				failed = st.row.Number
+			}
+		}
+	}
+	return changed
+}
+
+// finish adds the adjustments to the documents of the run and adds the row of
+// each row of the file. It runs after the last spread.
+func (h *historyStock) finish(r *run) {
+	if h == nil {
+		return
+	}
+	for _, k := range h.keys {
+		if k.after || k.problem != "" {
+			continue
+		}
+		for i, part := range k.parts {
+			if !part.exists {
+				r.docs = append(r.docs, r.adjustmentDoc(k, i))
+			}
+		}
+	}
+	for _, st := range h.rows {
+		r.addRow(api.KindInventoryHistory, api.PlanRow{Row: st.row.Number, Name: st.name, Detail: st.detail, Status: st.status, Reason: st.reason})
+	}
+}
+
+// adjustmentDoc is one inventory adjustment of a key: a draft with its
+// lines, then the post. The adjustment posts each item's inventory asset
+// account against the clearing account, at QuickBooks' cost (value_given).
+func (r *run) adjustmentDoc(k *stockKey, index int) plannedDoc {
+	part := k.parts[index]
+	first := part.rows[0]
+	name := k.title
+	clearing, _ := r.clearingAccount(clearingStock)
+	r.useAccount(clearing.id)
+	doc := plannedDoc{
+		day: k.day, rank: docRankAdjustment, order: k.order*api.MaxDataRows + index, kind: api.KindInventoryHistory,
+		done: []api.KindCount{{Kind: api.KindInventoryHistory, Rows: len(part.rows)}},
+	}
+	id := part.draft
+	for _, st := range part.rows {
+		st.status = api.StatusReady
+		if id != "" {
+			st.detail += " " + detailStockEarlierRun
+		}
+	}
+	if id == "" {
+		id = r.id()
+		doc.creates = append(doc.creates, api.RecordWrite{
+			Op: api.OpCreate, Collection: adjustmentsCollection, ID: id,
+			Body: body(map[string]any{
+				"id": id, "date": k.day, "status": "draft", "kind": "manual", "account": clearing.id,
+				"memo": docMemo(k.title, part.tail),
+			}),
+			Row: first.row.Number, Name: name, Kind: api.KindInventoryHistory,
+		})
+		for i, st := range part.rows {
+			lineID := r.id()
+			doc.creates = append(doc.creates, api.RecordWrite{
+				Op: api.OpCreate, Collection: adjustmentLinesCollection, ID: lineID,
+				Body: body(map[string]any{
+					"id": lineID, "adjustment": id, "product": st.product, "quantity": float64(st.hundredths) / 100,
+					"value": st.value, "value_given": true, "position": i + 1,
+				}),
+				Row: st.row.Number, Name: st.name, Kind: api.KindInventoryHistory,
+			})
+		}
+	}
+	doc.post = api.RecordWrite{
+		Op: api.OpUpdate, Collection: adjustmentsCollection, ID: id, Body: postedAdjustmentBody,
+		Row: first.row.Number, Name: name, Kind: api.KindInventoryHistory,
+	}
+	return doc
+}

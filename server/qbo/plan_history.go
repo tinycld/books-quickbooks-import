@@ -175,8 +175,17 @@ func planFullHistory(r *run) {
 		return
 	}
 	planHistory(r, journal)
+	stock := matchHistoryStock(r)
 	settleHistory(r)
+	stock.settle(r)
+	// An Error of a row of another history file is an Error of its
+	// transaction, and the reverse: carry them on until nothing changes.
+	for changed := true; changed; {
+		changed = stock.spread()
+	}
 	finishHistory(r)
+	stock.finish(r)
+	r.emitSetup()
 	r.emitDocs()
 	planHistoryBalances(r)
 }
@@ -329,6 +338,9 @@ func finishHistory(r *run) {
 		if e.status == "" {
 			e.status = api.StatusReady
 			r.docs = append(r.docs, r.entryDoc(e))
+			for _, line := range e.Out {
+				r.useAccount(line.account.id)
+			}
 		}
 		b := e.Block
 		details := e.details

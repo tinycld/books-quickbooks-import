@@ -319,3 +319,416 @@ func TestClearingAccount(t *testing.T) {
 		t.Errorf("a clearing account of another type: %q", problem)
 	}
 }
+
+// testStockBlock is the rows of one transaction of testJournal that buys
+// stock: amount from QBO case Checking to QBO case Stock asset.
+func testStockBlock(id, date, typ, num, amount string) [][9]string {
+	return [][9]string{
+		{id},
+		{"", date, typ, num, "", "", "QBO case Checking", "", amount},
+		{"", "", "", "", "", "", "QBO case Stock asset", amount, ""},
+		{"Total for " + id, "", "", "", "", "", "", amount, amount},
+	}
+}
+
+// testAdjustment is one inventory adjustment the plan creates, with its lines.
+type testAdjustment struct {
+	id    string
+	body  map[string]any
+	lines []map[string]any
+}
+
+func testAdjustments(t *testing.T, resp api.PlanResponse) []testAdjustment {
+	t.Helper()
+	var out []testAdjustment
+	for _, w := range testWrites(resp, api.KindInventoryHistory) {
+		switch {
+		case w.Op != api.OpCreate:
+		case w.Collection == adjustmentsCollection:
+			out = append(out, testAdjustment{id: w.ID, body: testBody(t, w)})
+		case w.Collection == adjustmentLinesCollection && len(out) > 0:
+			line := testBody(t, w)
+			if line["adjustment"] != out[len(out)-1].id {
+				t.Fatalf("line %s is not of the adjustment before it", w.ID)
+			}
+			out[len(out)-1].lines = append(out[len(out)-1].lines, line)
+		default:
+			t.Fatalf("an inventory history create of %s", w.Collection)
+		}
+	}
+	return out
+}
+
+// testPosts are the ids that the groups of the kind post, in order.
+func testPosts(resp api.PlanResponse, kind string) []string {
+	var ids []string
+	for _, w := range testWrites(resp, kind) {
+		if w.Op == api.OpUpdate {
+			ids = append(ids, w.ID+" "+w.Body)
+		}
+	}
+	return ids
+}
+
+// testClearingID is the id of the clearing account the plan makes, "" for none.
+func testClearingID(t *testing.T, resp api.PlanResponse, name string) string {
+	t.Helper()
+	id := ""
+	for _, w := range testWrites(resp, api.KindAccounts) {
+		if b := testBody(t, w); b["name"] == name {
+			if id != "" {
+				t.Fatalf("the plan makes %s twice", name)
+			}
+			id = w.ID
+		}
+	}
+	return id
+}
+
+func TestPlanHistoryStock_TheRealSet(t *testing.T) {
+	resp := testPlanHistory(t, api.Snapshot{}, append(testHistorySet(t),
+		testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"))...)
+	k := testKind(t, resp, api.KindInventoryHistory)
+	if got := testCounts(k); len(k.Rows) != 16 || got["ready: "] != 16 {
+		t.Fatalf("%d rows: %v; want 16 Ready", len(k.Rows), got)
+	}
+	if got := testCounts(testKind(t, resp, api.KindHistory)); got["ready: "] != 126 {
+		t.Fatalf("history rows: %v; want 126 Ready", got)
+	}
+	if bal := testKind(t, resp, api.KindBalances); bal.Errors != 0 {
+		t.Errorf("the Trial Balance check has %d Errors", bal.Errors)
+	}
+	clearing := testClearingID(t, resp, api.ClearingInventoryName)
+	if clearing == "" {
+		t.Fatal("the plan does not make the inventory clearing account")
+	}
+	asset := ""
+	for _, w := range testWrites(resp, api.KindAccounts) {
+		if b := testBody(t, w); b["name"] == "Inventory Asset" {
+			asset = w.ID
+		}
+	}
+	// The adjustments of 11/03 in the order of the rows of each item: Invoice
+	// 1035 is before the Bill in the rows of Sand Filter.
+	adjustments := testAdjustments(t, resp)
+	var memos []string
+	var total float64
+	lines := 0
+	for _, a := range adjustments {
+		memos = append(memos, a.body["memo"].(string))
+		if a.body["account"] != clearing || a.body["date"] != "2026-11-03" || a.body["kind"] != "manual" || a.body["status"] != "draft" {
+			t.Errorf("adjustment %v", a.body)
+		}
+		for _, line := range a.lines {
+			lines++
+			total += line["value"].(float64)
+			if line["value_given"] != true {
+				t.Errorf("a line without value_given: %v", line)
+			}
+		}
+	}
+	want := []string{
+		"QuickBooks Inventory Adjust START [QB 110]", "QuickBooks Check 75 [QB 115]", "QuickBooks Invoice 1035 [QB 119]",
+		"QuickBooks Bill [QB 126]", "QuickBooks Invoice 1036 [QB 129]", "QuickBooks Invoice 1037 [QB 130]",
+	}
+	if strings.Join(memos, "; ") != strings.Join(want, "; ") {
+		t.Errorf("adjustments: %q; want %q", memos, want)
+	}
+	if lines != 16 || total != 59625 {
+		t.Errorf("%d lines with the value %v, want 16 lines and 59625 (the Trial Balance's Inventory Asset)", lines, total)
+	}
+	// Invoice 1035 takes 4 PVC Pipes out at QuickBooks' cost of 10.00.
+	if l := adjustments[2].lines[1]; l["quantity"] != float64(-4) || l["value"] != float64(-1000) || l["position"] != float64(2) {
+		t.Errorf("the PVC Pipes line of Invoice 1035: %v", l)
+	}
+	if posts := testPosts(resp, api.KindInventoryHistory); len(posts) != 6 || !strings.HasSuffix(posts[0], " "+postedAdjustmentBody) {
+		t.Errorf("posts: %q", posts)
+	}
+	// The entries: no line on Inventory Asset is left, and each entry that
+	// lost one says so in its memo.
+	flagged, moved := 0, 0
+	for _, e := range testHistoryEntries(t, resp) {
+		_, _, stock, _ := historyTail(e.entry["memo"].(string))
+		onClearing := 0
+		for _, line := range e.lines {
+			if line["account"] == asset {
+				t.Errorf("entry %q has a line on Inventory Asset", e.entry["memo"])
+			}
+			if line["account"] == clearing {
+				onClearing++
+			}
+		}
+		if stock != (onClearing > 0) {
+			t.Errorf("entry %q: stock flag %v with %d clearing lines", e.entry["memo"], stock, onClearing)
+		}
+		if stock {
+			flagged++
+		}
+		moved += onClearing
+	}
+	if asset == "" || flagged != 9 || moved != 16 {
+		t.Errorf("asset account %q; %d entries with the stock flag and %d lines moved; want 9 and 16", asset, flagged, moved)
+	}
+	// The accounts group of the clearing account is before the first document.
+	first := map[string]int{}
+	for i, g := range resp.Writes {
+		for _, w := range g.Writes {
+			if _, seen := first[w.Collection+" "+w.ID]; !seen {
+				first[w.Collection+" "+w.ID] = i
+			}
+		}
+	}
+	for i, g := range resp.Writes {
+		if g.Kind == api.KindHistory && i < first["books_accounts "+clearing] {
+			t.Fatalf("history group %d is before the clearing account (group %d)", i, first["books_accounts "+clearing])
+		}
+	}
+	for _, total := range resp.RunTotals {
+		if total.Kind == api.KindInventoryHistory && total.Rows != 16 {
+			t.Errorf("run total of the inventory history = %d, want 16", total.Rows)
+		}
+	}
+}
+
+func TestPlanHistoryStock_Rows(t *testing.T) {
+	journal := testJournal(t, testBlocks(
+		testStockBlock("1", "02/01/2026", "Check", "10", "100.00"), // row 7
+		[][9]string{ // row 11: a sale at cost
+			{"2"},
+			{"", "02/02/2026", "Invoice", "20", "", "", "QBO case COGS", "40.00", ""},
+			{"", "", "", "", "", "", "QBO case Stock asset", "", "40.00"},
+			{"Total for 2", "", "", "", "", "", "", "40.00", "40.00"},
+		},
+		testStockBlock("3", "02/03/2026", "Check", "11", "5.00"),  // row 15
+		testStockBlock("4", "02/04/2026", "Check", "12", "50.00"), // row 19
+		testStockBlock("5", "02/05/2026", "Check", "13", "20.00"), // row 23
+		testStockBlock("6", "02/06/2026", "Check", "14", "10.00"), // row 27
+		testStockBlock("7", "02/07/2026", "Check", "15", "12.00"), // row 31
+		testStockBlock("9", "02/09/2026", "Check", "18", "7.00"),  // row 35: no rows in the Valuation Detail
+	)...)
+	stock := testStockFile(t,
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "10", "100.00", "10", "100.00"}, // row 6
+		[9]string{"QBO case Widget", "02/02/2026", "Invoice", "20", "", "-4", "-40.00", "6", "60.00"}, // row 7
+		[9]string{"QBO case Gadget", "02/01/2026", "Check", "10", "", "0", "0.00", "", ""},            // row 8
+		[9]string{"QBO case Nothing", "02/03/2026", "Check", "11", "", "1", "5.00", "", ""},           // row 9
+		[9]string{"QBO case Gadget", "02/04/2026", "Check", "12", "", "5", "50.00", "5", "50.00"},     // row 10
+		[9]string{"QBO case Gadget", "02/05/2026", "Check", "13", "", "2", "20.00", "9", "70.00"},     // row 11
+		[9]string{"QBO case Gadget", "02/06/2026", "Check", "14", "", "1", "10.00", "8", "80.00"},     // row 12
+		[9]string{"QBO case Widget", "02/07/2026", "Check", "15", "", "1", "10.00", "7", "70.00"},     // row 13
+		[9]string{"QBO case Widget", "02/08/2026", "Check", "16", "", "1", "10.00", "8", "80.00"},     // row 14
+		[9]string{"QBO case Widget", "11/30/2026", "Check", "17", "", "1", "10.00", "9", "90.00"},     // row 15
+		[9]string{"QBO case Labor", "02/01/2026", "Check", "19", "", "1", "10.00", "", ""},            // row 16
+		[9]string{"QBO case Widget", "11/30/2026", "Check", "17", "", "x", "10.00", "", ""},           // row 17
+	)
+	resp := testPlanHistory(t, testStockSnapshot(), journal, stock)
+	k := testKind(t, resp, api.KindInventoryHistory)
+	testStatus(t, k, 6, api.StatusReady, "")
+	testStatus(t, k, 7, api.StatusReady, "")
+	testStatus(t, k, 8, api.StatusSkipped, reasonNoChange)
+	testStatus(t, k, 9, api.StatusError, "No Inventory item named QBO case Nothing.")
+	testStatus(t, k, 10, api.StatusReady, "")
+	testStatus(t, k, 11, api.StatusError, "Qty on hand is 9 in this row, and the rows of the file give 7: export the Inventory Valuation Detail report with All Dates.")
+	testStatus(t, k, 12, api.StatusError, "Row 11 of the same item has an error.")
+	testStatus(t, k, 13, api.StatusError, "The Journal gives 12.00 on the inventory asset accounts for this transaction, and the Inventory Valuation Detail gives 10.00.")
+	testStatus(t, k, 14, api.StatusError, "The Journal has no transaction Check 16 on 2026-02-08.")
+	testStatus(t, k, 15, api.StatusSkipped, reasonAfterStart)
+	testStatus(t, k, 16, api.StatusError, "No Inventory item named QBO case Labor.")
+	testStatus(t, k, 17, api.StatusSkipped, reasonAfterStart)
+	if got := testRow(t, k, 7); got.Name != "Invoice 20 · QBO case Widget" || got.Detail != "2026-02-02, quantity -4, cost -40.00." {
+		t.Errorf("row 7: name %q, detail %q", got.Name, got.Detail)
+	}
+
+	h := testKind(t, resp, api.KindHistory)
+	testStatus(t, h, 7, api.StatusReady, "")
+	testStatus(t, h, 11, api.StatusReady, "")
+	testStatus(t, h, 15, api.StatusError, "Row 9 of the Inventory history file has an error.")
+	testStatus(t, h, 19, api.StatusReady, "")
+	testStatus(t, h, 23, api.StatusError, "Row 11 of the Inventory history file has an error.")
+	testStatus(t, h, 27, api.StatusError, "Row 12 of the Inventory history file has an error.")
+	testStatus(t, h, 31, api.StatusError, "Row 13 of the Inventory history file has an error.")
+	testStatus(t, h, 35, api.StatusReady, "")
+
+	clearing := testClearingID(t, resp, api.ClearingInventoryName)
+	adjustments := testAdjustments(t, resp)
+	if clearing == "" || len(adjustments) != 3 {
+		t.Fatalf("clearing account %q and %d adjustments, want one and 3", clearing, len(adjustments))
+	}
+	if a := adjustments[0]; a.body["memo"] != "QuickBooks Check 10 [QB 1]" || len(a.lines) != 1 || a.lines[0]["product"] != testWidget ||
+		a.lines[0]["quantity"] != float64(10) || a.lines[0]["value"] != float64(10000) {
+		t.Errorf("the adjustment of Check 10: %v %v", a.body, a.lines)
+	}
+	if a := adjustments[1]; a.body["memo"] != "QuickBooks Invoice 20 [QB 2]" || a.lines[0]["quantity"] != float64(-4) || a.lines[0]["value"] != float64(-4000) {
+		t.Errorf("the adjustment of Invoice 20: %v %v", a.body, a.lines)
+	}
+	byID := map[string]testEntry{}
+	for _, e := range testHistoryEntries(t, resp) {
+		id, _, _, _ := historyTail(e.entry["memo"].(string))
+		byID[id] = e
+	}
+	if e := byID["1"]; e.entry["memo"] != "QuickBooks Check 10 [QB 1 stock]" || e.lines[1]["account"] != clearing || e.lines[1]["debit"] != float64(10000) {
+		t.Errorf("the entry of Check 10: %v %v", e.entry, e.lines)
+	}
+	// A transaction with no rows in the Valuation Detail keeps its line.
+	if e := byID["9"]; e.entry["memo"] != "QuickBooks Check 18 [QB 9]" || e.lines[1]["account"] != testStockAsset {
+		t.Errorf("the entry of Check 18: %v %v", e.entry, e.lines)
+	}
+}
+
+func TestPlanHistoryStock_AnEarlierRun(t *testing.T) {
+	journal := testJournal(t, testBlocks(
+		testStockBlock("1", "02/01/2026", "Check", "10", "100.00"), // row 7
+		testStockBlock("2", "02/02/2026", "Check", "11", "10.00"),  // row 11
+		testStockBlock("3", "02/03/2026", "Check", "12", "10.00"),  // row 15
+		testStockBlock("4", "02/04/2026", "Check", "13", "10.00"),  // row 19
+	)...)
+	stock := testStockFile(t,
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "10", "100.00", "", ""}, // row 6
+		[9]string{"QBO case Widget", "02/02/2026", "Check", "11", "", "1", "10.00", "", ""},   // row 7
+		[9]string{"QBO case Gadget", "02/03/2026", "Check", "12", "", "1", "10.00", "", ""},   // row 8
+		[9]string{"QBO case Gadget", "02/04/2026", "Check", "13", "", "1", "10.00", "", ""},   // row 9
+	)
+	snap := testStockSnapshot()
+	snap.Accounts = append(snap.Accounts, api.SnapshotAccount{ID: "snapclear000001", FullName: api.ClearingInventoryName, Type: "other_current_asset", DetailType: "other_current_asset"})
+	snap.HistoryEntries = []api.HistoryEntryRef{
+		{ID: "snapentry000001", Number: "JE-1", Memo: "QuickBooks Check 10 [QB 1 stock]", Status: "posted"},
+		{ID: "snapentry000002", Number: "JE-2", Memo: "QuickBooks Check 11 [QB 2 stock]", Status: "posted"},
+		{ID: "snapentry000003", Number: "JE-3", Memo: "QuickBooks Check 12 [QB 3]", Status: "posted"},
+	}
+	snap.HistoryAdjustments = []api.HistoryEntryRef{
+		{ID: "snapadjust00001", Number: "IA-1", Memo: "QuickBooks Check 10 [QB 1]", Status: "posted"},
+		{ID: "snapadjust00002", Memo: "QuickBooks Check 11 [QB 2]", Status: "draft"},
+	}
+	resp := testPlanHistory(t, snap, journal, stock)
+	k := testKind(t, resp, api.KindInventoryHistory)
+	testStatus(t, k, 6, api.StatusSkipped, reasonExists)
+	testStatus(t, k, 7, api.StatusReady, "")
+	testStatus(t, k, 8, api.StatusError, "The transaction Check 12 has an error in the Journal: Void the entry JE-3 in Books, then import again.")
+	testStatus(t, k, 9, api.StatusError, "Row 8 of the same item has an error.")
+	if got := testRow(t, k, 7).Detail; !strings.HasSuffix(got, detailStockEarlierRun) {
+		t.Errorf("row 7: detail %q", got)
+	}
+	testStatus(t, testKind(t, resp, api.KindHistory), 19, api.StatusError, "Row 9 of the Inventory history file has an error.")
+	if got := testAdjustments(t, resp); len(got) != 0 {
+		t.Errorf("%d adjustments created, want none", len(got))
+	}
+	if posts := testPosts(resp, api.KindInventoryHistory); len(posts) != 1 || posts[0] != "snapadjust00002 "+postedAdjustmentBody {
+		t.Errorf("posts: %q, want the draft of the earlier run", posts)
+	}
+	if id := testClearingID(t, resp, api.ClearingInventoryName); id != "" {
+		t.Errorf("the plan makes a clearing account that Books has: %s", id)
+	}
+}
+
+func TestPlanHistoryStock_AKeyOfMoreThan500Lines(t *testing.T) {
+	rows := make([][9]string, 501)
+	for i := range rows {
+		rows[i] = [9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "1", "1.00", "", ""}
+	}
+	journal := testJournal(t, testStockBlock("1", "02/01/2026", "Check", "10", "501.00")...)
+	snap := testStockSnapshot()
+	resp := testPlanHistory(t, snap, journal, testStockFile(t, rows...))
+	adjustments := testAdjustments(t, resp)
+	if len(adjustments) != 2 || len(adjustments[0].lines) != 500 || len(adjustments[1].lines) != 1 {
+		t.Fatalf("%d adjustments, want 2 of 500 and 1 lines", len(adjustments))
+	}
+	if a, b := adjustments[0].body["memo"], adjustments[1].body["memo"]; a != "QuickBooks Check 10 [QB 1]" || b != "QuickBooks Check 10 [QB 1/2]" {
+		t.Errorf("memos %q and %q", a, b)
+	}
+	if id, _, _, ok := historyTail("QuickBooks Check 10 [QB 1/2]"); !ok || id != "1/2" {
+		t.Errorf("the tail of the second part reads as %q, %v", id, ok)
+	}
+	// The first adjustment is in Books: the next run writes only the second.
+	snap.HistoryAdjustments = []api.HistoryEntryRef{{ID: "snapadjust00001", Number: "IA-1", Memo: "QuickBooks Check 10 [QB 1]", Status: "posted"}}
+	resp = testPlanHistory(t, snap, journal, testStockFile(t, rows...))
+	k := testKind(t, resp, api.KindInventoryHistory)
+	if got := testCounts(k); got["skipped: "+reasonExists] != 500 || got["ready: "] != 1 {
+		t.Errorf("rows of the second run: %v", got)
+	}
+	if got := testAdjustments(t, resp); len(got) != 1 || got[0].body["memo"] != "QuickBooks Check 10 [QB 1/2]" {
+		t.Errorf("adjustments of the second run: %+v", got)
+	}
+}
+
+func TestPlanHistoryStock_ValueOnlyAndSkippedRows(t *testing.T) {
+	journal := testJournal(t, testBlocks(
+		testStockBlock("1", "02/01/2026", "Check", "10", "100.00"), // row 7
+		testStockBlock("2", "02/02/2026", "Check", "11", "10.00"),  // row 11
+		testStockBlock("3", "02/03/2026", "Check", "12", "7.00"),   // row 15
+		testStockBlock("4", "02/04/2026", "Check", "13", "5.00"),   // row 19
+	)...)
+	stock := testStockFile(t,
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "10", "100.00", "", ""}, // row 6
+		[9]string{"QBO case Widget", "02/02/2026", "Check", "11", "", "0", "10.00", "", ""},   // row 7: only the value changes
+		[9]string{"QBO case Gadget", "02/03/2026", "Check", "12", "", "0", "0.00", "", ""},    // row 8
+		[9]string{"QBO case Gadget", "02/04/2026", "Check", "13", "", "0", "", "", ""},        // row 9
+		[9]string{"QBO case Nothing", "02/04/2026", "Check", "13", "", "1", "5.00", "", ""},   // row 10
+	)
+	resp := testPlanHistory(t, testStockSnapshot(), journal, stock)
+	k := testKind(t, resp, api.KindInventoryHistory)
+	testStatus(t, k, 7, api.StatusReady, "")
+	testStatus(t, k, 8, api.StatusSkipped, reasonNoChange)
+	testStatus(t, k, 9, api.StatusSkipped, reasonNoChange)
+	adjustments := testAdjustments(t, resp)
+	if len(adjustments) != 2 {
+		t.Fatalf("%d adjustments, want 2", len(adjustments))
+	}
+	if l := adjustments[1].lines[0]; l["quantity"] != float64(0) || l["value"] != float64(1000) || l["value_given"] != true {
+		t.Errorf("the line that changes only the value: %v", l)
+	}
+	h := testKind(t, resp, api.KindHistory)
+	// The rows of Check 12 have no cost and the Journal has 7.00: the sums differ.
+	testStatus(t, h, 15, api.StatusError, "The Inventory history file has an error for this transaction: The Journal gives 7.00 on the inventory asset accounts for this transaction, and the Inventory Valuation Detail gives 0.00.")
+	// The entry names the row with the Error, not the first row of the key.
+	testStatus(t, h, 19, api.StatusError, "Row 10 of the Inventory history file has an error.")
+}
+
+func TestPlanHistoryStock_TheCloseDate(t *testing.T) {
+	journal := testJournal(t, testStockBlock("1", "02/01/2026", "Check", "10", "100.00")...)
+	stock := testStockFile(t, [9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "10", "100.00", "", ""})
+	snap := testStockSnapshot()
+	snap.CloseDate = "2026-02-01"
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000001", Number: "JE-1", Memo: "QuickBooks Check 10 [QB 1 stock]", Status: "posted"}}
+	resp := testPlanHistory(t, snap, journal, stock)
+	testStatus(t, testKind(t, resp, api.KindInventoryHistory), 6, api.StatusError, fmt.Sprintf(msgClosedF, "2026-02-01"))
+	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusSkipped, reasonExists)
+	if got := testWrites(resp, api.KindInventoryHistory); len(got) != 0 {
+		t.Errorf("%d inventory history writes, want none", len(got))
+	}
+}
+
+func TestPlanHistoryStock_AClearingAccountThatCannotBeUsed(t *testing.T) {
+	journal := testJournal(t, testStockBlock("1", "02/01/2026", "Check", "10", "100.00")...)
+	stock := testStockFile(t, [9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "10", "100.00", "", ""})
+	snap := testStockSnapshot()
+	snap.Accounts = append(snap.Accounts, api.SnapshotAccount{ID: "snapclear000001", FullName: api.ClearingInventoryName, Type: "other_current_asset", DetailType: "other_current_asset", Inactive: true})
+	resp := testPlanHistory(t, snap, journal, stock)
+	testStatus(t, testKind(t, resp, api.KindInventoryHistory), 6, api.StatusError, "QuickBooks inventory clearing is inactive in Books.")
+	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusError, "Row 6 of the Inventory history file has an error.")
+	if got := len(testWrites(resp, api.KindInventoryHistory)) + len(testWrites(resp, api.KindHistory)); got != 0 {
+		t.Errorf("%d writes, want none", got)
+	}
+}
+
+func TestPlanHistoryStock_TwoItemsDisagreeOnTheOrderOfADay(t *testing.T) {
+	journal := testJournal(t, testBlocks(
+		testStockBlock("1", "02/01/2026", "Check", "10", "100.00"), // row 7
+		testStockBlock("2", "02/01/2026", "Check", "11", "100.00"), // row 11
+	)...)
+	stock := testStockFile(t,
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "5", "50.00", "", ""}, // row 6
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "11", "", "5", "50.00", "", ""}, // row 7
+		[9]string{"QBO case Gadget", "02/01/2026", "Check", "11", "", "5", "50.00", "", ""}, // row 8
+		[9]string{"QBO case Gadget", "02/01/2026", "Check", "10", "", "5", "50.00", "", ""}, // row 9
+	)
+	resp := testPlanHistory(t, testStockSnapshot(), journal, stock)
+	k := testKind(t, resp, api.KindInventoryHistory)
+	for row := 6; row <= 9; row++ {
+		testStatus(t, k, row, api.StatusError, msgStockDayOrder)
+	}
+	h := testKind(t, resp, api.KindHistory)
+	testStatus(t, h, 7, api.StatusError, "Row 6 of the Inventory history file has an error.")
+	testStatus(t, h, 11, api.StatusError, "Row 7 of the Inventory history file has an error.")
+	if got := len(testWrites(resp, api.KindInventoryHistory)) + len(testWrites(resp, api.KindHistory)); got != 0 {
+		t.Errorf("%d writes, want none", got)
+	}
+}

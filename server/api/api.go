@@ -265,6 +265,9 @@ type Snapshot struct {
 	// HistoryEntries are the manual journal entries that are not void and
 	// whose memo holds MemoHistoryMarker.
 	HistoryEntries []HistoryEntryRef `json:"history_entries"`
+	// HistoryAdjustments are the inventory adjustments that are not void and
+	// whose memo holds MemoHistoryMarker.
+	HistoryAdjustments []HistoryEntryRef `json:"history_adjustments"`
 }
 
 // PlanFile is the mapping of one uploaded file of a plan request.
