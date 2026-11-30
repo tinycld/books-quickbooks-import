@@ -4,8 +4,10 @@ import {
     chooseFiles,
     dropFiles,
     expectCurrentStep,
+    isImportScreenAccessRead,
     openImport,
     setBooksAccessLevel,
+    setImportScreenAccessLevel,
 } from './qbo-helpers'
 
 // The Files and Map columns steps. No test here stores a Books record: each one stops
@@ -235,12 +237,11 @@ test.describe('qbo-cutover-import: files and columns', () => {
         await expect(page.getByTestId('qbo-import-link')).toHaveCount(0)
 
         // A second tab of the same session, where the sidebar reads the level admin and
-        // the screen's own read, made after the press on the link, reads bookkeeper.
+        // the screen's own read reads bookkeeper.
         const second = await page.context().newPage()
         await setBooksAccessLevel(second, 'admin')
-        await openImport(second, {
-            beforeOpen: () => setBooksAccessLevel(second, 'bookkeeper'),
-        })
+        await setImportScreenAccessLevel(second, 'bookkeeper')
+        await openImport(second)
         await expect(
             second.getByText('Only a Books admin can import from QuickBooks.', { exact: true })
         ).toBeVisible()
@@ -250,18 +251,17 @@ test.describe('qbo-cutover-import: files and columns', () => {
 
     test('a failed access read shows Retry and then the import', async ({ page }) => {
         // pbtsdb reports only a 4xx as an error; a network failure retries for ever.
+        // Only the screen's own read fails, so the sidebar shows the link.
         let isFailing = true
-        await openImport(page, {
-            beforeOpen: () =>
-                page.route('**/api/collections/books_access/records*', route => {
-                    if (!isFailing) return route.fallback()
-                    return route.fulfill({
-                        status: 400,
-                        contentType: 'application/json',
-                        body: JSON.stringify({ status: 400, message: 'Bad request.', data: {} }),
-                    })
-                }),
+        await page.route(isImportScreenAccessRead, route => {
+            if (!isFailing) return route.fallback()
+            return route.fulfill({
+                status: 400,
+                contentType: 'application/json',
+                body: JSON.stringify({ status: 400, message: 'Bad request.', data: {} }),
+            })
         })
+        await openImport(page)
         await expect(
             page.getByText('Books access could not be loaded.', { exact: true })
         ).toBeVisible()

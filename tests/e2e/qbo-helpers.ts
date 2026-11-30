@@ -31,20 +31,12 @@ function mimeTypeOf(name: string): string {
     return MIME_TYPES[ext] ?? 'application/octet-stream'
 }
 
-interface OpenOptions {
-    // Runs after the Books sidebar shows the link and before the press on it: a
-    // test that fakes the screen's own read installs the fake here, so the sidebar's
-    // read is the real one.
-    beforeOpen?: () => Promise<void>
-}
-
 // Signs in, opens Books, and opens the import from the Books sidebar link.
-export async function openImport(page: Page, options: OpenOptions = {}): Promise<void> {
+export async function openImport(page: Page): Promise<void> {
     await login(page)
     await navigateToPackage(page, 'books')
     const link = page.getByTestId('qbo-import-link').filter({ visible: true })
     await link.waitFor({ state: 'visible' })
-    await options.beforeOpen?.()
     await link.click()
     await page.getByTestId('qbo-import-screen').waitFor({ state: 'visible' })
 }
@@ -79,14 +71,44 @@ export async function dropFiles(page: Page, names: string[]): Promise<void> {
 
 export type BooksAccessLevel = 'none' | 'read_only' | 'bookkeeper' | 'admin'
 
+const ACCESS_RECORDS_PATH = '/api/collections/books_access/records'
+
+function isAccessRead(url: URL): boolean {
+    return url.pathname === ACCESS_RECORDS_PATH
+}
+
+// The import screen's own access read. Its orderBy + limit(1) (useImportAccess) makes
+// it the only books_access read with perPage=1; the Books sidebar and the Books
+// screens read with no limit. A fake scoped to this read leaves the sidebar's reads
+// alone, whenever a Books query sends one.
+export function isImportScreenAccessRead(url: URL): boolean {
+    return isAccessRead(url) && url.searchParams.get('perPage') === '1'
+}
+
 // Gives the signed-in user this Books access level by rewriting the books_access
 // read's answer; it fakes a read only, never a write (as Books' fakeReadOnlyAccess,
 // books/tests/e2e/banking-helpers.ts). Realtime is cut too: an access event would
 // undo the fake. A later call takes over from an earlier one: Playwright runs the
 // handler added last first.
 export async function setBooksAccessLevel(page: Page, level: BooksAccessLevel): Promise<void> {
+    await fakeAccessLevel(page, level, isAccessRead)
+}
+
+// The same fake for the import screen's own read only.
+export async function setImportScreenAccessLevel(
+    page: Page,
+    level: BooksAccessLevel
+): Promise<void> {
+    await fakeAccessLevel(page, level, isImportScreenAccessRead)
+}
+
+async function fakeAccessLevel(
+    page: Page,
+    level: BooksAccessLevel,
+    isFaked: (url: URL) => boolean
+): Promise<void> {
     await page.route('**/api/realtime*', route => route.abort())
-    await page.route('**/api/collections/books_access/records*', async route => {
+    await page.route(isFaked, async route => {
         const response = await route.fetch()
         const body = await response.json()
         const items = (body.items ?? []).map((item: Record<string, unknown>) => ({
