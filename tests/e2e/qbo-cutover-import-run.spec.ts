@@ -157,6 +157,15 @@ const HISTORY_READY: Record<string, number> = {
     'unpaid-bills': 1,
 }
 
+// The rows of each history tab that exist already on the second run. The history tab's
+// fifth row is after the starting date, so it never exists.
+const HISTORY_EXISTING: Record<string, number> = {
+    history: 4,
+    'inventory-history': 1,
+    'open-invoices': 1,
+    'unpaid-bills': 1,
+}
+
 const HISTORY_KIND_IDS = ['history', 'inventory-history', 'open-invoices', 'unpaid-bills']
 
 // The Files step with "Include history" on and the hand-built set, then the Review step.
@@ -230,10 +239,11 @@ test.describe('qbo-full-history: run', () => {
             await expect(tab, kind).toContainText('0 ready')
             await expect(tab, kind).toContainText('0 error')
         }
-        for (const kind of HISTORY_KIND_IDS) {
+        for (const [kind, existing] of Object.entries(HISTORY_EXISTING)) {
             await page.getByTestId(`qbo-review-tab-${kind}`).click()
-            await expect(reviewRows(page).first(), kind).toContainText('Skipped')
-            await expect(reviewRows(page).first(), kind).toContainText('already exists')
+            const exist = reviewRows(page).filter({ hasText: 'already exists' })
+            await expect(exist, kind).toHaveCount(existing)
+            await expect(exist.filter({ hasText: 'Skipped' }), kind).toHaveCount(existing)
         }
     })
 })
