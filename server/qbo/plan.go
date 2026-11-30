@@ -154,6 +154,9 @@ type run struct {
 	// written as a draft and then posted.
 	history []*historyEntry
 	docs    []plannedDoc
+	// clearing is the clearing accounts of the history that a rule asked
+	// for, by kind.
+	clearing map[string]*clearingAccount
 }
 
 // Plan reads the files and answers the plan. It answers an error only for a
@@ -272,6 +275,7 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 
 		customers:         map[string]string{},
 		inactiveCustomers: map[string]bool{},
+		clearing:          map[string]*clearingAccount{},
 	}
 	displayOf := map[string]string{}
 	for _, c := range req.Snapshot.Customers {

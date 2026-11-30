@@ -158,3 +158,92 @@ func (r *run) addDocGroups(docs []plannedDoc) {
 	}
 	r.addGroup(post)
 }
+
+// The clearing accounts of a full history (the full history design, sections
+// 6 and 7), by kind.
+const (
+	clearingStock    = "stock"
+	clearingInvoices = "invoices"
+	clearingBills    = "bills"
+)
+
+const clearingDescription = "Made by the QuickBooks import. The balance is 0 when the files agree with the Journal."
+
+// clearingDetails is the name, the Books type and the detail type of each
+// clearing account.
+var clearingDetails = map[string]struct{ name, typ, detail string }{
+	clearingStock:    {api.ClearingInventoryName, "other_current_asset", "other_current_asset"},
+	clearingInvoices: {api.ClearingInvoicesName, "income", "other_primary_income"},
+	clearingBills:    {api.ClearingBillsName, "expense", "other_business_expenses"},
+}
+
+// clearingAccount is one clearing account of a run.
+type clearingAccount struct {
+	ref accountRef
+	// problem is why the account of that name in Books cannot be used, or "".
+	problem string
+	// create is the write of an account that the plan makes, nil for one that
+	// Books or the Accounts file has. The write is in the plan only when a
+	// record of the plan names the account (used).
+	create *api.RecordWrite
+	used   bool
+}
+
+// clearingAccount answers the clearing account of a kind: the account of that
+// name in Books or in the Accounts file, else one that the plan makes. It
+// answers the reason of an Error for an account of that name that is inactive
+// or of another type.
+func (r *run) clearingAccount(kind string) (accountRef, string) {
+	if c, ok := r.clearing[kind]; ok {
+		return c.ref, c.problem
+	}
+	d := clearingDetails[kind]
+	c := &clearingAccount{}
+	r.clearing[kind] = c
+	if ref, ok := r.accounts[Fold(d.name)]; ok {
+		c.ref = ref
+		switch {
+		case ref.inactive:
+			c.problem = fmt.Sprintf(msgInactiveF, d.name)
+		case ref.typ != d.typ:
+			c.problem = notTypeMessage(d.name, d.typ)
+		}
+		return c.ref, c.problem
+	}
+	id := r.id()
+	c.ref = accountRef{id: id, typ: d.typ, detail: d.detail, fullName: d.name}
+	c.create = &api.RecordWrite{
+		Op: api.OpCreate, Collection: "books_accounts", ID: id,
+		Body: body(map[string]any{
+			"id": id, "name": d.name, "number": "", "type": d.typ, "detail_type": d.detail, "parent": "",
+			"description": clearingDescription,
+		}),
+		Name: d.name, Kind: api.KindAccounts,
+	}
+	return c.ref, ""
+}
+
+// useAccount marks the clearing account with the id as one that a record of
+// the plan names.
+func (r *run) useAccount(id string) {
+	for _, c := range r.clearing {
+		if c.ref.id == id {
+			c.used = true
+		}
+	}
+}
+
+// emitSetup adds the group of the clearing accounts that the plan makes and
+// a record of the plan names. It runs before emitDocs: the documents name
+// the accounts.
+func (r *run) emitSetup() {
+	group := api.WriteGroup{Kind: api.KindAccounts, Done: []api.KindCount{}, Writes: []api.RecordWrite{}}
+	for _, kind := range []string{clearingStock, clearingInvoices, clearingBills} {
+		if c := r.clearing[kind]; c != nil && c.used && c.create != nil {
+			group.Writes = append(group.Writes, *c.create)
+		}
+	}
+	if len(group.Writes) > 0 {
+		r.addGroup(group)
+	}
+}

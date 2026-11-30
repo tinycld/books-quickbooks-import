@@ -51,6 +51,15 @@ const (
 	MemoHistoryMarker = "[QB "
 )
 
+// The names of the clearing accounts a full history import makes. The journal
+// entry of a transaction and its adjustment, invoice or bill each post one
+// side to a clearing account, so each has a balance of 0 when the files agree.
+const (
+	ClearingInventoryName = "QuickBooks inventory clearing"
+	ClearingInvoicesName  = "QuickBooks open invoices clearing"
+	ClearingBillsName     = "QuickBooks unpaid bills clearing"
+)
+
 // KindIncomeExpenses is the write group of the income and expenses entry,
 // which is no file kind of its own.
 const KindIncomeExpenses = "income-expenses"
