@@ -27,7 +27,7 @@ type sourcesDoc struct {
 // sources lists what this version imports. The unit that adds an import adds
 // its source here, so `sources` and the import commands cannot disagree.
 var sources = []source{
-	{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: acceptedFormats(), Modes: []string{"cutover"}},
+	{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: acceptedFormats(), Modes: []string{"cutover", "full-history"}},
 }
 
 // acceptedFormats are the extensions of the server's accept list

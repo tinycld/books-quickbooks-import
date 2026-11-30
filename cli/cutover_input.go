@@ -31,13 +31,24 @@ type cutoverInput struct {
 	// IncomeAndExpenses is the switch of the income and expenses entry; true
 	// when the document does not name it.
 	IncomeAndExpenses *bool `json:"income_and_expenses,omitempty"`
+	// History is the Include history choice of the screen: true imports the
+	// transactions before the starting date from the files of the four
+	// history kinds. False when the document does not name it.
+	History bool `json:"history,omitempty"`
 }
 
 // cutoverInputKeys are the top-level keys of the document.
-var cutoverInputKeys = []string{"date", "files", "mappings", "date_format", "income_and_expenses"}
+var cutoverInputKeys = []string{"date", "files", "mappings", "date_format", "income_and_expenses", "history"}
 
 // The kinds and the date formats are the server module's (api.Kinds,
-// api.DateFormats): the planner reads the same lists.
+// api.HistoryKinds, api.DateFormats): the planner reads the same lists.
+
+// importKinds are the kinds of a file of the input: the seven of a cutover
+// and then the four of a full history, which is the order of the files of
+// the plan request.
+func importKinds() []struct{ ID, Name string } {
+	return append(append([]struct{ ID, Name string }{}, api.Kinds...), api.HistoryKinds...)
+}
 
 // kindName is the name of a kind id or of the income and expenses group, or
 // the id when it is neither.
@@ -45,7 +56,7 @@ func kindName(id string) string {
 	if id == api.KindIncomeExpenses {
 		return api.KindIncomeExpensesName
 	}
-	for _, k := range api.Kinds {
+	for _, k := range importKinds() {
 		if k.ID == id {
 			return k.Name
 		}
@@ -54,13 +65,14 @@ func kindName(id string) string {
 }
 
 func isCutoverKind(id string) bool {
-	return slices.ContainsFunc(api.Kinds, func(k struct{ ID, Name string }) bool { return k.ID == id })
+	return slices.ContainsFunc(importKinds(), func(k struct{ ID, Name string }) bool { return k.ID == id })
 }
 
-// cutoverKindList is the kind ids of api.Kinds, in order.
+// cutoverKindList is the kind ids of importKinds, in order.
 func cutoverKindList() []string {
-	ids := make([]string, len(api.Kinds))
-	for i, k := range api.Kinds {
+	kinds := importKinds()
+	ids := make([]string, len(kinds))
+	for i, k := range kinds {
 		ids[i] = k.ID
 	}
 	return ids

@@ -23,7 +23,7 @@ var cutoverInputSchema = map[string]any{
 		"date": map[string]any{"type": "string", "description": "the starting date, YYYY-MM-DD: the day after the last day of the QuickBooks books", "pattern": `^\d{4}-\d{2}-\d{2}$`},
 		"files": map[string]any{
 			"type":                 "object",
-			"description":          "the path of the export of each kind; a relative path is relative to the working directory",
+			"description":          "the path of the export of each kind; a relative path is relative to the working directory. The kinds history, inventory-history, open-invoices and unpaid-bills are the reports of a full history: their rows are skipped without `history: true`",
 			"propertyNames":        map[string]any{"enum": cutoverKindList()},
 			"additionalProperties": map[string]any{"type": "string"},
 			"minProperties":        1,
@@ -44,6 +44,7 @@ var cutoverInputSchema = map[string]any{
 			"additionalProperties": map[string]any{"enum": api.DateFormats},
 		},
 		"income_and_expenses": map[string]any{"type": "boolean", "description": "import the income and expenses of the trial balance as one entry; true when not named"},
+		"history":             map[string]any{"type": "boolean", "description": "the mode full-history: import each QuickBooks transaction dated on or before the starting date as a posted journal entry, the stock moves as inventory adjustments, and each open invoice and unpaid bill as a document. It needs the file of the kind history (the Journal report, All Dates). The plan then writes no opening balance entry and no income and expenses entry. False when not named"},
 	},
 	"required": []string{"date", "files"},
 }
@@ -95,7 +96,7 @@ var cutoverPlanSchema = map[string]any{
 // newCutoverCmd is `tinycld books-quickbooks-import cutover`: the plan and the
 // run of a cutover import, which the app makes on its Import screen.
 func newCutoverCmd(c *client.Client) *cobra.Command {
-	cutover := newGroup("cutover", "Plan and run a cutover import of QuickBooks Online exports")
+	cutover := newGroup("cutover", "Plan and run an import of QuickBooks Online exports: a cutover, or a full history")
 	cutover.AddCommand(newCutoverPlanCmd(c))
 	cutover.AddCommand(newCutoverRunCmd(c))
 	return cutover
@@ -108,7 +109,8 @@ func newCutoverPlanCmd(c *client.Client) *cobra.Command {
 		Short: "Show what a cutover import of the files would write",
 		Long: "Send the files of the --input document to the server with a snapshot of the\n" +
 			"Books data, and print the plan: the counts of each kind, every row with its\n" +
-			"status and reason, and the notes. Nothing is written.",
+			"status and reason, and the notes. Nothing is written. With `history: true` in\n" +
+			"the document, the plan is that of a full history.",
 		Input:  cutoverInputSchema,
 		Output: cutoverPlanSchema,
 	}, func(cmd *cobra.Command, _ []string, o output.Options, _ bool) error {
@@ -130,9 +132,9 @@ func newCutoverPlanCmd(c *client.Client) *cobra.Command {
 // headings of the input into column indexes, reads the snapshot of Books, and
 // asks the plan route for the plan: the request the app sends.
 func buildPlan(ctx context.Context, c *client.Client, in cutoverInput) (api.PlanResponse, error) {
-	req := api.PlanRequest{Date: in.Date, Files: []api.PlanFile{}, IncomeAndExpenses: in.incomeAndExpenses()}
+	req := api.PlanRequest{Date: in.Date, Files: []api.PlanFile{}, IncomeAndExpenses: in.incomeAndExpenses(), History: in.History}
 	parts := []client.FilePart{}
-	for _, kind := range api.Kinds {
+	for _, kind := range importKinds() {
 		path, has := in.Files[kind.ID]
 		if !has {
 			continue

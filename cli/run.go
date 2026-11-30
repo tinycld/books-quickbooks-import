@@ -89,7 +89,8 @@ func newCutoverRunCmd(c *client.Client) *cobra.Command {
 			"each group of writes is one transaction. Prints, for each kind, the rows\n" +
 			"imported and skipped, and the id of each record created. It writes to Books,\n" +
 			"so it needs --yes. A stopped run exits with the code of the refusal; run the\n" +
-			"same command again, and the rows that exist are skipped.",
+			"same command again, and the rows that exist are skipped. With `history: true`\n" +
+			"in the document, the run is a full history.",
 		Input:  cutoverInputSchema,
 		Output: cutoverRunSchema,
 	}, func(cmd *cobra.Command, _ []string, o output.Options, yes bool) error {

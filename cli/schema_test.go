@@ -180,7 +180,7 @@ func specOfCommand(t *testing.T, words ...string) commandSpec {
 func TestSchemaOfCutoverRunDescribesTheInputDocumentAndTheResult(t *testing.T) {
 	spec := specOfCommand(t, "cutover", "run")
 	input, required := schemaProperties(t, spec.Input)
-	if want := []string{"date", "date_format", "files", "income_and_expenses", "mappings"}; !reflect.DeepEqual(input, want) {
+	if want := []string{"date", "date_format", "files", "history", "income_and_expenses", "mappings"}; !reflect.DeepEqual(input, want) {
 		t.Errorf("input properties = %v, want %v", input, want)
 	}
 	if !reflect.DeepEqual(required, []string{"date", "files"}) {
