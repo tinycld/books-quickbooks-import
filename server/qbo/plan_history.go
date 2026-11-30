@@ -283,7 +283,9 @@ func settleHistory(r *run) {
 	stored := map[string]api.HistoryEntryRef{}
 	for _, ref := range r.req.Snapshot.HistoryEntries {
 		if id, _, _, ok := historyTail(ref.Memo); ok {
-			if _, taken := stored[id]; !taken {
+			// The snapshot has no order: a posted entry wins over a draft of
+			// the same id, or the plan would post a second copy.
+			if prev, taken := stored[id]; !taken || (prev.Status == "draft" && ref.Status != "draft") {
 				stored[id] = ref
 			}
 		}

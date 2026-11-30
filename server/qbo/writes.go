@@ -83,8 +83,9 @@ const (
 	docRankDocument
 )
 
-// docGroupSize is the most creates of one group of documents. A document
-// with more creates has a group of its own: a document is never cut.
+// docGroupSize is the most creates, and the most documents (posts), of one
+// group of documents. A document with more creates has a group of its own: a
+// document is never cut.
 const docGroupSize = 400
 
 // plannedDoc is one record of the history that is written as a draft with
@@ -121,7 +122,7 @@ func (r *run) emitDocs() {
 	})
 	for start := 0; start < len(docs); {
 		end, creates := start, 0
-		for end < len(docs) && docs[end].kind == docs[start].kind && (end == start || creates+len(docs[end].creates) <= docGroupSize) {
+		for end < len(docs) && docs[end].kind == docs[start].kind && (end == start || (creates+len(docs[end].creates) <= docGroupSize && end-start < docGroupSize)) {
 			creates += len(docs[end].creates)
 			end++
 		}

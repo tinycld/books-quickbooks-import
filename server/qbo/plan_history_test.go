@@ -388,6 +388,41 @@ func TestPlanHistory_BooksHasOpeningBalances(t *testing.T) {
 	}
 }
 
+// The snapshot has no defined order: a draft that comes before a posted entry
+// of the same id must not make the plan post a second copy.
+func TestPlanHistory_PostedEntryWinsOverDraftOfSameID(t *testing.T) {
+	rows := testBlocks(testCheckBlock("1", "02/01/2026", "100", "10.00"))
+	snap := testBalanceSnapshot()
+	snap.HistoryEntries = []api.HistoryEntryRef{
+		{ID: "snapentry000001", Memo: "QuickBooks Check 100 · QBO case Shell [QB 1]", Status: "draft"},
+		{ID: "snapentry000002", Number: "JE-1", Memo: "QuickBooks Check 100 · QBO case Shell [QB 1]", Status: "posted"},
+	}
+	resp := testPlanHistory(t, snap, testJournal(t, rows...))
+	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusSkipped, reasonExists)
+	if writes := testWrites(resp, api.KindHistory); len(writes) != 0 {
+		t.Errorf("%d history writes for an entry that is posted", len(writes))
+	}
+}
+
+func TestEmitDocs_BoundsAGroupOfPosts(t *testing.T) {
+	r := &run{}
+	for i := 0; i < docGroupSize+1; i++ {
+		r.docs = append(r.docs, plannedDoc{
+			day: "2026-02-01", rank: docRankEntry, order: i, kind: api.KindHistory,
+			post: api.RecordWrite{Op: api.OpUpdate, Name: "p"},
+			done: []api.KindCount{{Kind: api.KindHistory, Rows: 1}},
+		})
+	}
+	r.emitDocs()
+	var got []int
+	for _, g := range r.groups {
+		got = append(got, len(g.Writes))
+	}
+	if fmt.Sprint(got) != fmt.Sprint([]int{docGroupSize, 1}) {
+		t.Errorf("post groups: got %v, want [%d 1]", got, docGroupSize)
+	}
+}
+
 func TestPlanHistory_AnEarlierRun(t *testing.T) {
 	rows := testBlocks(
 		testCheckBlock("1", "02/01/2026", "100", "10.00"), // row 7: posted
