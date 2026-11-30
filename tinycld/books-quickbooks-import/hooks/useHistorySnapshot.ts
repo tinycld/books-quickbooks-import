@@ -69,10 +69,10 @@ function useHistoryRead(
  * The records an earlier full history made (spec 11): the manual journal entries, the
  * inventory adjustments, the invoices and the bills that are not void and whose memo
  * holds `[QB `, with the party lines of those entries and the ids of those entries that
- * a posted entry reverses (spec 13.4). The reads run only while `isActive` (the Review and Import steps, with
- * "Include history" on). They stay live through the run: the post of a draft is an update
- * of a row this client inserted, and pbtsdb updates only a row its store holds, so these
- * reads hold each draft the run makes.
+ * a posted entry reverses (spec 13.4). The reads run only while `isActive` (the Review
+ * and Import steps, with "Include history" on). They stay live through the run: the
+ * post of a draft is an update of a row this client inserted, and pbtsdb updates only a
+ * row its store holds, so these reads hold each draft the run makes.
  *
  * `lists` is the six empty lists when not active, and null until every read has loaded.
  */
