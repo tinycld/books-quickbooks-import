@@ -1,5 +1,11 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
-import { chooseFiles, continueToReview, expectFilesRead, openImport } from './qbo-helpers'
+import {
+    chooseFiles,
+    continueToReview,
+    expectFilesRead,
+    expectNoSidewaysScroll,
+    openImport,
+} from './qbo-helpers'
 
 // The "Include history" choice of the Files step and what it changes on the screen. No
 // test here stores a Books record: each one stops before the Import step. The one test
@@ -74,10 +80,21 @@ async function isAbove(upper: Locator, lower: Locator): Promise<boolean> {
     return upperEdges.bottom <= lowerEdges.top
 }
 
-function hasNoSidewaysScroll(page: Page): Promise<boolean> {
-    return page.evaluate(
-        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
-    )
+// The left edge of an element, read again until it is laid out.
+async function leftOf(locator: Locator): Promise<number | null> {
+    const box = await locator.boundingBox()
+    return box ? box.x : null
+}
+
+async function topOf(locator: Locator): Promise<number | null> {
+    const edges = await edgesOf(locator)
+    return edges ? Math.round(edges.top) : null
+}
+
+async function isLeftOf(left: Locator, right: Locator): Promise<boolean> {
+    const [leftX, rightX] = [await leftOf(left), await leftOf(right)]
+    if (leftX === null || rightX === null) return false
+    return leftX < rightX
 }
 
 test.describe('qbo-full-history: the choice', () => {
@@ -88,6 +105,12 @@ test.describe('qbo-full-history: the choice', () => {
         const toggle = page.getByTestId('qbo-include-history')
         await expect(toggle).toHaveAttribute('aria-checked', 'false')
         await expectComparison(page)
+        // At desktop width the two columns sit side by side.
+        const off = page.getByTestId('qbo-history-off')
+        const on = page.getByTestId('qbo-history-on')
+        await expect.poll(() => topOf(off)).not.toBeNull()
+        await expect.poll(async () => (await topOf(off)) === (await topOf(on))).toBe(true)
+        await expect.poll(() => isLeftOf(off, on)).toBe(true)
         for (const kind of HISTORY_KINDS) await expect(kindBlock(page, kind.id)).toHaveCount(0)
 
         await toggle.click()
@@ -110,6 +133,7 @@ test.describe('qbo-full-history: the choice', () => {
         await expect(page.getByText('Include history: on or off', { exact: true })).toBeVisible()
         await expect(page.getByText('With On, the Journal report is required.')).toBeVisible()
         await page.keyboard.press('Escape')
+        await expect(page.getByText('Include history: on or off', { exact: true })).toBeHidden()
 
         await toggle.click()
         await expect(toggle).toHaveAttribute('aria-checked', 'false')
@@ -123,7 +147,7 @@ test.describe('qbo-full-history: the choice', () => {
         const off = page.getByTestId('qbo-history-off')
         const on = page.getByTestId('qbo-history-on')
         await expect.poll(() => isAbove(off, on)).toBe(true)
-        await expect.poll(() => hasNoSidewaysScroll(page)).toBe(true)
+        await expectNoSidewaysScroll(page)
 
         await page.getByTestId('qbo-include-history').click()
         await expect(kindBlock(page, 'history')).toContainText('No file')
@@ -133,7 +157,7 @@ test.describe('qbo-full-history: the choice', () => {
             .poll(() => isAbove(kindBlock(page, 'history'), kindBlock(page, 'inventory-history')))
             .toBe(true)
         await expectComparison(page)
-        await expect.poll(() => hasNoSidewaysScroll(page)).toBe(true)
+        await expectNoSidewaysScroll(page)
     })
 
     test('a history file with the choice off shows in its block and its rows are skipped', async ({
@@ -209,6 +233,6 @@ test.describe('qbo-full-history: the choice', () => {
         await expect(card).toContainText('Skipped')
         await expect(card).toContainText('after the starting date')
         await expect(card).toContainText('Row')
-        await expect.poll(() => hasNoSidewaysScroll(page)).toBe(true)
+        await expectNoSidewaysScroll(page)
     })
 })

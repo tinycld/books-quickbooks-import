@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { expectCurrentStep, toReview } from './qbo-helpers'
+import { expectCurrentStep, expectNoSidewaysScroll, toReview } from './qbo-helpers'
 
 // The Review step. Every test here uses the hand-built case files and stops before
 // the Import step, so no Books record is stored and nothing depends on whether the
@@ -141,13 +141,6 @@ test.describe('qbo-cutover-import: review', () => {
         await page.getByTestId('qbo-review-filter-ready').click()
         await expect(reviewRow(page, 'QBO case Odd')).toHaveCount(0)
         await expect(reviewRow(page, 'QBO case Fees')).toHaveCount(1)
-        await expect
-            .poll(() =>
-                page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <= document.documentElement.clientWidth
-                )
-            )
-            .toBe(true)
+        await expectNoSidewaysScroll(page)
     })
 })

@@ -48,7 +48,6 @@ export function useFilesForm() {
     const submit = form.handleSubmit(values => {
         if (useImportStore.getState().reading !== null) return
         setDate(values.date)
-        setIncludeHistory(values.includeHistory)
         setStep('map')
     })
     const onContinue = () => void submit()
