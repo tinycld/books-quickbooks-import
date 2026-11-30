@@ -63,6 +63,43 @@ var headingLists = map[string]map[string][]string{
 		"debit":   {"Debit"},
 		"credit":  {"Credit"},
 	},
+	"history": {
+		"date":        {"Transaction date", "Date"},
+		"type":        {"Transaction type"},
+		"number":      {"Num", "No."},
+		"name":        {"Name"},
+		"description": {"Description", "Memo/Description"},
+		"account":     {"Account Name", "Account", "Account full name"},
+		"debit":       {"Debit"},
+		"credit":      {"Credit"},
+	},
+	"inventory-history": {
+		"date":           {"Transaction date", "Date"},
+		"product":        {"Product/Service", "Product/Service full name"},
+		"type":           {"Transaction type"},
+		"number":         {"Num", "No."},
+		"name":           {"Name"},
+		"quantity":       {"Qty", "Quantity"},
+		"value":          {"Inventory cost"},
+		"quantity_after": {"Qty on hand"},
+		"value_after":    {"Asset value"},
+	},
+	"open-invoices": {
+		"date":         {"Date", "Transaction date"},
+		"type":         {"Transaction type"},
+		"number":       {"Num", "No."},
+		"terms":        {"Term", "Terms"},
+		"due_date":     {"Due date"},
+		"open_balance": {"Open balance"},
+	},
+	"unpaid-bills": {
+		"date":         {"Date", "Transaction date"},
+		"type":         {"Transaction type"},
+		"number":       {"Num", "No."},
+		"due_date":     {"Due date"},
+		"amount":       {"Amount"},
+		"open_balance": {"Open balance"},
+	},
 	"purchase-orders": {
 		"date":          {"Transaction date", "Date"},
 		"number":        {"Num", "No."},
@@ -106,8 +143,23 @@ type signature struct {
 
 // signatures is in the order they are tried. Open purchase orders come
 // before vendors, because an order report may head its vendor column
-// "Vendor", the vendors list's own heading.
+// "Vendor", the vendors list's own heading. The four history reports come
+// first: the Inventory Valuation Detail has the Qty and Asset value headings of
+// the Inventory Valuation Summary, and the Journal the Debit and Credit of the
+// Trial Balance.
 var signatures = []signature{
+	{"history", func(s headingSet) bool {
+		return s.any("Transaction type") && s.any("Account Name", "Account", "Account full name") && s.any("Debit") && s.any("Credit")
+	}},
+	{"inventory-history", func(s headingSet) bool {
+		return s.any("Transaction type") && s.any("Qty", "Quantity") && s.any("Inventory cost")
+	}},
+	{"unpaid-bills", func(s headingSet) bool {
+		return s.any("Transaction type") && s.any("Open balance") && s.any("Due date") && s.any("Past due")
+	}},
+	{"open-invoices", func(s headingSet) bool {
+		return s.any("Transaction type") && s.any("Open balance") && s.any("Due date")
+	}},
 	{"purchase-orders", func(s headingSet) bool {
 		return s.any("Num") && s.any("Vendor display name", "Vendor") && s.any("Product/Service")
 	}},

@@ -102,6 +102,40 @@ var Kinds = []struct{ ID, Name string }{
 	{KindPurchaseOrders, KindPurchaseOrdersName},
 }
 
+// The ids of the four kinds of file of a full history. HistoryKinds lists them
+// in order. They come after the seven kinds of a cutover.
+const (
+	KindHistory          = "history"
+	KindInventoryHistory = "inventory-history"
+	KindOpenInvoices     = "open-invoices"
+	KindUnpaidBills      = "unpaid-bills"
+)
+
+// The name of each history kind on the screen and in the command line's output.
+const (
+	KindHistoryName          = "History"
+	KindInventoryHistoryName = "Inventory history"
+	KindOpenInvoicesName     = "Open invoices"
+	KindUnpaidBillsName      = "Unpaid bills"
+)
+
+// The QuickBooks Online export of each history kind.
+const (
+	KindHistoryExport          = "Journal report, All Dates"
+	KindInventoryHistoryExport = "Inventory Valuation Detail report, All Dates"
+	KindOpenInvoicesExport     = "Open Invoices report, as of the starting date"
+	KindUnpaidBillsExport      = "Unpaid Bills report, All Dates"
+)
+
+// HistoryKinds are the four kinds of a full history, in the order of the
+// full history design's Terms table. A plan reads them only with History on.
+var HistoryKinds = []struct{ ID, Name string }{
+	{KindHistory, KindHistoryName},
+	{KindInventoryHistory, KindInventoryHistoryName},
+	{KindOpenInvoices, KindOpenInvoicesName},
+	{KindUnpaidBills, KindUnpaidBillsName},
+}
+
 // The date formats of a date column. DateFormats lists them.
 const (
 	FormatMDY = "M/D/YYYY"

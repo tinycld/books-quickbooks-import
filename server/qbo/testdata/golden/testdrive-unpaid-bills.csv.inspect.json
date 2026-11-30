@@ -1,0 +1,65 @@
+{
+  "name": "testdrive-unpaid-bills.csv",
+  "kind": "unpaid-bills",
+  "fields": [
+    {
+      "id": "date",
+      "label": "Date",
+      "required": true,
+      "is_date": true
+    },
+    {
+      "id": "type",
+      "label": "Transaction type",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "number",
+      "label": "Number",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "due_date",
+      "label": "Due date",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "amount",
+      "label": "Amount",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "open_balance",
+      "label": "Open balance",
+      "required": true,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "Date",
+    "Transaction type",
+    "Num",
+    "Due date",
+    "Past due",
+    "Amount",
+    "Open balance"
+  ],
+  "mapping": {
+    "amount": 6,
+    "date": 1,
+    "due_date": 4,
+    "number": 3,
+    "open_balance": 7,
+    "type": 2
+  },
+  "date_format": "M/D/YYYY",
+  "row_count": 5,
+  "as_of": "",
+  "problem": "",
+  "refused": false
+}

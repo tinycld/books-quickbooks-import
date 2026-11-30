@@ -28,6 +28,9 @@ type Row struct {
 	// Number is the 1-based row of the file.
 	Number int
 	Cells  []string
+	// Group is the texts of the group rows the row is under, outermost first,
+	// for a kind of pathKinds; nil for every other kind.
+	Group []string
 }
 
 // excelDigits is the count of significant digits Excel keeps of a number.
@@ -189,6 +192,12 @@ func tableOf(grid [][]string, header int, kind Kind) (Table, map[string]int) {
 	headings := headingsOf(grid[header])
 	mapping := suggestMapping(headings, kind)
 	table := Table{Headings: headings, Rows: dataRows(grid, header, kind, mapping)}
+	if pathKinds[kind.ID] {
+		paths := groupPaths(grid, header, kind, mapping)
+		for i := range table.Rows {
+			table.Rows[i].Group = paths[table.Rows[i].Number-1]
+		}
+	}
 	if asOfKinds[kind.ID] {
 		table.AsOf = asOfOf(grid[:header])
 	}

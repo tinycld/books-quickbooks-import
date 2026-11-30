@@ -5,7 +5,7 @@ package qbo
 
 import "tinycld.org/packages/books-quickbooks-import/api"
 
-// Kind is one of the seven files of a cutover.
+// Kind is one of the seven files of a cutover or of the four of a full history.
 type Kind struct {
 	ID string
 	// Name is the kind's name on the screen.
@@ -118,13 +118,64 @@ var kindDetails = map[string]kindDetail{
 			field("total", "Total amount"),
 		},
 	},
+	api.KindHistory: {
+		Export: api.KindHistoryExport,
+		Fields: []api.FieldDef{
+			{ID: "date", Label: "Date", Required: true, IsDate: true},
+			required("type", "Transaction type"),
+			field("number", "Number"),
+			field("name", "Name"),
+			field("description", "Description"),
+			required("account", "Account"),
+			required("debit", "Debit"),
+			required("credit", "Credit"),
+		},
+	},
+	api.KindInventoryHistory: {
+		Export: api.KindInventoryHistoryExport,
+		Fields: []api.FieldDef{
+			{ID: "date", Label: "Date", Required: true, IsDate: true},
+			required("product", "Product"),
+			required("type", "Transaction type"),
+			field("number", "Number"),
+			field("name", "Name"),
+			required("quantity", "Quantity"),
+			required("value", "Inventory cost"),
+			field("quantity_after", "Quantity on hand"),
+			field("value_after", "Asset value"),
+		},
+	},
+	api.KindOpenInvoices: {
+		Export: api.KindOpenInvoicesExport,
+		Fields: []api.FieldDef{
+			{ID: "date", Label: "Date", Required: true, IsDate: true},
+			required("type", "Transaction type"),
+			field("number", "Number"),
+			field("terms", "Terms"),
+			field("due_date", "Due date"),
+			required("open_balance", "Open balance"),
+		},
+	},
+	api.KindUnpaidBills: {
+		Export: api.KindUnpaidBillsExport,
+		Fields: []api.FieldDef{
+			{ID: "date", Label: "Date", Required: true, IsDate: true},
+			required("type", "Transaction type"),
+			field("number", "Number"),
+			field("due_date", "Due date"),
+			field("amount", "Amount"),
+			required("open_balance", "Open balance"),
+		},
+	},
 }
 
-// Kinds answers the seven kinds, in the order of api.Kinds (the spec's Terms
-// table).
+// Kinds answers the seven kinds of a cutover, in the order of api.Kinds (the
+// spec's Terms table), then the four kinds of a full history, in the order of
+// api.HistoryKinds.
 func Kinds() []Kind {
-	out := make([]Kind, len(api.Kinds))
-	for i, k := range api.Kinds {
+	ids := append(append([]struct{ ID, Name string }{}, api.Kinds...), api.HistoryKinds...)
+	out := make([]Kind, len(ids))
+	for i, k := range ids {
 		detail := kindDetails[k.ID]
 		out[i] = Kind{ID: k.ID, Name: k.Name, Export: detail.Export, Fields: append([]api.FieldDef(nil), detail.Fields...)}
 	}
@@ -148,7 +199,17 @@ func (k Kind) nameField() string {
 }
 
 // asOfKinds are the reports whose title names the day they are as of.
-var asOfKinds = map[string]bool{api.KindInventory: true, api.KindBalances: true}
+var asOfKinds = map[string]bool{api.KindInventory: true, api.KindBalances: true, api.KindOpenInvoices: true}
 
 // groupKinds are the reports that put a group row above the rows of a group.
-var groupKinds = map[string]bool{api.KindInventory: true, api.KindPurchaseOrders: true}
+var groupKinds = map[string]bool{
+	api.KindInventory: true, api.KindPurchaseOrders: true,
+	api.KindHistory: true, api.KindInventoryHistory: true, api.KindOpenInvoices: true, api.KindUnpaidBills: true,
+}
+
+// pathKinds are the reports whose rows need the group rows they are under
+// (Row.Group): the transaction id of a Journal block, the item of an Inventory
+// Valuation Detail block, the customer or the vendor of an open item.
+var pathKinds = map[string]bool{
+	api.KindHistory: true, api.KindInventoryHistory: true, api.KindOpenInvoices: true, api.KindUnpaidBills: true,
+}
