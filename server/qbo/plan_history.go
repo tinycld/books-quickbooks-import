@@ -167,12 +167,18 @@ func planFullHistory(r *run) {
 				}
 			}
 		}
+		if s, has := r.sheets[api.KindBalances]; has {
+			for _, row := range s.table.Rows {
+				r.addRow(api.KindBalances, rowOf(row, strings.TrimSpace(s.cell(row, "account")), nil, api.StatusError, msgNoJournal))
+			}
+		}
 		return
 	}
 	planHistory(r, journal)
 	settleHistory(r)
 	finishHistory(r)
 	r.emitDocs()
+	planHistoryBalances(r)
 }
 
 // skipHistoryKinds makes each row of a history file Skipped: the user gave the

@@ -67,7 +67,9 @@ type entryPart struct {
 
 func planBalances(r *run) {
 	s, ok := r.sheets["balances"]
-	if !ok {
+	// With Include history on the history brings every balance, and the
+	// Trial Balance is a check (planHistoryBalances).
+	if !ok || r.req.History {
 		return
 	}
 	rows := readBalanceRows(r, s)

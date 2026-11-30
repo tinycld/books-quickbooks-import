@@ -133,7 +133,9 @@ func planCustomers(r *run) {
 	if !ok {
 		return
 	}
-	r.note(noteOpenBalances)
+	if !r.req.History {
+		r.note(noteOpenBalances)
+	}
 	snapshot := r.req.Snapshot.Customers
 	displayOf := map[string]string{}
 	for _, c := range snapshot {
@@ -247,7 +249,9 @@ func planVendors(r *run) {
 	if !ok {
 		return
 	}
-	r.note(noteOpenBalances)
+	if !r.req.History {
+		r.note(noteOpenBalances)
+	}
 	byKey := firstRows{}
 	var writes []pendingWrite
 	var rows []*partyRow
