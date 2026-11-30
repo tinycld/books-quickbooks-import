@@ -123,17 +123,21 @@ export function useHistorySnapshot(isActive: boolean) {
     })
     // The history entries that a posted entry reverses: Books counts the reversal in
     // the open amount of the item, so the plan must not pair their lines (spec 13.3.2).
+    // The outer alias is not `entry`: TanStack DB refuses a subquery whose collection
+    // alias is also a collection alias of its parent query.
     const reversed = useLiveQuery({
         query: q => {
             if (!isActive || !entriesCollection) return null
             return q
-                .from({ entry: entriesCollection })
+                .from({ reversal: entriesCollection })
                 .innerJoin(
                     { history: historyEntriesQuery(q, entriesCollection) },
-                    ({ entry, history }) => eq(entry.reverses, history.id)
+                    ({ reversal, history }) => eq(reversal.reverses, history.id)
                 )
-                .where(({ entry }) => and(eq(entry.status, 'posted'), not(eq(entry.reverses, ''))))
-                .select(({ entry }) => ({ reverses: entry.reverses }))
+                .where(({ reversal }) =>
+                    and(eq(reversal.status, 'posted'), not(eq(reversal.reverses, '')))
+                )
+                .select(({ reversal }) => ({ reverses: reversal.reverses }))
         },
         queryKey: [KEY, 'reversed', isActive],
     })
