@@ -1,0 +1,9 @@
+QBO case History Company,,,,,,,
+Unpaid Bills Report,,,,,,,
+All Dates,,,,,,,
+
+,Date,Transaction type,Num,Due date,Past due,Amount,Open balance
+QBO hist Vendor,,,,,,,
+,11/05/2026,Bill,,11/15/2026,14,80.00,80.00
+Total for QBO hist Vendor,,,,,,$80.00,$80.00
+TOTAL,,,,,,$80.00,$80.00

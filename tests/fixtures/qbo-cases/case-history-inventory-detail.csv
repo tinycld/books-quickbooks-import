@@ -1,0 +1,8 @@
+QBO case History Company,,,,,,,,,,
+Inventory Valuation Detail,,,,,,,,,,
+All Dates,,,,,,,,,,
+
+,Product/Service,Transaction date,Transaction type,Num,Name,Qty,Rate,Inventory cost,Qty on hand,Asset value
+QBO hist Pump,,,,,,,,,,
+,QBO hist Pump,11/03/2026,Inventory Adjust,START,,5.00,10.00,50.00,5.00,50.00
+Total for QBO hist Pump,,,,,,5.00,,$50.00,5.00,$50.00

@@ -1,0 +1,12 @@
+QBO case History Company,,,,
+Account List,,,,
+
+Account Name,Type,Detail type,Description,Total balance
+QBO hist Checking,Bank,Checking,,
+QBO hist Receivable,Accounts receivable (A/R),Accounts Receivable (A/R),,
+QBO hist Stock,Other Current Assets,Inventory,,
+QBO hist Payable,Accounts payable (A/P),Accounts Payable (A/P),,
+QBO hist Sales,Income,Service/Fee Income,,
+QBO hist COGS,Cost of Goods Sold,Supplies & Materials - COGS,,
+QBO hist Rent,Expenses,Office/General Administrative Expenses,,
+TOTAL,,,,
