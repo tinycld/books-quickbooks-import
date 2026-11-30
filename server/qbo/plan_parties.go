@@ -193,6 +193,11 @@ func planCustomers(r *run) {
 	}
 	r.addGroups("customers", partyGroupSize, writes)
 	for _, p := range rows {
+		// A row that is Ready or matched a Books customer is a customer a
+		// history line or an open invoice can name.
+		if p.id != "" {
+			r.customers[Fold(p.fullName)] = p.id
+		}
 		r.addRow("customers", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
 	}
 }

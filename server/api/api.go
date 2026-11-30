@@ -45,6 +45,10 @@ const (
 	// MemoOrderPrefix is the memo of an imported purchase order, before its
 	// QuickBooks order number.
 	MemoOrderPrefix = "QuickBooks PO "
+	// MemoHistoryMarker starts the tail of the memo of a record of a full
+	// history: "[QB 131]", "[QB 131 open stock]". The text after it is
+	// QuickBooks' id of the transaction, then the flags.
+	MemoHistoryMarker = "[QB "
 )
 
 // KindIncomeExpenses is the write group of the income and expenses entry,
@@ -188,6 +192,8 @@ type SnapshotCustomer struct {
 	ID          string `json:"id"`
 	DisplayName string `json:"display_name"`
 	Parent      string `json:"parent"`
+	// Inactive is true for a customer that Books refuses on a journal line.
+	Inactive bool `json:"inactive"`
 }
 
 // SnapshotVendor is one Books vendor of the snapshot.
@@ -216,6 +222,17 @@ type SnapshotOrder struct {
 	Memo   string `json:"memo"`
 }
 
+// HistoryEntryRef is one Books record that an earlier full history import
+// made: its memo holds MemoHistoryMarker.
+type HistoryEntryRef struct {
+	ID string `json:"id"`
+	// Number is the Books number of a posted record, "" for a draft.
+	Number string `json:"number"`
+	Memo   string `json:"memo"`
+	// Status is draft or posted.
+	Status string `json:"status"`
+}
+
 // Snapshot is what the client reads from Books and sends with the files.
 type Snapshot struct {
 	Accounts           []SnapshotAccount  `json:"accounts"`
@@ -236,6 +253,9 @@ type Snapshot struct {
 	// IncomeExpensesEntry is true when IncomeExpensesID is set.
 	IncomeExpensesEntry bool            `json:"income_expenses_entry"`
 	PurchaseOrders      []SnapshotOrder `json:"purchase_orders"`
+	// HistoryEntries are the manual journal entries that are not void and
+	// whose memo holds MemoHistoryMarker.
+	HistoryEntries []HistoryEntryRef `json:"history_entries"`
 }
 
 // PlanFile is the mapping of one uploaded file of a plan request.
@@ -252,7 +272,10 @@ type PlanRequest struct {
 	Date              string     `json:"date"`
 	Files             []PlanFile `json:"files"`
 	IncomeAndExpenses bool       `json:"income_and_expenses"`
-	Snapshot          Snapshot   `json:"snapshot"`
+	// History is the "Include history" choice: the plan reads the four
+	// history kinds and brings every transaction through the starting date.
+	History  bool     `json:"history"`
+	Snapshot Snapshot `json:"snapshot"`
 }
 
 // PlanRow is one data row of a file with its status.

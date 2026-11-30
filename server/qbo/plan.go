@@ -74,7 +74,10 @@ func startsWith(start string) func(string) bool {
 
 // runTotalOrder is the order of PlanResponse.RunTotals: the order Import
 // writes the kinds in.
-var runTotalOrder = []string{api.KindAccounts, api.KindCustomers, api.KindVendors, api.KindProducts, api.KindInventory, api.KindBalances, api.KindIncomeExpenses, api.KindPurchaseOrders}
+var runTotalOrder = []string{
+	api.KindAccounts, api.KindCustomers, api.KindVendors, api.KindProducts, api.KindInventory, api.KindBalances, api.KindIncomeExpenses, api.KindPurchaseOrders,
+	api.KindHistory, api.KindInventoryHistory, api.KindOpenInvoices, api.KindUnpaidBills,
+}
 
 // sheet is the table of one file, read by its mapping.
 type sheet struct {
@@ -140,6 +143,17 @@ type run struct {
 	// hasIncomeExpenses is true when a trial balance row names an income or
 	// expense account.
 	hasIncomeExpenses bool
+	// customers is the customers of Books and of the plan by folded name: a
+	// top-level customer by its display name, a sub-customer by
+	// "<parent display name>:<display name>". inactiveCustomers is the ids of
+	// those that are inactive in Books.
+	customers         map[string]string
+	inactiveCustomers map[string]bool
+	// history is the transactions of the Journal file, in file order, when
+	// Include history is on. docs are the records of the history that are
+	// written as a draft and then posted.
+	history []*historyEntry
+	docs    []plannedDoc
 }
 
 // Plan reads the files and answers the plan. It answers an error only for a
@@ -168,6 +182,7 @@ func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, erro
 	for _, later := range planLater {
 		later(r)
 	}
+	planFullHistory(r)
 	return r.response(), nil
 }
 
@@ -254,6 +269,25 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		products:        map[string]productRef{},
 		inactiveVendors: map[string]bool{},
 		openingValues:   map[string]int64{},
+
+		customers:         map[string]string{},
+		inactiveCustomers: map[string]bool{},
+	}
+	displayOf := map[string]string{}
+	for _, c := range req.Snapshot.Customers {
+		displayOf[c.ID] = c.DisplayName
+	}
+	for _, c := range req.Snapshot.Customers {
+		name := c.DisplayName
+		if c.Parent != "" {
+			name = displayOf[c.Parent] + ":" + c.DisplayName
+		}
+		if _, taken := r.customers[Fold(name)]; !taken {
+			r.customers[Fold(name)] = c.ID
+		}
+		if c.Inactive {
+			r.inactiveCustomers[c.ID] = true
+		}
 	}
 	for id := range sheets {
 		r.kinds[id] = &api.PlanKind{Kind: id, Rows: []api.PlanRow{}}
