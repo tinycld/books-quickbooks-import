@@ -21,6 +21,12 @@ type Table struct {
 	// AsOf is the day (YYYY-MM-DD) of the title "As of <day>" of an
 	// Inventory Valuation Summary or a Trial Balance, or "".
 	AsOf string
+	// EmptyGroups is, for a kind of pathKinds, each group row that closed
+	// with no data row under it: Number is its file row, Cells its cells, and
+	// Group its path with the group itself last. A Journal id row followed at
+	// once by its total is a transaction with no amounts. Nil for every other
+	// kind.
+	EmptyGroups []Row
 }
 
 // Row is one data row.
@@ -193,9 +199,12 @@ func tableOf(grid [][]string, header int, kind Kind) (Table, map[string]int) {
 	mapping := suggestMapping(headings, kind)
 	table := Table{Headings: headings, Rows: dataRows(grid, header, kind, mapping)}
 	if pathKinds[kind.ID] {
-		paths := groupPaths(grid, header, kind, mapping)
+		paths, empties := groupPaths(grid, header, kind, mapping)
 		for i := range table.Rows {
 			table.Rows[i].Group = paths[table.Rows[i].Number-1]
+		}
+		for _, g := range empties {
+			table.EmptyGroups = append(table.EmptyGroups, Row{Number: g.row + 1, Cells: padded(grid[g.row], len(grid[header])), Group: g.path})
 		}
 	}
 	if asOfKinds[kind.ID] {

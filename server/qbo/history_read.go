@@ -2,6 +2,7 @@ package qbo
 
 import (
 	"fmt"
+	"math"
 	"strings"
 )
 
@@ -24,7 +25,8 @@ type historyLine struct {
 type historyBlock struct {
 	// ID is QuickBooks' id of the transaction, the text of the block's id row.
 	ID string
-	// Row is the file row of the block's first line.
+	// Row is the file row of the block's first line, or of its id row when
+	// the block has no line.
 	Row int
 	// Day is the transaction date, YYYY-MM-DD.
 	Day    string
@@ -44,6 +46,8 @@ type historyBlock struct {
 // transaction.
 const (
 	historyNoID        = "The transaction has no id row above it in the Journal report."
+	historyTwiceID     = "The transaction id %s appears twice in the Journal report."
+	historyNoDate      = "The transaction has no date."
 	historyBadDate     = "The date %q of row %d is not a date in the format %s."
 	historyTwoDates    = "The transaction has two dates: %s and %s."
 	historyBadAmount   = "The amount %q of row %d is not a number."
@@ -54,35 +58,59 @@ const (
 
 // readHistory answers the transactions of a Journal sheet, in the order of the
 // file. The type, the number and the name of a block are those of its first
-// line that has one; QuickBooks repeats them on every line.
+// line that has one; QuickBooks repeats them on every line. The rows of one
+// block are next to each other: an id that comes again after another block is
+// a block of its own, with a problem. An id row with its total right below it
+// is a block with no amounts.
 func readHistory(s sheet) []historyBlock {
 	var blocks []historyBlock
-	at := map[string]int{}
-	for _, row := range s.table.Rows {
-		id := ""
-		if len(row.Group) > 0 {
-			id = strings.TrimSpace(row.Group[len(row.Group)-1])
+	seen := map[string]bool{}
+	// open is the index of the block that the next row of its id joins, or -1.
+	open := -1
+	start := func(id string, row int) {
+		b := historyBlock{ID: id, Row: row}
+		switch {
+		case id == "":
+			b.Problem = historyNoID
+		case seen[id]:
+			b.Problem = fmt.Sprintf(historyTwiceID, id)
+		default:
+			seen[id] = true
 		}
-		// A row with no id row above it is a block of its own.
-		key := id
-		if id == "" {
-			key = fmt.Sprintf("\x00row %d", row.Number)
-		}
-		i, known := at[key]
-		if !known {
-			i = len(blocks)
-			at[key] = i
-			blocks = append(blocks, historyBlock{ID: id, Row: row.Number})
-			if id == "" {
-				blocks[i].Problem = historyNoID
-			}
-		}
-		addHistoryRow(&blocks[i], s, row)
+		blocks = append(blocks, b)
+		open = len(blocks) - 1
 	}
+	empties := s.table.EmptyGroups
+	startEmpties := func(before int) {
+		for len(empties) > 0 && empties[0].Number < before {
+			start(historyID(empties[0]), empties[0].Number)
+			empties = empties[1:]
+			// No row joins an empty block.
+			open = -1
+		}
+	}
+	for _, row := range s.table.Rows {
+		startEmpties(row.Number)
+		id := historyID(row)
+		// A row with no id row above it is a block of its own.
+		if open < 0 || id == "" || blocks[open].ID != id {
+			start(id, row.Number)
+		}
+		addHistoryRow(&blocks[open], s, row)
+	}
+	startEmpties(math.MaxInt)
 	for i := range blocks {
 		closeHistoryBlock(&blocks[i])
 	}
 	return blocks
+}
+
+// historyID is the transaction id of a row: the text of its innermost group.
+func historyID(row Row) string {
+	if len(row.Group) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(row.Group[len(row.Group)-1])
 }
 
 func (b *historyBlock) fail(format string, args ...any) {
@@ -165,10 +193,10 @@ func closeHistoryBlock(b *historyBlock) {
 		credits += line.Credit
 	}
 	switch {
-	case b.Day == "":
-		b.fail(historyBadDate, "", b.Row, "any")
 	case len(b.Lines) == 0:
 		b.Empty = true
+	case b.Day == "":
+		b.fail(historyNoDate)
 	case debits != credits:
 		b.fail(historyNotBalanced, centsText(debits), centsText(credits))
 	}

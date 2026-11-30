@@ -119,3 +119,83 @@ func TestReadHistory_Problems(t *testing.T) {
 		t.Errorf("transaction 1 Day = %q", ok.Day)
 	}
 }
+
+// The layouts of the blocks themselves: a line above the first id row, a
+// negative credit, an id row with its total right below it, an id that
+// appears again after another block, and blocks with no date.
+func TestReadHistory_Blocks(t *testing.T) {
+	blocks := readHistory(historySheet(t, testCasesDir, "case-journal-blocks.csv"))
+	entry := "Journal Entry"
+	want := []historyBlock{
+		{
+			Row: 6, Day: "2026-10-01", Type: entry, Number: "0",
+			Lines:   []historyLine{{Row: 6, Account: "Checking", Description: "No id row", Debit: 1000}},
+			Problem: historyNoID,
+		},
+		{
+			// A negative credit is a debit.
+			ID: "1", Row: 8, Day: "2026-10-01", Type: entry, Number: "1",
+			Lines: []historyLine{
+				{Row: 8, Account: "Checking", Description: "A negative credit", Debit: 2500},
+				{Row: 9, Account: "Sales", Credit: 2500},
+			},
+		},
+		// "Total for 2" right below its id row: a block with no amounts.
+		{ID: "2", Row: 11, Empty: true},
+		{
+			ID: "3", Row: 14, Day: "2026-10-02", Type: entry, Number: "3",
+			Lines: []historyLine{
+				{Row: 14, Account: "Checking", Description: "Next to each other", Debit: 500},
+				{Row: 15, Account: "Sales", Credit: 500},
+			},
+		},
+		{
+			ID: "1", Row: 18, Day: "2026-10-03", Type: entry, Number: "1",
+			Lines: []historyLine{
+				{Row: 18, Account: "Checking", Description: "The id again", Debit: 700},
+				{Row: 19, Account: "Sales", Credit: 700},
+			},
+			Problem: "The transaction id 1 appears twice in the Journal report.",
+		},
+		{
+			ID: "4", Row: 22, Type: entry, Number: "4",
+			Lines: []historyLine{
+				{Row: 22, Account: "Checking", Description: "No date", Debit: 300},
+				{Row: 23, Account: "Sales", Credit: 300},
+			},
+			Problem: "The transaction has no date.",
+		},
+		// No date and no amounts: Empty, not an Error.
+		{ID: "5", Row: 26, Type: entry, Number: "5", Empty: true},
+	}
+	if len(blocks) != len(want) {
+		t.Fatalf("%d transactions, want %d: %+v", len(blocks), len(want), blocks)
+	}
+	for i := range want {
+		if !reflect.DeepEqual(blocks[i], want[i]) {
+			t.Errorf("transaction %d = %+v, want %+v", i, blocks[i], want[i])
+		}
+	}
+}
+
+// Table.EmptyGroups holds a group row that closes with no data row under it,
+// for a kind of pathKinds only.
+func TestReadTable_EmptyGroups(t *testing.T) {
+	table, err := ReadTable(fileBytes(t, testCasesDir, "case-journal-blocks.csv"), kindOf(t, api.KindHistory))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(table.EmptyGroups) != 1 {
+		t.Fatalf("EmptyGroups = %+v, want the id row 2 only", table.EmptyGroups)
+	}
+	got := table.EmptyGroups[0]
+	if got.Number != 11 || !reflect.DeepEqual(got.Group, []string{"2"}) || len(got.Cells) == 0 || got.Cells[0] != "2" {
+		t.Errorf("EmptyGroups[0] = %+v, want row 11 with the group [2]", got)
+	}
+	if rows := readRealTable(t, "testdrive-journal.csv", api.KindHistory).EmptyGroups; rows != nil {
+		t.Errorf("the real Journal: EmptyGroups = %+v, want none", rows)
+	}
+	if rows := readRealTable(t, "testdrive-inventory-valuation.xlsx", api.KindInventory).EmptyGroups; rows != nil {
+		t.Errorf("inventory: EmptyGroups = %+v, want nil", rows)
+	}
+}

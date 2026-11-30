@@ -1,6 +1,9 @@
 package qbo
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 // subGroupsMarker is how QuickBooks ends the total row of a group that has
 // groups of its own: "Total for Hartley Outdoor Supply with sub-customers",
@@ -22,13 +25,30 @@ func totalName(first string) (name, full string, withSubs bool) {
 	return full, full, false
 }
 
+// emptyGroup is a group row that closed with no data row under it.
+type emptyGroup struct {
+	// row is the 0-based grid row of the group row.
+	row int
+	// path is the texts of the open groups, the group itself last.
+	path []string
+}
+
+// openGroup is a group that a group row opened and no total row closed yet.
+type openGroup struct {
+	row     int
+	hasData bool
+}
+
 // groupPaths answers, for each data row below the header (by its 0-based grid
 // row), the texts of the group rows it is under, outermost first. A group row
 // opens a group. The total row of a group closes it; the total row of a group
 // whose sub-groups follow its own rows ("Total for X", then the sub-groups,
 // then "Total for X with sub-...") closes it only at the second total. A total
 // row that names no open group changes nothing, and "TOTAL" closes every group.
-func groupPaths(grid [][]string, header int, kind Kind, mapping map[string]int) map[int][]string {
+// It also answers, in file order, each group that a total row closed with no
+// data row under it; a group still open at the end of the file is not one (the
+// report's footer rows look like group rows).
+func groupPaths(grid [][]string, header int, kind Kind, mapping map[string]int) (map[int][]string, []emptyGroup) {
 	// lastSubsTotal is, for a folded group name, the last row that is its
 	// total with sub-groups.
 	lastSubsTotal := map[string]int{}
@@ -57,6 +77,17 @@ func groupPaths(grid [][]string, header int, kind Kind, mapping map[string]int) 
 	}
 	paths := map[int][]string{}
 	var open []string
+	var states []openGroup
+	var empties []emptyGroup
+	// closeFrom closes the open groups from the level down.
+	closeFrom := func(level int) {
+		for l := level; l < len(open); l++ {
+			if !states[l].hasData {
+				empties = append(empties, emptyGroup{row: states[l].row, path: append([]string{}, open[:l+1]...)})
+			}
+		}
+		open, states = open[:level], states[:level]
+	}
 	for i := header + 1; i < len(grid); i++ {
 		cells := grid[i]
 		columns := nonBlankColumns(cells)
@@ -67,7 +98,7 @@ func groupPaths(grid [][]string, header int, kind Kind, mapping map[string]int) 
 		if isTotalRow(first) {
 			name, full, withSubs := totalName(first)
 			if name == "" {
-				open = nil
+				closeFrom(0)
 				continue
 			}
 			// A group's own name can end in " with sub-<word>": when the short
@@ -90,19 +121,25 @@ func groupPaths(grid [][]string, header int, kind Kind, mapping map[string]int) 
 			switch {
 			case inner < 0:
 			case withSubs:
-				open = open[:outer]
+				closeFrom(outer)
 			case inner != outer || lastSubsTotal[name] < i:
-				open = open[:inner]
+				closeFrom(inner)
 			}
 			continue
 		}
 		if groups && isGroupRow(cells, kind, mapping) {
 			open = append(open, first)
+			states = append(states, openGroup{row: i})
 			continue
 		}
 		paths[i] = append([]string{}, open...)
+		for l := range states {
+			states[l].hasData = true
+		}
 	}
-	return paths
+	// An outer group closes after the groups inside it.
+	sort.Slice(empties, func(a, b int) bool { return empties[a].row < empties[b].row })
+	return paths, empties
 }
 
 func isOpen(open []string, name string) bool {
