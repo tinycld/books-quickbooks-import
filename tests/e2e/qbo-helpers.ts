@@ -175,9 +175,12 @@ export async function openBooksReport(page: Page, title: string): Promise<void> 
 export function csvCents(text: string | undefined): number {
     const value = (text ?? '').trim()
     if (value === '') return 0
-    const isNegative = /^[-−(]/.test(value) || value.endsWith(')')
+    const isParenthesised = value.startsWith('(') && value.endsWith(')')
+    const hasStrayParenthesis = !isParenthesised && /^\(|\)$/.test(value)
+    const isNegative = /^[-−]/.test(value) || isParenthesised
     const digits = value.replace(/[^0-9.]/g, '')
-    if (!/^\d+(\.\d{1,2})?$/.test(digits)) throw new Error(`not an amount: "${text}"`)
+    if (hasStrayParenthesis || !/^\d+(\.\d{1,2})?$/.test(digits))
+        throw new Error(`not an amount: "${text}"`)
     const [whole, fraction = ''] = digits.split('.')
     const amount = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
     return isNegative ? -amount : amount

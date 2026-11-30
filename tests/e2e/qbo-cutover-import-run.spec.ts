@@ -299,20 +299,20 @@ async function expectOnlyTheBooksDocument(
     const records = await reportCsvRecords(page)
     const total = records[0].indexOf('Total')
     if (total < 0) throw new Error(`${title}: no Total column in ${records[0].join(' | ')}`)
-    const cellsOf = (isWanted: (cell: string) => boolean) =>
+    const recordsWith = (isWanted: (cell: string) => boolean) =>
         records.filter(record => record.some(cell => isWanted(cell.trim())))
 
-    const partyRecords = cellsOf(cell => cell === party)
+    const partyRecords = recordsWith(cell => cell === party)
     expect(partyRecords.length, `${title}: records of ${party}`).toBeGreaterThanOrEqual(1)
     for (const record of partyRecords) {
         expect(csvCents(record[total]), `${title}: Total of ${party}`).toBe(openCents)
     }
 
-    const itemRecords = cellsOf(cell => itemLabel.test(cell))
+    const itemRecords = recordsWith(cell => itemLabel.test(cell))
     expect(itemRecords.length, `${title}: open item records`).toBe(1)
     expect(csvCents(itemRecords[0][total]), `${title}: Total of the open item`).toBe(openCents)
 
-    const historyItems = cellsOf(cell => cell.includes('Journal entry'))
+    const historyItems = recordsWith(cell => cell.includes('Journal entry'))
     expect(historyItems, `${title}: history items`).toHaveLength(0)
 }
 

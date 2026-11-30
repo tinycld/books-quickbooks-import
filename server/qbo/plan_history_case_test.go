@@ -105,12 +105,12 @@ func TestCaseHistory_Creates(t *testing.T) {
 	}
 }
 
-func caseText(b map[string]any, key string) string {
+func historyCaseText(b map[string]any, key string) string {
 	s, _ := b[key].(string)
 	return s
 }
 
-func caseAmount(b map[string]any, key string) float64 {
+func historyCaseAmount(b map[string]any, key string) float64 {
 	n, _ := b[key].(float64)
 	return n
 }
@@ -123,7 +123,7 @@ func TestCaseHistory_EachPaymentSettlesItsInvoiceOrBill(t *testing.T) {
 	lines := testLineWrites(t, resp)
 	var settling []int
 	for i, l := range lines {
-		if caseText(l, "settles") != "" {
+		if historyCaseText(l, "settles") != "" {
 			settling = append(settling, i)
 		}
 	}
@@ -141,7 +141,7 @@ func TestCaseHistory_EachPaymentSettlesItsInvoiceOrBill(t *testing.T) {
 		var found bool
 		for _, i := range settling {
 			s := lines[i]
-			if caseText(s, w.party) == "" || caseAmount(s, w.side) != w.amount {
+			if historyCaseText(s, w.party) == "" || historyCaseAmount(s, w.side) != w.amount {
 				continue
 			}
 			found = true
@@ -155,8 +155,9 @@ func TestCaseHistory_EachPaymentSettlesItsInvoiceOrBill(t *testing.T) {
 				t.Errorf("%s line settles %v, which is no earlier line write", w.party, s["settles"])
 				continue
 			}
-			if caseAmount(target, w.target) != w.amount || caseText(target, "account") != caseText(s, "account") ||
-				caseText(target, w.party) != caseText(s, w.party) {
+			if historyCaseAmount(target, w.target) != w.amount ||
+				historyCaseText(target, "account") != historyCaseText(s, "account") ||
+				historyCaseText(target, w.party) != historyCaseText(s, w.party) {
 				t.Errorf("%s line %v settles %v; want a %s line of %v with the same account and %s",
 					w.party, s, target, w.target, w.amount, w.party)
 			}
