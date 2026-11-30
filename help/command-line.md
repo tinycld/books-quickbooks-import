@@ -1,7 +1,7 @@
 ---
 title: QuickBooks import from the command line
-summary: Import QuickBooks Online exports into Books from a terminal or a script, check a file before you import it, and read the description of each import command.
-tags: [quickbooks, import, cli, command line, terminal, scripts, agents, json, cutover]
+summary: Import QuickBooks Online exports into Books from a terminal or a script, with or without the full history, check a file before you import it, and read the description of each import command.
+tags: [quickbooks, import, cli, command line, terminal, scripts, agents, json, cutover, full history, history]
 order: 10
 ---
 
@@ -25,7 +25,7 @@ The commands for the books themselves are in [Books from the command line](help:
     tinycld books-quickbooks-import sources
     ```
 
-2. Read the table. Each row is one kind of QuickBooks data: its id, its name, the file formats and the import modes. This version imports QuickBooks Online CSV and Excel (`.xlsx` and `.xls`) files in the `cutover` mode. QuickBooks gives the Customers and Vendors lists as `.xls` files: give them to the import as they are.
+2. Read the table. Each row is one kind of QuickBooks data: its id, its name, the file formats and the import modes. This version imports QuickBooks Online CSV and Excel (`.xlsx` and `.xls`) files in the `cutover` and `full-history` modes. QuickBooks gives the Customers and Vendors lists as `.xls` files: give them to the import as they are.
 
 You can type `qb-import` in place of `books-quickbooks-import`:
 
@@ -70,12 +70,40 @@ The `cutover plan` and `cutover run` commands read their options from a JSON doc
 ```
 
 - `date` is the starting date, written YYYY-MM-DD.
-- `files` holds the path of each file by its kind: `accounts`, `customers`, `vendors`, `products`, `inventory`, `balances` and `purchase-orders`. Give one file or more. A relative path is relative to the folder you run the command in.
+- `files` holds the path of each file by its kind: `accounts`, `customers`, `vendors`, `products`, `inventory`, `balances` and `purchase-orders`, and for a full history also `history`, `inventory-history`, `open-invoices` and `unpaid-bills`. Give one file or more. A relative path is relative to the folder you run the command in.
 - `mappings` is optional. For a kind, it gives the heading of the column of each field. A field that it does not name keeps the column that `inspect` suggests. The field ids are in the `fields` of `inspect --json`.
 - `date_format` is optional: `M/D/YYYY`, `D/M/YYYY` or `YYYY-MM-DD` for the dates of a file. Without it, the import uses the format that `inspect` suggests.
 - `income_and_expenses` is optional. When it is `false`, the income and expense rows of the trial balance are not imported. Without it, they are.
+- `history` is optional. When it is `true`, the import brings the full history (the `full-history` mode), as **Include history** does on the screen: see [Include history: on or off](help://books-quickbooks-import:include-history). The `history` file (the Journal report) is then required. Without the key, or with `false`, the import is a cutover, and each row of a history file is skipped.
 
 A kind, a field or a heading that does not exist stops the command before it asks for the plan or writes anything, and the message names it.
+
+### A full history
+
+To bring every transaction before the starting date, set `history` to `true` and give the Journal report. The other three history files are optional.
+
+```json
+{
+    "date": "2026-06-30",
+    "history": true,
+    "files": {
+        "accounts": "exports/accounts.csv",
+        "customers": "exports/customers.xls",
+        "vendors": "exports/vendors.xls",
+        "products": "exports/products.csv",
+        "history": "exports/journal.csv",
+        "inventory-history": "exports/inventory-valuation-detail.csv",
+        "open-invoices": "exports/open-invoices.csv",
+        "unpaid-bills": "exports/unpaid-bills.csv"
+    }
+}
+```
+
+The four reports are Journal, Inventory Valuation Detail, Open Invoices and Unpaid Bills. Run the Open Invoices report as of the starting date, and the other three reports with All Dates. The commands are the same: `cutover plan` shows the plan, and `cutover run` imports.
+
+- With `history`, a Trial Balance file (`balances`) is a check only. The import writes no opening balances; a difference between the history and the Trial Balance is an error of that account in the plan.
+- The stock comes from the Inventory Valuation Detail report, at the quantities and the values of QuickBooks. Each row of an `inventory` file is skipped.
+- Each open invoice and each unpaid bill becomes a Books document for its open balance.
 
 ## To see the plan
 

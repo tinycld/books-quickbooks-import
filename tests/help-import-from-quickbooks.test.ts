@@ -39,6 +39,11 @@ const KIND_EXPORTS = [
     { kind: /inventory value/i, export: /Inventory Valuation Summary/ },
     { kind: /opening balances/i, export: /Trial Balance/ },
     { kind: /open purchase orders/i, export: /Open Purchase Order Detail/ },
+    // The four kinds of a full history (full history spec 2).
+    { kind: /^History$/, export: /Journal/ },
+    { kind: /^Inventory history$/, export: /Inventory Valuation Detail/ },
+    { kind: /^Open invoices$/, export: /Open Invoices/ },
+    { kind: /^Unpaid bills$/, export: /Unpaid Bills/ },
 ]
 
 // A heading that is the step name, alone or after "Step <n>" or "<n>.".
@@ -140,6 +145,50 @@ describe('help/import-from-quickbooks.md', () => {
         expect(said).toMatch(/Inventory value rows/i)
         expect(said).toMatch(/Inventory value rows of items that are not in Books yet are errors/i)
         expect(said).toMatch(/same run as the Trial Balance/i)
+    })
+
+    it('has the section of the choice, with a link to its full text', () => {
+        const said = plainText(/^Include history: on or off$/)
+        expect(said).toMatch(/Off/)
+        expect(said).toMatch(/On/)
+        expect(said).toMatch(/Journal report/)
+        expect(said).toMatch(/no opening balances yet/)
+        expect(said).toContain('(help://books-quickbooks-import:include-history)')
+    })
+
+    it('says how to run each history report, and that they need Include history', () => {
+        for (const kind of [/^History$/, /^Inventory history$/, /^Unpaid bills$/]) {
+            expect(plainText(kind), String(kind)).toMatch(/All Dates/)
+        }
+        expect(plainText(/^Open invoices$/)).toMatch(/as of the starting date/i)
+        for (const kind of [
+            /^History$/,
+            /^Inventory history$/,
+            /^Open invoices$/,
+            /^Unpaid bills$/,
+        ]) {
+            expect(plainText(kind), String(kind)).toMatch(/Include history/)
+        }
+        expect(plainText(/^History$/)).toMatch(/required/)
+    })
+
+    it('says what the Trial Balance and the Inventory value file do with the history on', () => {
+        expect(plainText(/^Opening balances$/)).toMatch(/check only/)
+        expect(plainText(/^Inventory value$/)).toMatch(/history brings the stock/)
+    })
+
+    it('names the switch on the Files step and the tabs of the history files', () => {
+        expect(plainText(stepHeading('Files'))).toMatch(/Include history/)
+        expect(plainText(stepHeading('Review'))).toMatch(/Include history/)
+        expect(plainText(stepHeading('Import'))).toMatch(/clearing accounts/)
+    })
+
+    it('says what is not imported with the history on', () => {
+        const said = plainText(/^What is not imported$/)
+        expect(said).toMatch(/Include history off/)
+        expect(said).toMatch(/Include history on/)
+        expect(said).toMatch(/credit memos/)
+        expect(said).toMatch(/Closed purchase orders/)
     })
 
     it('has the title and a summary in its frontmatter', () => {
