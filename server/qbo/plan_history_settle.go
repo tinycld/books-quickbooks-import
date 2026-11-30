@@ -25,7 +25,7 @@ type historyLineAt struct {
 
 // historyPair is one pair of matchSettles with the transaction of each line.
 type historyPair struct {
-	settlePair
+	pair            settlePair
 	settler, target *historyEntry
 }
 
@@ -55,7 +55,7 @@ func matchHistorySettles(r *run) *historySettle {
 		}
 	}
 	for _, p := range matchSettles(h.lines) {
-		h.pairs = append(h.pairs, historyPair{settlePair: p, settler: h.at[p.settler].entry, target: h.at[p.target].entry})
+		h.pairs = append(h.pairs, historyPair{pair: p, settler: h.at[p.settler].entry, target: h.at[p.target].entry})
 	}
 	h.split(r)
 	return h
@@ -81,11 +81,11 @@ func settleKeyOf(line historyEntryLine) (string, int64) {
 func (h *historySettle) split(r *run) {
 	parts := map[*historyEntry]map[int][]settlePair{}
 	for _, p := range h.pairs {
-		at := h.at[p.settlePair.settler]
+		at := h.at[p.pair.settler]
 		if parts[at.entry] == nil {
 			parts[at.entry] = map[int][]settlePair{}
 		}
-		parts[at.entry][at.index] = append(parts[at.entry][at.index], p.settlePair)
+		parts[at.entry][at.index] = append(parts[at.entry][at.index], p.pair)
 	}
 	for _, e := range r.history {
 		byIndex, ok := parts[e]

@@ -440,6 +440,8 @@ func TestPlanFullHistory_SettlesInvariants(t *testing.T) {
 						t.Errorf("line %s (%s) settles %s (%s)", w.ID, types[l.account], l.settles, types[target.account])
 					case l.customer != target.customer || l.vendor != target.vendor:
 						t.Errorf("line %s settles %s of another party", w.ID, l.settles)
+					case l.entry == target.entry:
+						t.Errorf("line %s settles %s of the same entry %s", w.ID, l.settles, l.entry)
 					case (l.debit > 0) == (target.debit > 0):
 						t.Errorf("line %s settles %s on its own side", w.ID, l.settles)
 					}
