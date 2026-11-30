@@ -31,6 +31,7 @@ Choose Off for a clean start. Choose On to keep the full ledger and to continue 
 - With On, the Journal report is required. The other three reports are optional. Without the Inventory Valuation Detail report, the Inventory items come in without stock. Without Open Invoices and Unpaid Bills, the open amounts stay in Accounts receivable and Accounts payable through the journal entries, and there are no documents.
 - Invoices and bills that are closed in QuickBooks, payments, credit memos and vendor credits are journal entries, not documents. You cannot open, print or send them again from Books.
 - A part-paid invoice or bill comes in as a document for its open balance only. The paid part is in its journal entry.
+- The A/R Aging and A/P Aging reports and customer statements show each line of the history on Accounts receivable or Accounts payable as its own item. Thus a paid invoice and its payment both show, though together they come to 0. The balances and the totals are correct. To know what to collect and pay, use the imported open invoices and unpaid bills.
 - Open purchase orders come in with both choices. Closed purchase orders do not come in.
 - Only transactions dated on or before the starting date come in. A later transaction of a file is skipped.
 
