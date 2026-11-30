@@ -81,7 +81,7 @@ type storedLines struct {
 	byEntry map[string][]api.HistoryLineRef
 	ids     map[string]api.HistoryLineRef
 	// settled is the sum of the stored lines that settle each line, of posted
-	// entries and of drafts.
+	// entries and of drafts; a reversed entry settles nothing.
 	settled  map[string]int64
 	reversed map[string]bool
 	// holders are the transactions that Books holds, by Books entry id.
@@ -96,15 +96,17 @@ func readStoredLines(r *run) storedLines {
 		settled: map[string]int64{}, reversed: map[string]bool{},
 		holders: map[string]*historyEntry{}, types: map[string]string{},
 	}
+	for _, id := range s.HistoryReversed {
+		books.reversed[id] = true
+	}
 	for _, l := range s.HistoryLines {
 		books.byEntry[l.Entry] = append(books.byEntry[l.Entry], l)
 		books.ids[l.ID] = l
-		if l.Settles != "" {
+		// The reversal of a settling entry files its line under the same
+		// item, so what the entry settled is open again (spec 13.1.6).
+		if l.Settles != "" && !books.reversed[l.Entry] {
 			books.settled[l.Settles] += l.Debit + l.Credit
 		}
-	}
-	for _, id := range s.HistoryReversed {
-		books.reversed[id] = true
 	}
 	for _, a := range s.Accounts {
 		books.types[a.ID] = a.Type
