@@ -1,6 +1,7 @@
 package qbo
 
 import (
+	"maps"
 	"testing"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
@@ -81,15 +82,25 @@ func TestCaseHistory_Creates(t *testing.T) {
 			}
 		}
 	}
+	// Ten accounts: the seven of the file and the three clearing accounts (the
+	// inventory, invoice and bill records each name one). Two products: the
+	// Pump and "QuickBooks open balance". Four entries (9001 to 9004; 9005 is
+	// after the starting date) of two lines each.
 	want := map[string]int{
-		"books_journal_entries":       4,
-		"books_inventory_adjustments": 1,
-		"books_invoices":              1,
-		"books_bills":                 1,
+		"books_accounts":                   10,
+		"books_customers":                  1,
+		"books_vendors":                    1,
+		"books_products":                   2,
+		"books_journal_entries":            4,
+		"books_journal_lines":              8,
+		"books_inventory_adjustments":      1,
+		"books_inventory_adjustment_lines": 1,
+		"books_invoices":                   1,
+		"books_invoice_lines":              1,
+		"books_bills":                      1,
+		"books_bill_lines":                 1,
 	}
-	for collection, count := range want {
-		if creates[collection] != count {
-			t.Errorf("creates of %s = %d, want %d (all creates: %v)", collection, creates[collection], count, creates)
-		}
+	if !maps.Equal(creates, want) {
+		t.Errorf("creates by collection = %v, want %v", creates, want)
 	}
 }
