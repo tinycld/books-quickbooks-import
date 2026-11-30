@@ -154,3 +154,77 @@ func TestPlanRoute_RefusesAFileInspectRefuses(t *testing.T) {
 		t.Errorf("message %q, want %q", msg, "notes.pdf: Not a CSV or Excel file.")
 	}
 }
+
+// testHistoryRequest is testAccountsRequest with the real Journal in the part
+// files.1.
+func testHistoryRequest(t *testing.T, history bool) (api.PlanRequest, []testPart) {
+	t.Helper()
+	req, accounts := testAccountsRequest(t)
+	data, err := os.ReadFile(filepath.Join("..", "tests", "fixtures", "qbo", "testdrive-journal.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	inspected := qbo.Inspect("testdrive-journal.csv", data, "")
+	if inspected.Kind != api.KindHistory {
+		t.Fatalf("Inspect kind %q, want %s", inspected.Kind, api.KindHistory)
+	}
+	req.History = history
+	req.Files = append(req.Files, api.PlanFile{Kind: api.KindHistory, Part: "files.1", Mapping: inspected.Mapping, DateFormat: inspected.DateFormat})
+	return req, []testPart{accounts, {part: "files.1", fileName: "testdrive-journal.csv", data: data}}
+}
+
+func testPlanAnswer(t *testing.T, rec *httptest.ResponseRecorder) api.PlanResponse {
+	t.Helper()
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d, body %.500s", rec.Code, rec.Body.String())
+	}
+	var got api.PlanResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode %.500s: %v", rec.Body.String(), err)
+	}
+	return got
+}
+
+func testHistoryKind(t *testing.T, resp api.PlanResponse) api.PlanKind {
+	t.Helper()
+	for _, k := range resp.Kinds {
+		if k.Kind == api.KindHistory {
+			return k
+		}
+	}
+	t.Fatalf("the plan has no history kind: %+v", resp.Kinds)
+	return api.PlanKind{}
+}
+
+func TestPlanRoute_PlansTheHistoryWhenTheRequestAsks(t *testing.T) {
+	ta := newInspectApp(t)
+	req, parts := testHistoryRequest(t, true)
+	got := testPlanAnswer(t, ta.postPlan(t, ta.signedInUser(t, false), req, parts...))
+	// 126 transactions of the real Journal have amounts.
+	if k := testHistoryKind(t, got); k.Ready != 126 {
+		t.Errorf("history: %d Ready, %d Skipped, %d Errors; want 126 Ready", k.Ready, k.Skipped, k.Errors)
+	}
+	groups := 0
+	for _, g := range got.Writes {
+		if g.Kind == api.KindHistory {
+			groups++
+		}
+	}
+	if groups == 0 {
+		t.Error("the plan has no history group")
+	}
+}
+
+func TestPlanRoute_SkipsTheHistoryWithoutTheChoice(t *testing.T) {
+	ta := newInspectApp(t)
+	req, parts := testHistoryRequest(t, false)
+	got := testPlanAnswer(t, ta.postPlan(t, ta.signedInUser(t, false), req, parts...))
+	if k := testHistoryKind(t, got); k.Ready != 0 || k.Errors != 0 || k.Skipped != 127 {
+		t.Errorf("history: %d Ready, %d Skipped, %d Errors; want 127 Skipped", k.Ready, k.Skipped, k.Errors)
+	}
+	for _, g := range got.Writes {
+		if g.Kind == api.KindHistory {
+			t.Fatal("a history group with Include history off")
+		}
+	}
+}

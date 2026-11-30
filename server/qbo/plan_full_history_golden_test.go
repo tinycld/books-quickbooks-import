@@ -1,0 +1,158 @@
+package qbo
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
+)
+
+// The whole plan of a full history from the real files, and the plan of a
+// second run over the Books that the first one makes.
+
+// testFullHistory is the real set of the eleven kinds. The vendor of the open
+// purchase order is a row of the vendors file.
+func testFullHistory(t *testing.T) []File {
+	t.Helper()
+	return append(testHistorySet(t),
+		testRealFile(t, "purchase-orders", "testdrive-open-po.xlsx"),
+		testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"),
+		testRealFile(t, api.KindOpenInvoices, "testdrive-open-invoices.csv"),
+		testRealFile(t, api.KindUnpaidBills, "testdrive-unpaid-bills.csv"))
+}
+
+func TestPlanFullHistory_Golden(t *testing.T) {
+	testGolden(t, "full-history.plan.json", testPlanHistory(t, api.Snapshot{}, testFullHistory(t)...))
+}
+
+func TestPlanFullHistory_GroupKinds(t *testing.T) {
+	resp := testPlanHistory(t, api.Snapshot{}, testFullHistory(t)...)
+	for _, k := range resp.Kinds {
+		if k.Errors != 0 {
+			t.Errorf("%s has %d Error rows: %v", k.Kind, k.Errors, testCounts(k))
+		}
+	}
+	var kinds []string
+	for _, g := range resp.Writes {
+		if len(kinds) == 0 || kinds[len(kinds)-1] != g.Kind {
+			kinds = append(kinds, g.Kind)
+		}
+	}
+	// The cutover's lists and the open order, the clearing accounts, the open
+	// balance product, and then the history by day.
+	want := []string{"accounts", "customers", "vendors", "products", "purchase-orders", "accounts", "products"}
+	if len(kinds) <= len(want) {
+		t.Fatalf("the kinds of the groups in order are %v, want %v and then the history", kinds, want)
+	}
+	for i := range want {
+		if kinds[i] != want[i] {
+			t.Fatalf("the kinds of the groups in order are %v, want %v and then the history", kinds, want)
+		}
+	}
+	history := map[string]bool{api.KindHistory: true, api.KindInventoryHistory: true, api.KindOpenInvoices: true, api.KindUnpaidBills: true}
+	seen := map[string]bool{}
+	for _, kind := range kinds[len(want):] {
+		if !history[kind] {
+			t.Errorf("a group of kind %s after the first history group: %v", kind, kinds)
+		}
+		seen[kind] = true
+	}
+	if len(seen) != len(history) {
+		t.Errorf("history kinds with groups: %v, want all four", seen)
+	}
+	want2 := map[string]int{api.KindHistory: 126, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5}
+	for _, total := range resp.RunTotals {
+		if rows, ok := want2[total.Kind]; ok && total.Rows != rows {
+			t.Errorf("run total of %s = %d, want %d", total.Kind, total.Rows, rows)
+		}
+		delete(want2, total.Kind)
+	}
+	if len(want2) != 0 {
+		t.Errorf("no run total of %v", want2)
+	}
+	for _, note := range resp.Notes {
+		if strings.Contains(note, "has rows with an Error") {
+			t.Errorf("note %q: the real set has no Error row", note)
+		}
+	}
+}
+
+// testFullHistorySnapshot is the Books that a plan makes: its accounts,
+// products, customers, vendors and order, and each record of the history,
+// posted.
+func testFullHistorySnapshot(t *testing.T, first api.PlanResponse) api.Snapshot {
+	t.Helper()
+	snap := testSnapshotFrom(t, first)
+	parties := testPartiesSnapshotFrom(t, first)
+	snap.Customers, snap.Vendors = parties.Customers, parties.Vendors
+	for _, o := range testOrders(t, first) {
+		vendor, _ := o.order["vendor"].(string)
+		memo, _ := o.order["memo"].(string)
+		snap.PurchaseOrders = append(snap.PurchaseOrders, api.SnapshotOrder{Vendor: vendor, Memo: memo})
+	}
+	lists := map[string]*[]api.HistoryEntryRef{
+		"books_journal_entries": &snap.HistoryEntries,
+		adjustmentsCollection:   &snap.HistoryAdjustments,
+		"books_invoices":        &snap.HistoryInvoices,
+		"books_bills":           &snap.HistoryBills,
+	}
+	for _, g := range first.Writes {
+		for _, w := range g.Writes {
+			list, ok := lists[w.Collection]
+			if !ok || w.Op != api.OpCreate {
+				continue
+			}
+			memo, _ := testBody(t, w)["memo"].(string)
+			*list = append(*list, api.HistoryEntryRef{ID: w.ID, Number: fmt.Sprintf("N-%d", len(*list)+1), Memo: memo, Status: "posted"})
+		}
+	}
+	return snap
+}
+
+func TestPlanFullHistory_SecondRunImportsNothing(t *testing.T) {
+	files := testFullHistory(t)
+	first := testPlanHistory(t, api.Snapshot{}, files...)
+	snap := testFullHistorySnapshot(t, first)
+	if len(snap.HistoryEntries) != 126 || len(snap.HistoryAdjustments) != 6 || len(snap.HistoryInvoices) != 20 || len(snap.HistoryBills) != 5 {
+		t.Fatalf("the first plan makes %d entries, %d adjustments, %d invoices and %d bills; want 126, 6, 20 and 5",
+			len(snap.HistoryEntries), len(snap.HistoryAdjustments), len(snap.HistoryInvoices), len(snap.HistoryBills))
+	}
+	resp := testPlanHistory(t, snap, files...)
+	for _, k := range resp.Kinds {
+		for _, row := range k.Rows {
+			if row.Status != api.StatusSkipped {
+				t.Errorf("%s row %d (%s): status %q, reason %q; want skipped", k.Kind, row.Row, row.Name, row.Status, row.Reason)
+			}
+		}
+	}
+	if resp.ReadyTotal != 0 {
+		t.Errorf("ReadyTotal = %d, want 0", resp.ReadyTotal)
+	}
+	if len(resp.Writes) != 0 {
+		t.Errorf("%d write groups, want none: first group %+v", len(resp.Writes), resp.Writes[0])
+	}
+}
+
+// An entry that Books holds with the stock flag, and a row of the Inventory
+// history file that is an Error: the Trial Balance check cannot see that the
+// adjustment is missing, so a note says it. The note is the one of
+// noteClearingBalanceF; this test pins it for the stock file.
+func TestPlanFullHistory_ANoteForErrorRows(t *testing.T) {
+	note := "The Inventory history file has rows with an Error. Until they come in, the account QuickBooks inventory clearing can have a balance that is not 0."
+	journal := testJournal(t, testStockBlock("1", "02/01/2026", "Check", "10", "100.00")...)
+	stock := testStockFile(t, [9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "10", "100.00", "", ""})
+	snap := testStockSnapshot()
+	if resp := testPlanHistory(t, snap, journal, stock); testHasNote(resp, note) != 0 {
+		t.Errorf("notes %q: no row is an Error", resp.Notes)
+	}
+	snap.CloseDate = "2026-02-01"
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000001", Number: "JE-1", Memo: "QuickBooks Check 10 [QB 1 stock]", Status: "posted"}}
+	resp := testPlanHistory(t, snap, journal, stock)
+	if testKind(t, resp, api.KindInventoryHistory).Errors != 1 {
+		t.Fatalf("inventory history rows: %v, want one Error", testCounts(testKind(t, resp, api.KindInventoryHistory)))
+	}
+	if testHasNote(resp, note) != 1 {
+		t.Errorf("notes %q, want the note of the Error rows once", resp.Notes)
+	}
+}

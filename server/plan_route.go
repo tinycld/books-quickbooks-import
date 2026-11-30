@@ -14,10 +14,10 @@ import (
 	"tinycld.org/packages/books-quickbooks-import/qbo"
 )
 
-// maxPlanBody is the largest plan request: 8 × (a file of the size limit +
-// 1 MB), room for the seven files of a cutover, the request field with its
-// snapshot, and the multipart framing.
-const maxPlanBody = 8 * (api.MaxFileBytes + 1<<20)
+// maxPlanBody is the largest plan request: 12 × (a file of the size limit +
+// 1 MB), room for the eleven files of a full history, the request field with
+// its snapshot, and the multipart framing.
+const maxPlanBody = 12 * (api.MaxFileBytes + 1<<20)
 
 const (
 	msgPlanTooBig     = "The files are over the size limit of a plan."
