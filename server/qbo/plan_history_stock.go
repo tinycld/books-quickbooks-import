@@ -361,13 +361,17 @@ const maxAdjustmentLines = 500
 const postedAdjustmentBody = `{"status":"posted"}`
 
 const (
-	msgStockEarlierF          = "Row %d of the same item has an error."
-	msgStockKeyRowF           = "Row %d of the same transaction has an error."
-	msgStockNoBlockF          = "The Journal has no transaction %s on %s."
-	msgStockBlockF            = "The transaction %s has an error in the Journal: %s"
-	msgStockSumsF             = "The Journal gives %s on the inventory asset accounts for this transaction, and the Inventory Valuation Detail gives %s."
-	msgEntryStockF            = "Row %d of the Inventory history file has an error."
-	msgEntryStockKeyF         = "The Inventory history file has an error for this transaction: %s"
+	msgStockEarlierF      = "Row %d of the same item has an error."
+	msgStockKeyRowF       = "Row %d of the same transaction has an error."
+	msgStockNoBlockF      = "The Journal has no transaction %s on %s."
+	msgStockBlockF        = "The transaction %s has an error in the Journal: %s"
+	msgStockSumsF         = "The Journal gives %s on the inventory asset accounts for this transaction, and the Inventory Valuation Detail gives %s."
+	msgEntryStockF        = "Row %d of the Inventory history file has an error."
+	msgEntryStockKeyF     = "The Inventory history file has an error for this transaction: %s"
+	labelInventoryHistory = "Inventory history"
+	// noteClearingBalanceF takes the file name and the clearing account name; the
+	// Open invoices and Unpaid bills files use it too.
+	noteClearingBalanceF      = "The %s file has rows with an Error. Until they come in, the account %s can have a balance that is not 0."
 	detailStockEarlierRun     = "Written by an earlier run: the adjustment is posted now."
 	detailInventoryAsset      = "inventory"
 	adjustmentsCollection     = "books_inventory_adjustments"
@@ -603,13 +607,25 @@ func (h *historyStock) finish(r *run) {
 			continue
 		}
 		for i, part := range k.parts {
-			if !part.exists {
-				r.docs = append(r.docs, r.adjustmentDoc(k, i))
+			if part.exists {
+				continue
 			}
+			for _, st := range part.rows {
+				st.status = api.StatusReady
+				if part.draft != "" {
+					st.detail += " " + detailStockEarlierRun
+				}
+			}
+			r.docs = append(r.docs, r.adjustmentDoc(k, i))
 		}
 	}
+	failed := false
 	for _, st := range h.rows {
+		failed = failed || st.status == api.StatusError
 		r.addRow(api.KindInventoryHistory, api.PlanRow{Row: st.row.Number, Name: st.name, Detail: st.detail, Status: st.status, Reason: st.reason})
+	}
+	if failed {
+		r.note(fmt.Sprintf(noteClearingBalanceF, labelInventoryHistory, api.ClearingInventoryName))
 	}
 }
 
@@ -620,19 +636,17 @@ func (r *run) adjustmentDoc(k *stockKey, index int) plannedDoc {
 	part := k.parts[index]
 	first := part.rows[0]
 	name := k.title
-	clearing, _ := r.clearingAccount(clearingStock)
+	clearing, problem := r.clearingAccount(clearingStock)
+	if problem != "" {
+		// matchStockKey fails the key on this problem and finish skips a failed key.
+		panic("qbo: adjustmentDoc of a key with a clearing account problem: " + problem)
+	}
 	r.useAccount(clearing.id)
 	doc := plannedDoc{
 		day: k.day, rank: docRankAdjustment, order: k.order*api.MaxDataRows + index, kind: api.KindInventoryHistory,
 		done: []api.KindCount{{Kind: api.KindInventoryHistory, Rows: len(part.rows)}},
 	}
 	id := part.draft
-	for _, st := range part.rows {
-		st.status = api.StatusReady
-		if id != "" {
-			st.detail += " " + detailStockEarlierRun
-		}
-	}
 	if id == "" {
 		id = r.id()
 		doc.creates = append(doc.creates, api.RecordWrite{

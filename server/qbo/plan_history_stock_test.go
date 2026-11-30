@@ -2,6 +2,7 @@ package qbo
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -441,8 +442,19 @@ func TestPlanHistoryStock_TheRealSet(t *testing.T) {
 	if l := adjustments[2].lines[1]; l["quantity"] != float64(-4) || l["value"] != float64(-1000) || l["position"] != float64(2) {
 		t.Errorf("the PVC Pipes line of Invoice 1035: %v", l)
 	}
-	if posts := testPosts(resp, api.KindInventoryHistory); len(posts) != 6 || !strings.HasSuffix(posts[0], " "+postedAdjustmentBody) {
+	posts := testPosts(resp, api.KindInventoryHistory)
+	if len(posts) != 6 {
 		t.Errorf("posts: %q", posts)
+	}
+	for i, post := range posts {
+		if i < len(adjustments) && post != adjustments[i].id+" "+postedAdjustmentBody {
+			t.Errorf("post %d is %q, want the post of the adjustment %s", i, post, adjustments[i].id)
+		}
+	}
+	for _, note := range resp.Notes {
+		if strings.Contains(note, "can have a balance") {
+			t.Errorf("a note of the clearing balance with no Error row: %q", note)
+		}
 	}
 	// The entries: no line on Inventory Asset is left, and each entry that
 	// lost one says so in its memo.
@@ -483,10 +495,17 @@ func TestPlanHistoryStock_TheRealSet(t *testing.T) {
 			t.Fatalf("history group %d is before the clearing account (group %d)", i, first["books_accounts "+clearing])
 		}
 	}
+	found := false
 	for _, total := range resp.RunTotals {
-		if total.Kind == api.KindInventoryHistory && total.Rows != 16 {
-			t.Errorf("run total of the inventory history = %d, want 16", total.Rows)
+		if total.Kind == api.KindInventoryHistory {
+			found = true
+			if total.Rows != 16 {
+				t.Errorf("run total of the inventory history = %d, want 16", total.Rows)
+			}
 		}
+	}
+	if !found {
+		t.Errorf("no run total of the inventory history: %v", resp.RunTotals)
 	}
 }
 
@@ -536,6 +555,11 @@ func TestPlanHistoryStock_Rows(t *testing.T) {
 	testStatus(t, k, 17, api.StatusSkipped, reasonAfterStart)
 	if got := testRow(t, k, 7); got.Name != "Invoice 20 · QBO case Widget" || got.Detail != "2026-02-02, quantity -4, cost -40.00." {
 		t.Errorf("row 7: name %q, detail %q", got.Name, got.Detail)
+	}
+
+	wantNote := "The Inventory history file has rows with an Error. Until they come in, the account QuickBooks inventory clearing can have a balance that is not 0."
+	if !slices.Contains(resp.Notes, wantNote) {
+		t.Errorf("notes = %q, want %q", resp.Notes, wantNote)
 	}
 
 	h := testKind(t, resp, api.KindHistory)
