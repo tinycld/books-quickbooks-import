@@ -24,8 +24,9 @@ type settlePair struct {
 }
 
 // matchSettles pairs the lines of each key: a line settles the older lines of
-// the other side, the exact amount first, then oldest first, splitting a line
-// that offers more than one target takes. It does not change its input.
+// the other side, the exact amount first, then oldest first. A line that offers
+// more than one target takes is split across several targets. It does not
+// change its input.
 func matchSettles(lines []settleLine) []settlePair {
 	order := make([]int, len(lines))
 	for i := range order {
@@ -73,14 +74,14 @@ func pairLine(lines []settleLine, left []int64, earlier []int, cur int, pairs []
 	}
 	for _, c := range candidates {
 		if left[c] == left[cur] {
-			return append(pairs, makePair(lines, left, cur, c, left[c]))
+			return append(pairs, settleAmount(lines, left, cur, c, left[c]))
 		}
 	}
 	for _, c := range candidates {
 		if left[cur] <= 0 {
 			break
 		}
-		pairs = append(pairs, makePair(lines, left, cur, c, min(left[cur], left[c])))
+		pairs = append(pairs, settleAmount(lines, left, cur, c, min(left[cur], left[c])))
 	}
 	return pairs
 }
@@ -89,9 +90,10 @@ func canPair(cur, other settleLine) bool {
 	return cur.debit != other.debit && cur.entry != other.entry && !(cur.stored && other.stored)
 }
 
-// makePair takes the amount from both lines. The current line settles, unless
-// it is stored: then the new candidate settles it.
-func makePair(lines []settleLine, left []int64, cur, cand int, amount int64) settlePair {
+// settleAmount lowers both lines' open amounts by the amount and returns the
+// pair. The current line settles, unless it is stored: then the new candidate
+// settles it.
+func settleAmount(lines []settleLine, left []int64, cur, cand int, amount int64) settlePair {
 	left[cur] -= amount
 	left[cand] -= amount
 	if lines[cur].stored {

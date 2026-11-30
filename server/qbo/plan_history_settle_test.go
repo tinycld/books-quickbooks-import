@@ -7,7 +7,8 @@ import (
 )
 
 // sl builds a new line of group "ar/c1" that is its own entry; the id says
-// what the case expects ("D60", "C100") and the order follows the day.
+// what the case expects ("D60", "C100"). Every line has order 1, so the day
+// sets the order.
 func sl(id string, debit bool, amount int64, day string) settleLine {
 	return settleLine{
 		key: "ar/c1", entry: id, id: id, day: day, order: 1, position: 1,
