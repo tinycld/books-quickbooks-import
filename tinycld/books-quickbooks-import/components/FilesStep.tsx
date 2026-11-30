@@ -4,8 +4,9 @@ import { DateField } from '@tinycld/core/ui/forms/fields/DateField'
 import { ShortcutButton } from '@tinycld/core/ui/shortcut-button'
 import { Text, View } from 'react-native'
 import { type FilesControl, useFilesForm } from '../hooks/useFilesForm'
-import { KINDS, type KindDef } from '../lib/kinds'
+import { type KindDef, shownKinds } from '../lib/kinds'
 import { type ImportFile, useImportStore } from '../stores/import-store'
+import { HistoryChoice } from './HistoryChoice'
 import { FrameFooter, useImportLayout } from './ImportFrame'
 import { KindBlock } from './KindBlock'
 import { RefusedList } from './RefusedList'
@@ -72,10 +73,16 @@ function fileOf(files: ImportFile[], kind: KindDef) {
     return files.find(file => file.kind === kind.id)
 }
 
-// The seven kinds in the order of the spec's Terms table; 2 columns at 768 and wider.
+// The seven kinds in the order of the spec's Terms table, then the history kinds that
+// show (lib/kinds.ts shownKinds); 2 columns at 768 and wider.
 function KindBlocks({ columns }: { columns: number }) {
     const files = useImportStore(s => s.files)
-    const rows = inRows(KINDS, columns).map(row => {
+    const includeHistory = useImportStore(s => s.includeHistory)
+    const kinds = shownKinds(
+        includeHistory,
+        files.map(file => file.kind)
+    )
+    const rows = inRows(kinds, columns).map(row => {
         const blocks = row.map(kind => (
             <KindBlock key={kind.id} kind={kind} file={fileOf(files, kind)} />
         ))
@@ -91,11 +98,16 @@ function KindBlocks({ columns }: { columns: number }) {
 
 export function FilesStep({ scopeOwner }: { scopeOwner: ScopeOwner }) {
     const { isPhone, isStacked } = useImportLayout()
-    const { control, setDate, onContinue, canContinue, hint } = useFilesForm()
+    const { control, setDate, setIncludeHistory, onContinue, canContinue, hint } = useFilesForm()
     const columns = isPhone ? 1 : 2
     return (
         <View className="gap-4">
             <StartingDate control={control} onStoreChange={setDate} isStacked={isStacked} />
+            <HistoryChoice
+                control={control}
+                onStoreChange={setIncludeHistory}
+                isStacked={isStacked}
+            />
             <UploadArea />
             <RefusedList />
             <KindBlocks columns={columns} />
