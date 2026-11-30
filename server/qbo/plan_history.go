@@ -52,6 +52,9 @@ type historyEntryLine struct {
 	historyLine
 	account          accountRef
 	customer, vendor string
+	// id is the id of the line's record when the settles match gave it one;
+	// settles is the id of the line that this line settles, or "".
+	id, settles string
 }
 
 // historyEntry is one transaction of the Journal file and what the plan does
@@ -180,6 +183,7 @@ func planFullHistory(r *run) {
 	settleHistory(r)
 	stock.settle(r)
 	open.settle(r)
+	matchHistorySettles(r)
 	// An Error of a row of another history file is an Error of its
 	// transaction, and the reverse: carry them on until nothing changes.
 	for changed := true; changed; {
@@ -394,13 +398,17 @@ func (r *run) entryDoc(e *historyEntry) plannedDoc {
 			Row: b.Row, Name: name, Kind: api.KindHistory,
 		})
 		for i, line := range e.Out {
-			lineID := r.id()
+			lineID := line.id
+			if lineID == "" {
+				lineID = r.id()
+			}
 			memo, _ := cut(line.Description, maxLineMemoLength)
 			doc.creates = append(doc.creates, api.RecordWrite{
 				Op: api.OpCreate, Collection: "books_journal_lines", ID: lineID,
 				Body: body(map[string]any{
 					"id": lineID, "entry": id, "account": line.account.id, "debit": line.Debit, "credit": line.Credit,
 					"position": i + 1, "memo": memo, "customer": line.customer, "vendor": line.vendor,
+					"settles": line.settles,
 				}),
 				Row: line.Row, Name: name, Kind: api.KindHistory,
 			})
