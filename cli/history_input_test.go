@@ -217,6 +217,7 @@ func TestCutoverInputFileListRules(t *testing.T) {
 		{"too many journal files", map[string]any{"files": map[string]any{"history": many}, "history": true, "history_start": "2026-01-01"}, "12"},
 		{"a number", map[string]any{"files": map[string]any{"history": 5}, "history": true, "history_start": "2026-01-01"}, "files.history"},
 		{"mappings of lists", map[string]any{"files": map[string]any{"lists": a}, "mappings": map[string]any{"lists": map[string]string{"name": "Name"}}}, "A lists file has no columns to map."},
+		{"date format of lists", map[string]any{"files": map[string]any{"lists": a}, "date_format": map[string]string{"lists": "MM/DD/YYYY"}}, "A lists file has no dates to read."},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -333,6 +334,12 @@ func TestSchemaOfTheInputNamesHistoryAndTheHistoryKinds(t *testing.T) {
 						Enum []string `json:"enum"`
 					} `json:"propertyNames"`
 				} `json:"mappings"`
+				DateFormat struct {
+					Description   string `json:"description"`
+					PropertyNames struct {
+						Enum []string `json:"enum"`
+					} `json:"propertyNames"`
+				} `json:"date_format"`
 			} `json:"properties"`
 		}
 		if err := json.Unmarshal(spec.Input, &schema); err != nil {
@@ -346,6 +353,12 @@ func TestSchemaOfTheInputNamesHistoryAndTheHistoryKinds(t *testing.T) {
 		}
 		if got := schema.Properties.Mappings.PropertyNames.Enum; slices.Contains(got, api.KindLists) || len(got) != 11 {
 			t.Errorf("cutover %s: the kinds of mappings = %v, want the eleven without lists", command, got)
+		}
+		if got := schema.Properties.DateFormat.PropertyNames.Enum; slices.Contains(got, api.KindLists) || len(got) != 11 {
+			t.Errorf("cutover %s: the kinds of date_format = %v, want the eleven without lists", command, got)
+		}
+		if text := schema.Properties.DateFormat.Description; !strings.Contains(text, "lists file has no dates") {
+			t.Errorf("cutover %s: the text of date_format = %q, want it to say a lists file has no dates", command, text)
 		}
 		files, history := schema.Properties.Files.Description, schema.Properties.History.Description
 		for _, want := range []string{api.KindListsName, "list of strings", "12"} {

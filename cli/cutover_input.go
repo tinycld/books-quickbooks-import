@@ -167,6 +167,9 @@ func readCutoverInput(cmd *cobra.Command, path string) (cutoverInput, error) {
 	if _, has := in.Mappings[api.KindLists]; has {
 		return in, usagef("A lists file has no columns to map.")
 	}
+	if _, has := in.DateFormat[api.KindLists]; has {
+		return in, usagef("A lists file has no dates to read.")
+	}
 	for _, kind := range sortedKeys(in.Mappings) {
 		if _, has := in.Files[kind]; !has {
 			return in, usagef("mappings names %q, which has no file in files", kind)

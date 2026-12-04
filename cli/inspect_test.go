@@ -151,6 +151,33 @@ func TestInspectOfAJournalPrintsItsDates(t *testing.T) {
 			t.Errorf("json has no %s:\n%s", key, jsonOut)
 		}
 	}
+	f.inspect["j.csv"] = withAnswerKeys(t, base, map[string]any{"lists": nil})
+	jsonOut, _, err = runCmd(t, f.serve(), "", groupName, "inspect", path, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(jsonOut), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if lists, ok := doc["lists"].([]any); !ok || len(lists) != 0 {
+		t.Errorf("lists = %v, want an empty array for a null list", doc["lists"])
+	}
+}
+
+// The source line must not depend on the list that `sources` prints.
+func TestInspectNamesTheSourceWhateverTheSourcesList(t *testing.T) {
+	withSources(t, nil)
+	f := newFakeQBO(t)
+	f.inspect["lists.iif"] = withAnswerKeys(t, inspectAnswer("lists.iif", "lists", []fakeFieldDef{}, []string{}, map[string]int{}, 0, ""), map[string]any{"source": "quickbooks-desktop"})
+	path := writeTestFile(t, "lists.iif", "!ACCNT\n")
+	out, _, err := runCmd(t, f.serve(), "", groupName, "inspect", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Source: QuickBooks Desktop\n") {
+		t.Errorf("stdout has no source line:\n%s", out)
+	}
 }
 
 func TestInspectOfAPathThatDoesNotExistIsAUsageError(t *testing.T) {

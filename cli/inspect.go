@@ -141,16 +141,6 @@ func inspectFieldRows(answer api.InspectResponse) [][]string {
 	return rows
 }
 
-// sourceName is the name of a source id, or "" for none (a file of no kind).
-func sourceName(id string) string {
-	for _, s := range sources {
-		if s.ID == id {
-			return s.Name
-		}
-	}
-	return ""
-}
-
 // listCounts is "237 accounts, 884 customers, 1,033 vendors, 161 items": the
 // count of each list with a thousands comma, in the order of the answer. The
 // products list is named "items", as QuickBooks Desktop names it.
@@ -171,7 +161,7 @@ func thousands(n int) string {
 	digits := strconv.Itoa(n)
 	var out []byte
 	for i := range len(digits) {
-		if i > 0 && (len(digits)-i)%3 == 0 && digits[i-1] != '-' {
+		if i > 0 && (len(digits)-i)%3 == 0 {
 			out = append(out, ',')
 		}
 		out = append(out, digits[i])
@@ -181,6 +171,9 @@ func thousands(n int) string {
 
 func writeInspect(w io.Writer, o output.Options, answer api.InspectResponse) error {
 	if o.Format != output.Table {
+		if answer.Lists == nil {
+			answer.Lists = []api.KindCount{}
+		}
 		return o.Write(w, []string{"FIELD", "COLUMN"}, inspectFieldRows(answer), answer)
 	}
 	kind := "not recognised"
@@ -188,7 +181,7 @@ func writeInspect(w io.Writer, o output.Options, answer api.InspectResponse) err
 		kind = kindName(answer.Kind)
 	}
 	fmt.Fprintf(w, "File: %s\n", answer.Name)
-	if name := sourceName(answer.Source); name != "" {
+	if name := sourceNames[answer.Source]; name != "" {
 		fmt.Fprintf(w, "Source: %s\n", name)
 	}
 	fmt.Fprintf(w, "Kind: %s\n", kind)

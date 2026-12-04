@@ -24,11 +24,18 @@ type sourcesDoc struct {
 	Sources []source `json:"sources"`
 }
 
+// sourceNames is the name of each source id the server answers with. It is
+// fixed, so a test that swaps `sources` cannot hide a name from `inspect`.
+var sourceNames = map[string]string{
+	api.SourceOnline:  "QuickBooks Online",
+	api.SourceDesktop: "QuickBooks Desktop",
+}
+
 // sources lists what this version imports. The unit that adds an import adds
 // its source here, so `sources` and the import commands cannot disagree.
 var sources = []source{
-	{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: acceptedFormats(), Modes: []string{"cutover", "full-history"}},
-	{ID: api.SourceDesktop, Name: "QuickBooks Desktop", Formats: append([]string{"iif"}, acceptedFormats()...), Modes: []string{"cutover", "full-history"}},
+	{ID: api.SourceOnline, Name: sourceNames[api.SourceOnline], Formats: acceptedFormats(), Modes: []string{"cutover", "full-history"}},
+	{ID: api.SourceDesktop, Name: sourceNames[api.SourceDesktop], Formats: append([]string{"iif"}, acceptedFormats()...), Modes: []string{"cutover", "full-history"}},
 }
 
 // acceptedFormats are the extensions of QuickBooks Online
