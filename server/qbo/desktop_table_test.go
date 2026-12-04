@@ -3,6 +3,7 @@ package qbo
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -207,7 +208,24 @@ func TestDesktopTable_ARAging(t *testing.T) {
 }
 
 func TestDesktopTable_APAging(t *testing.T) {
-	agingRows(t, "desktop-ap-aging-detail.csv", api.KindUnpaidBills, 22, 7, 364140)
+	table := agingRows(t, "desktop-ap-aging-detail.csv", api.KindUnpaidBills, 22, 7, 364140)
+	// The sheet has no Amount column, so the amount field of the kind has no column to map.
+	if slices.Contains(table.Headings, "Amount") {
+		t.Errorf("headings %q have an Amount column; want none", table.Headings)
+	}
+	party := "Dosza Joussn  LLC"
+	found := false
+	for _, row := range table.Rows {
+		if row.Cells[2] == "06/01/2024" {
+			found = true
+			if row.Cells[4] != party || row.Cells[7] != "2000.00" {
+				t.Errorf("06/01/2024 bill: name %q, open balance %q; want %q and 2000.00", row.Cells[4], row.Cells[7], party)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no bill dated 06/01/2024")
+	}
 }
 
 func TestDesktopTable_AccrualTrialBalance(t *testing.T) {
@@ -224,18 +242,38 @@ func TestDesktopTable_AccrualTrialBalance(t *testing.T) {
 	if debit != 147202034 || credit != debit {
 		t.Errorf("debit = %d, credit = %d, want 147202034 for both", debit, credit)
 	}
-	receivable := 0
+	receivable, payable := 0, 0
 	for _, row := range table.Rows {
-		if strings.Contains(row.Cells[0], "1200 Accounts Receivable") {
+		switch {
+		case strings.Contains(row.Cells[0], "1200 Accounts Receivable"):
 			receivable++
-			if cents, _ := ParseCents(row.Cells[1]); cents != 7645480 {
+			if cents := cellCents(t, name, row, 1); cents != 7645480 {
 				t.Errorf("Accounts Receivable debit %q, want 7645480 cents", row.Cells[1])
+			}
+		case strings.Contains(row.Cells[0], "2150 Accounts Payable"):
+			payable++
+			if cents := cellCents(t, name, row, 2); cents != 364140 {
+				t.Errorf("Accounts Payable credit %q, want 364140 cents", row.Cells[2])
 			}
 		}
 	}
 	if receivable != 1 {
 		t.Errorf("%d Accounts Receivable rows, want 1", receivable)
 	}
+	if payable != 1 {
+		t.Errorf("%d Accounts Payable rows, want 1", payable)
+	}
+}
+
+// cellCents parses the amount in a column of a row and stops the test when the
+// cell is not an amount.
+func cellCents(t *testing.T, name string, row Row, column int) int64 {
+	t.Helper()
+	cents, ok := ParseCents(row.Cells[column])
+	if !ok {
+		t.Fatalf("%s row %d: column %d %q is not an amount", name, row.Number, column, row.Cells[column])
+	}
+	return cents
 }
 
 // desktopTrialBalanceText is a Desktop Trial Balance of rows account rows.
