@@ -23,14 +23,23 @@ const (
 // entry, posted or draft, and its lines differ from the lines that the files
 // give (spec 10.2.7): by account, the debit less the credit, a sum of 0
 // dropped. While they differ, the run would put the difference in Books by
-// the period's transactions. With no lines that the files can give (no Trial
-// Balance, a Trial Balance of another day, a transaction of the period not
-// read) it is false: the balances rows have that Error.
+// the period's transactions. It is false while the balances rows have another
+// Error (ruling 102): no Trial Balance, a Trial Balance of another day, a
+// transaction of the period not read, a report sum or an early document
+// (balancesProblem, earlyDocsFailed), or no Opening Balance Equity account to
+// use. Those Errors hold the period's transactions already, and with them the
+// derived lines are no fair compare. It runs before settleHistory, so the
+// report sums are known; an early document is read as matchHistoryOpen left
+// it.
 func openingLinesDiffer(r *run) bool {
-	if !r.isOwnOpening(r.openingDay) {
+	if !r.isOwnOpening(r.openingDay) || r.balancesProblem != "" || r.earlyDocsFailed(r.fiscalYearOne()) {
 		return false
 	}
-	derived, ok := r.derivedOpeningLines()
+	obe, problem := r.openingBalanceEquity()
+	if problem != "" {
+		return false
+	}
+	derived, ok := r.derivedOpeningLines(obe)
 	if !ok {
 		return false
 	}
@@ -44,10 +53,15 @@ func openingLinesDiffer(r *run) bool {
 // derivedOpeningLines is the debit less the credit of each line of the
 // history's opening balance entry that the files give, by account id, worked
 // out with no write to the run (planHistoryOpening and planEntry write them).
-// The lines are less the opening stock of the products (openingValues) and
-// less the party entries that Books holds (partyLessInBooks): this runs
-// before partyOpeningLess fills openingLess.
-func (r *run) derivedOpeningLines() (map[string]int64, bool) {
+// The lines are those of buildLines, so they are less the opening stock of
+// the products (openingValues), and the rows are less the party entries that
+// Books holds (partyLessInBooks): this runs before partyOpeningLess fills
+// openingLess.
+//
+// The compare takes the snapshot's view on purpose: it runs before settle and
+// spread, so a party entry that Books holds counts even when a later rule
+// makes it an Error. Books holds its lines either way.
+func (r *run) derivedOpeningLines(obe accountRef) (map[string]int64, bool) {
 	s, ok := r.sheets[api.KindBalances]
 	if !ok || r.dateProblem(s.table.AsOf) != "" || r.unreadProblem != "" {
 		return nil, false
@@ -59,21 +73,19 @@ func (r *run) derivedOpeningLines() (map[string]int64, bool) {
 	rows := copyRows(r.historyBalanceRows())
 	rows = append(rows, r.deriveOpening(rows, r.fiscalCase())...)
 	r.openingLess, r.hasIncomeExpenses, r.notes = savedLess, savedIncome, r.notes[:savedNotes]
-	obe, _ := r.openingBalanceEquity()
-	lines := map[string]int64{}
-	var sum int64
+	// The rows of the opening entry, as planOpeningEntries parts them.
+	part := &entryPart{kind: "balances"}
 	for _, b := range rows {
-		// As buildLines: the Ready balance sheet rows, the Opening Balance
-		// Equity row with no line of its own.
-		if !b.found || b.incomeExpenses || b.status != api.StatusReady || (obe.id != "" && b.account.id == obe.id) {
-			continue
+		if b.found && !b.incomeExpenses {
+			part.rows = append(part.rows, b)
 		}
-		amount := b.amount - r.openingValues[b.account.id]
-		lines[b.account.id] += amount
-		sum += amount
 	}
-	if sum != 0 {
-		lines[obe.id] -= sum
+	// buildLines writes nothing to the run; its notes are for a written
+	// entry only.
+	_, built, _ := r.buildLines(part, obe)
+	lines := map[string]int64{}
+	for _, line := range built {
+		lines[line.account] += line.amount
 	}
 	return lines, true
 }

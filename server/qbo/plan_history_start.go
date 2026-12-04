@@ -194,6 +194,14 @@ func planHistoryOpening(r *run) {
 			return
 		}
 	}
+	// The guard was set only with no other balances Error (openingLinesDiffer).
+	// An early document that is an Error now can have it from a transaction
+	// that the guard holds, so the guard's Error comes first: after the void,
+	// the next run shows any Error that remains.
+	if r.openingLinesDiffer {
+		setRows(rows, api.StatusError, msgOpeningLinesDiffer, "")
+		return
+	}
 	// planHistoryOpening runs after the open rows are final.
 	fy1 := r.fiscalYearOne()
 	incomeHeld := ""
@@ -212,10 +220,6 @@ func planHistoryOpening(r *run) {
 	}
 	if r.foreignOpening() {
 		setRows(rows, api.StatusError, msgHistoryForeignOpening, "")
-		return
-	}
-	if r.openingLinesDiffer {
-		setRows(rows, api.StatusError, msgOpeningLinesDiffer, "")
 		return
 	}
 	fiscal := r.fiscalCase()

@@ -288,6 +288,12 @@ func TestHistoryOpening_BooksLinesDiffer(t *testing.T) {
 	run3 := []File{testJournal(t, testBlocks(testGuardDeposit, testGuardReceipt)...), testGuardBalances(t, "400.00")}
 	testGuardHeld(t, testPlanOpening(t, testGuardSnapshot("posted", lines), run3...))
 
+	// The receipt as a draft that an earlier run wrote: the guard holds it, so
+	// it is not posted.
+	held := testGuardSnapshot("posted", lines)
+	held.HistoryEntries = append(held.HistoryEntries, api.HistoryEntryRef{ID: "snapentry000002", Memo: "QuickBooks Sales Receipt [QB 2]", Status: "draft"})
+	testGuardHeld(t, testPlanOpening(t, held, run3...))
+
 	// A draft of the own entry with other lines: the same Errors, and the
 	// draft is not posted.
 	other := []api.OpeningLine{{Account: testChecking, Debit: 70000}, {Account: testLoan, Credit: 40000}, {Account: testOBE, Credit: 30000}}
@@ -334,4 +340,53 @@ func TestHistoryOpening_HeldUntilVoid(t *testing.T) {
 	testWantRow(t, resp, "Sales Receipt", api.StatusReady, "")
 	testWantRow(t, resp, "Deposit", api.StatusSkipped, reasonExists)
 	testNoErrorRows(t, resp)
+}
+
+// testNoGuardError fails when a row of the plan has the guard's Error.
+func testNoGuardError(t *testing.T, resp api.PlanResponse) {
+	t.Helper()
+	for _, k := range resp.Kinds {
+		for _, row := range k.Rows {
+			if strings.Contains(row.Reason, msgOpeningLinesDiffer) {
+				t.Errorf("%s row %d (%s): %q", k.Kind, row.Row, row.Name, row.Reason)
+			}
+		}
+	}
+}
+
+// Ruling 102: while the balances rows have another Error, the guard is off.
+// The Trial Balance's Accounts receivable does not agree with the A/R Aging
+// Detail, and Books has the own entry with other lines: the balances rows keep
+// the sum Error.
+func TestHistoryOpening_GuardYieldsToTheSumError(t *testing.T) {
+	first := testPlanOpening(t, testOpeningSnapshot(), testJournal(t, testGuardDeposit...), testGuardBalances(t, "300.00"))
+	lines := testOpeningLinesOf(t, first)
+	invoice := testOpenBlock("9", "03/06/2026", "Invoice", "1004", "QBO case Marina", "25.00")
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{testBucket},
+		[8]string{"", "03/06/2026", "Invoice", "1004", "QBO case Marina", "", "", "25.00"}, // row 7
+		[8]string{testBucketTotal},
+	)
+	files := []File{
+		testJournal(t, testBlocks(testGuardDeposit, testGuardReceipt, invoice)...),
+		testGuardBalances(t, "425.00", [3]string{"QBO case Receivable", "30.00", ""}),
+		invoices,
+	}
+	resp := testPlanOpening(t, testGuardSnapshot("posted", lines), files...)
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, testSumText("A/R Aging Detail", "25.00", "30.00", "Accounts receivable"))
+	testNoGuardError(t, resp)
+	testNoOpeningEntry(t, resp)
+}
+
+// Without an Opening Balance Equity account the balances rows have that Error
+// (spec 10.2.2), so the guard is off: with no account for the equity line, the
+// derived lines are no fair compare.
+func TestHistoryOpening_GuardOffWithoutOBE(t *testing.T) {
+	other := []api.OpeningLine{{Account: testChecking, Debit: 70000}, {Account: testLoan, Credit: 40000}, {Account: testOwner, Credit: 20000}, {Account: testOBE, Credit: 10000}}
+	run3 := []File{testJournal(t, testBlocks(testGuardDeposit, testGuardReceipt)...), testGuardBalances(t, "400.00")}
+	for _, status := range []string{"posted", "draft"} {
+		snap := testGuardSnapshot(status, other)
+		snap.Accounts = testWithoutOBE(snap.Accounts)
+		testNoGuardError(t, testPlanOpening(t, snap, run3...))
+	}
 }

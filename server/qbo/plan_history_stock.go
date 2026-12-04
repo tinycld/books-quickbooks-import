@@ -166,8 +166,8 @@ type historyStock struct {
 	opening map[string]openingStockOf
 	// held is the items whose opening Books holds or gets (rule 14), and
 	// unknown the reason of each item whose opening is not known. booksDiffers
-	// is the products in Books whose opening is not the derived one: a derived
-	// opening of 0 and 0 is also not held by such a product.
+	// holds the products in Books whose opening is not the derived one: such a
+	// product also does not hold a derived opening of 0 and 0.
 	held         map[string]bool
 	unknown      map[string]string
 	booksDiffers map[string]bool
