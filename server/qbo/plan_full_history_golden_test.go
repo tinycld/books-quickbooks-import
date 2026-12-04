@@ -28,10 +28,16 @@ func TestFullHistory_RoundTwoSums(t *testing.T) {
 	for _, c := range []struct {
 		kind, name string
 		sum        int64
+		tbRow      string
+		tbDebitCol int
 	}{
-		{api.KindOpenInvoices, "testdrive-ar-aging-detail.csv", 528152},
-		{api.KindUnpaidBills, "testdrive-ap-aging-detail.csv", 160267},
+		{api.KindOpenInvoices, "testdrive-ar-aging-detail.csv", 528152, "Accounts Receivable (A/R)", 1},
+		{api.KindUnpaidBills, "testdrive-ap-aging-detail.csv", 160267, "Accounts Payable (A/P)", 2},
 	} {
+		tbCents := trialBalanceCents(t, c.tbRow, c.tbDebitCol)
+		if tbCents != c.sum {
+			t.Errorf("the Trial Balance holds %d for %s, want %d", tbCents, c.tbRow, c.sum)
+		}
 		var file File
 		for _, f := range testFullHistory(t) {
 			if f.Kind == c.kind {
@@ -41,14 +47,37 @@ func TestFullHistory_RoundTwoSums(t *testing.T) {
 		if file.Name != c.name {
 			t.Fatalf("the full history's %s file is %q, want %q", c.kind, file.Name, c.name)
 		}
-		column := file.Mapping["open_balance"]
-		if column < 0 {
+		column, ok := file.Mapping["open_balance"]
+		if !ok || column < 0 {
 			t.Fatalf("%s: no Open balance column in %v", c.name, file.Mapping)
 		}
-		if got := sumColumnCents(t, c.name, readRealTable(t, c.name, c.kind).Rows, column); got != c.sum {
+		got := sumColumnCents(t, c.name, readRealTable(t, c.name, c.kind).Rows, column)
+		if got != tbCents {
+			t.Errorf("%s: the Open balance column adds up to %d, the Trial Balance holds %d", c.name, got, tbCents)
+		}
+		if got != c.sum {
 			t.Errorf("%s: the Open balance column adds up to %d, want %d", c.name, got, c.sum)
 		}
 	}
+}
+
+// trialBalanceCents is the amount in one column of a named row of the round-2
+// Trial Balance file.
+func trialBalanceCents(t *testing.T, rowName string, column int) int64 {
+	t.Helper()
+	const name = "testdrive-trial-balance.csv"
+	for _, row := range readRealTable(t, name, "balances").Rows {
+		if len(row.Cells) <= column || Fold(row.Cells[0]) != Fold(rowName) {
+			continue
+		}
+		cents, ok := ParseCents(row.Cells[column])
+		if !ok {
+			t.Fatalf("%s row %d: %q is not an amount", name, row.Number, row.Cells[column])
+		}
+		return cents
+	}
+	t.Fatalf("%s has no row %q", name, rowName)
+	return 0
 }
 
 func TestPlanFullHistory_Golden(t *testing.T) {
