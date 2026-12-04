@@ -1,7 +1,6 @@
 package qbo
 
 import (
-	"slices"
 	"testing"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
@@ -256,7 +255,6 @@ func TestInSums(t *testing.T) {
 			t.Errorf("transaction %s: status %q (%s), inSums %v; want %q, %v", e.Block.ID, e.status, e.reason, r.inSums(e), w.status, w.in)
 		}
 	}
-	slices.Sort(seen)
 	if len(seen) != len(want) {
 		t.Errorf("transactions %v; want 7", seen)
 	}

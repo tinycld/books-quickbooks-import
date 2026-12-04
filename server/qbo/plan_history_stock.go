@@ -538,6 +538,9 @@ func (h *historyStock) settle(r *run) {
 				for _, st := range part.rows {
 					st.status, st.reason = api.StatusSkipped, reasonExists
 				}
+			// Reachable: the Journal transaction of a closed key may exist posted
+			// (Skipped before settleHistory reads the close date); see
+			// TestPlanHistoryStock_TheCloseDate.
 			case closeDate != "" && k.day <= closeDate:
 				k.fail(fmt.Sprintf(msgClosedF, closeDate))
 			case known:

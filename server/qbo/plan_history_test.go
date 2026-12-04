@@ -357,6 +357,13 @@ func TestPlanHistory_RulesOfABlock(t *testing.T) {
 	testStatus(t, k, 27, api.StatusReady, "")
 	testStatus(t, k, 31, api.StatusReady, "")
 	testStatus(t, k, 35, api.StatusReady, "")
+	// The close date is the day before the opening day: no row is closed.
+	closed := fmt.Sprintf(msgClosedF, snap.CloseDate)
+	for _, row := range k.Rows {
+		if strings.Contains(row.Detail, closed) {
+			t.Errorf("row %d: detail %q has the closed Error", row.Row, row.Detail)
+		}
+	}
 	if got := testRow(t, k, 11); got.Name != "Check 101 · QBO case Shell" || got.Detail != "2026-02-01, 20.00." {
 		t.Errorf("row 11: name %q, detail %q", got.Name, got.Detail)
 	}

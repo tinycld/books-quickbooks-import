@@ -345,8 +345,6 @@ func settleHistory(r *run) {
 		// whole period.
 		case closeDate != "" && r.openingDay != "" && r.openingDay <= closeDate:
 			e.fail(fmt.Sprintf(msgClosedF, closeDate))
-		case closeDate != "" && e.Block.Day <= closeDate:
-			e.fail(fmt.Sprintf(msgClosedF, closeDate))
 		case exists:
 			e.draft = ref.ID
 		case r.booksHasOpeningEntry():
