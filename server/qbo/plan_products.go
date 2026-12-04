@@ -95,6 +95,10 @@ type productRow struct {
 	// firstInventoryRow is the number of the first Inventory value row of
 	// the item, also one with an Error, or 0.
 	firstInventoryRow int
+	// defaultCostAccount marks a Desktop Inventory item whose cost account
+	// rule 4.6.3 left out: Books gives it its default one, and it keeps its
+	// purchase cost.
+	defaultCostAccount bool
 }
 
 // inventoryRow is one row of the Inventory value file.
@@ -115,12 +119,12 @@ func planProducts(r *run) {
 	if !hasProducts && !hasInventory {
 		return
 	}
-	invRows := readInventoryRows(inventory, hasInventory)
+	invRows := readInventoryRows(r, inventory, hasInventory)
 	var rows []*productRow
 	if hasProducts {
 		rows = readProducts(r, products)
 	}
-	linkInventory(rows, invRows)
+	linkInventory(r, rows, invRows)
 	noStock := ""
 	if r.req.History {
 		noStock = historyStockRule(r, rows, invRows)
@@ -160,7 +164,7 @@ func planProducts(r *run) {
 			},
 			finishes: finishes,
 		})
-		r.products[Fold(p.name)] = productRef{id: p.id, typ: p.typ}
+		r.products[r.foldName(p.name)] = productRef{id: p.id, typ: p.typ}
 	}
 	r.addGroups("products", productGroupSize, writes)
 	if fromQuantity {
@@ -172,8 +176,11 @@ func planProducts(r *run) {
 	for _, p := range rows {
 		// A Books product that a name already finds keeps its ref, with its
 		// inactive flag.
-		if _, known := r.products[Fold(p.name)]; p.status == api.StatusSkipped && p.id != "" && !known {
-			r.products[Fold(p.name)] = productRef{id: p.id, typ: p.typ}
+		if _, known := r.products[r.foldName(p.name)]; p.status == api.StatusSkipped && p.id != "" && !known {
+			r.products[r.foldName(p.name)] = productRef{id: p.id, typ: p.typ}
+		}
+		if hasProducts {
+			r.addListItem(products, p)
 		}
 		r.addRow("products", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
 	}
@@ -236,14 +243,14 @@ func readProducts(r *run, s sheet) []*productRow {
 		if i := strings.LastIndex(p.fullName, ":"); i >= 0 {
 			p.name = strings.TrimSpace(p.fullName[i+1:])
 		}
-		leafCount[Fold(p.name)]++
+		leafCount[r.foldName(p.name)]++
 		rows = append(rows, p)
 	}
 	byName := firstRows{}
 	for _, p := range rows {
 		// Two rows whose names without the category would be the same keep
 		// their full names.
-		if leafCount[Fold(p.name)] > 1 {
+		if leafCount[r.foldName(p.name)] > 1 {
 			p.name = p.fullName
 		}
 		readProduct(r, s, p, byName)
@@ -262,12 +269,12 @@ func readProduct(r *run, s sheet, p *productRow, byName firstRows) {
 		fail(msgNameTooLong)
 		return
 	}
-	if first, twice := byName.earlier(Fold(p.name), row.Number); twice {
+	if first, twice := byName.earlier(r.foldName(p.name), row.Number); twice {
 		fail(fmt.Sprintf(msgSameNameF, first))
 		return
 	}
 	typeCell := strings.TrimSpace(s.cell(row, "type"))
-	typ, known := productTypeOf[Fold(typeCell)]
+	typ, detail, skip, known := itemType(s, typeCell)
 	p.typ = typ
 	for _, name := range []string{p.name, p.fullName} {
 		if id, typ, ok := r.productByName(name); ok {
@@ -282,11 +289,14 @@ func readProduct(r *run, s sheet, p *productRow, byName firstRows) {
 	case !known:
 		fail(fmt.Sprintf(msgUnknownType, typeCell))
 		return
-	case typ == "":
-		p.status, p.reason = api.StatusSkipped, reasonBundle
+	case skip != "":
+		p.status, p.reason = api.StatusSkipped, skip
 		return
 	}
 	p.fields = map[string]any{"type": typ, "name": p.name}
+	if detail != "" {
+		p.details = append(p.details, detail)
+	}
 	if sku := strings.TrimSpace(s.cell(row, "sku")); tooLong(sku, maxSKULength) {
 		p.details = append(p.details, detailSKUTooLong)
 	} else {
@@ -317,7 +327,7 @@ func readProduct(r *run, s sheet, p *productRow, byName firstRows) {
 		return
 	}
 	switch {
-	case p.fields["expense_account"] != nil:
+	case p.fields["expense_account"] != nil, p.defaultCostAccount:
 		p.fields["purchases"] = true
 		if cost >= 0 {
 			p.fields["cost"] = cost
@@ -349,7 +359,7 @@ func amountCell(text, notAmount, negative string) (int64, string) {
 // product_stock.go. A blank expense or inventory asset cell sends no key:
 // Books gives an Inventory item its default account.
 func productAccounts(r *run, s sheet, p *productRow) string {
-	income := strings.TrimSpace(s.cell(p.row, "income_account"))
+	income, expense := productAccountCells(r, s, p.row)
 	if income == "" {
 		return msgIncomeRequired
 	}
@@ -362,17 +372,25 @@ func productAccounts(r *run, s sheet, p *productRow) string {
 	}
 	p.fields["income_account"] = account.id
 
-	if expense := strings.TrimSpace(s.cell(p.row, "expense_account")); expense != "" {
+	if expense != "" {
 		account, problem := usableAccount(r, expense)
 		switch {
 		case problem != "":
 			return problem
 		case account.typ == "accounts_receivable" || account.typ == "accounts_payable":
 			return fmt.Sprintf(msgLedgerExpenseF, expense)
+		case s.lists != nil && p.typ == "inventory" && account.typ != "cost_of_goods_sold":
+			// Rule 4.6.3: a Desktop Inventory item may cost to an Expense
+			// account, which Books refuses; Books gives it its default one.
+			// An AR or AP cost account stays the cutover's Error above.
+			p.defaultCostAccount = true
+			p.details = append(p.details, fmt.Sprintf(detailCostAccountF, expense))
 		case p.typ == "inventory" && account.typ != "cost_of_goods_sold":
 			return notTypeMessage(expense, "cost_of_goods_sold")
 		}
-		p.fields["expense_account"] = account.id
+		if !p.defaultCostAccount {
+			p.fields["expense_account"] = account.id
+		}
 	}
 	if p.typ != "inventory" {
 		return ""
@@ -388,6 +406,37 @@ func productAccounts(r *run, s sheet, p *productRow) string {
 		p.fields["asset_account"] = account.id
 	}
 	return ""
+}
+
+// productAccountCells answers the income and expense account cells of a row.
+// For a row of a lists file (spec 4.6), an item with no COGSACCNT whose ACCNT
+// account is not of type income or other income has ACCNT as its expense
+// account and no income account; an ACCNT that finds no account stays the
+// income account, so the row gets the not-found Error.
+func productAccountCells(r *run, s sheet, row Row) (income, expense string) {
+	income = strings.TrimSpace(s.cell(row, "income_account"))
+	expense = strings.TrimSpace(s.cell(row, "expense_account"))
+	if s.lists == nil || expense != "" || income == "" {
+		return income, expense
+	}
+	if account, ok := r.findAccount(income); ok && account.typ != "income" && account.typ != "other_income" {
+		return "", income
+	}
+	return income, expense
+}
+
+// itemType answers the Books product type of a type cell, the row's detail,
+// and the reason of a Skipped row: by spec 4.6 for a lists file, else by
+// productTypeOf, where a bundle is Skipped.
+func itemType(s sheet, typeCell string) (typ, detail, skip string, known bool) {
+	if s.lists != nil {
+		return desktopItemType(typeCell)
+	}
+	typ, known = productTypeOf[Fold(typeCell)]
+	if known && typ == "" {
+		skip = reasonBundle
+	}
+	return typ, "", skip, known
 }
 
 // notTypeMessage is "<account> is not a <Type label> account.", with "an"
@@ -414,7 +463,7 @@ func usableAccount(r *run, name string) (accountRef, string) {
 
 // readInventoryRows reads the quantity and the value of each row of the
 // Inventory value file.
-func readInventoryRows(s sheet, present bool) []*inventoryRow {
+func readInventoryRows(r *run, s sheet, present bool) []*inventoryRow {
 	if !present {
 		return nil
 	}
@@ -428,7 +477,7 @@ func readInventoryRows(s sheet, present bool) []*inventoryRow {
 			fail(msgNoName)
 			continue
 		}
-		if first, twice := byName.earlier(Fold(inv.name), row.Number); twice {
+		if first, twice := byName.earlier(r.foldName(inv.name), row.Number); twice {
 			fail(fmt.Sprintf(msgSameNameF, first))
 			continue
 		}
@@ -450,15 +499,15 @@ func readInventoryRows(s sheet, present bool) []*inventoryRow {
 // linkInventory gives each Inventory item its row of the Inventory value
 // file, by name, with or without its category. A later row of the same item
 // is an Error that names the first.
-func linkInventory(products []*productRow, invRows []*inventoryRow) {
+func linkInventory(r *run, products []*productRow, invRows []*inventoryRow) {
 	items := map[string]*productRow{}
 	for _, p := range products {
 		if p.typ != "inventory" {
 			continue
 		}
 		for _, name := range []string{p.name, p.fullName} {
-			if _, taken := items[Fold(name)]; !taken && name != "" {
-				items[Fold(name)] = p
+			if _, taken := items[r.foldName(name)]; !taken && name != "" {
+				items[r.foldName(name)] = p
 			}
 		}
 	}
@@ -466,9 +515,9 @@ func linkInventory(products []*productRow, invRows []*inventoryRow) {
 		if inv.name == "" {
 			continue
 		}
-		p, ok := items[Fold(inv.name)]
+		p, ok := items[r.foldName(inv.name)]
 		if !ok {
-			p, ok = items[leafOf(Fold(inv.name))]
+			p, ok = items[leafOf(r.foldName(inv.name))]
 		}
 		if !ok {
 			continue

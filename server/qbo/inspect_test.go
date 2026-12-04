@@ -21,6 +21,8 @@ import (
 const (
 	testRealDir  = "../../tests/fixtures/qbo"
 	testCasesDir = "../../tests/fixtures/qbo-cases"
+	// testDesktopDir holds the QuickBooks Desktop exports (never edited).
+	testDesktopDir = "../../tests/fixtures/qbd"
 
 	wantNoKind     = "No QuickBooks export has these column headings."
 	wantNotTable   = "Not a CSV or Excel file."
@@ -41,6 +43,13 @@ var testRealFiles = []string{
 	"testdrive-trial-balance.csv",
 	"testdrive-trial-balance.xlsx",
 	"testdrive-open-po.xlsx",
+}
+
+// The Desktop files whose inspect answer is pinned (the lists file; the reports
+// come with their own tasks).
+var testDesktopFiles = []string{
+	"desktop-lists.iif", "desktop-trial-balance-cash.csv", "desktop-inventory-valuation.csv", "desktop-open-po.csv",
+	"desktop-inventory-valuation-detail.csv", "desktop-open-invoices.csv", "desktop-unpaid-bills.csv",
 }
 
 func fileBytes(t *testing.T, dir, name string) []byte {
@@ -197,6 +206,32 @@ func TestInspect_Golden(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			testGolden(t, name+".inspect.json", Inspect(name, fileBytes(t, testRealDir, name), ""))
 		})
+	}
+	for _, name := range testDesktopFiles {
+		t.Run(name, func(t *testing.T) {
+			testGolden(t, name+".inspect.json", Inspect(name, fileBytes(t, testDesktopDir, name), ""))
+		})
+	}
+	t.Run(testCaseJournal, func(t *testing.T) {
+		testGolden(t, testCaseJournal+".inspect.json", Inspect(testCaseJournal, fileBytes(t, testDesktopCasesDir, testCaseJournal), ""))
+	})
+}
+
+func TestInspect_SourceOfOnlineFiles(t *testing.T) {
+	var names []string
+	names = append(names, testRealFiles...)
+	for _, f := range testHistoryFiles {
+		names = append(names, f.name)
+	}
+	names = append(names, testXLSFiles...)
+	for _, name := range names {
+		if got := Inspect(name, fileBytes(t, testRealDir, name), "").Source; got != api.SourceOnline {
+			t.Errorf("%s: Source = %q, want %q", name, got, api.SourceOnline)
+		}
+	}
+	other := "not-quickbooks.csv"
+	if got := Inspect(other, fileBytes(t, testCasesDir, other), "").Source; got != "" {
+		t.Errorf("%s: Source = %q, want empty", other, got)
 	}
 }
 

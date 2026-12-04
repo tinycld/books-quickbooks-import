@@ -12,6 +12,7 @@ const (
 	ProblemOldExcel    = "The Excel file is from Excel 4.0 or older. Save it as .xlsx, then add the file again."
 	ProblemTooManyRows = "The file has more than 20,000 data rows."
 	ProblemNoDataRows  = "The file has no data rows."
+	ProblemCutReport   = "QuickBooks Desktop cut this report at 32,768 rows. Export a shorter range of dates."
 )
 
 // UnknownKindMessage is the refusal of a kind id that names no kind, from

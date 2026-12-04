@@ -8,13 +8,17 @@ import (
 
 // The Journal report as transactions. QuickBooks writes each transaction as a
 // block: a row with its id, its lines, and "Total for <id>". ReadTable drops
-// the id row and the total row and leaves the id in Row.Group.
+// the id row and the total row and leaves the id in Row.Group. A Desktop Journal
+// has no id row: the row with the Trans # is the transaction's first line, and
+// the Trans # is the Group of it and of the rows below it.
 
 // historyLine is one line of a QuickBooks transaction, with its amounts in
 // cents. A line of the file with no amount is not a line.
 type historyLine struct {
 	// Row is the 1-based row of the file.
-	Row         int
+	Row int
+	// Name is the Name cell of the line's own row.
+	Name        string
 	Account     string
 	Description string
 	Debit       int64
@@ -142,6 +146,7 @@ func addHistoryRow(b *historyBlock, s sheet, row Row) {
 	}
 	line := historyLine{
 		Row:         row.Number,
+		Name:        strings.TrimSpace(s.cell(row, "name")),
 		Account:     strings.TrimSpace(s.cell(row, "account")),
 		Description: strings.TrimSpace(s.cell(row, "description")),
 	}

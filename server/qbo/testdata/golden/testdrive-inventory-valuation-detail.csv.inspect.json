@@ -1,5 +1,6 @@
 {
   "name": "testdrive-inventory-valuation-detail.csv",
+  "source": "quickbooks-online",
   "kind": "inventory-history",
   "fields": [
     {
@@ -84,6 +85,7 @@
   "date_format": "M/D/YYYY",
   "row_count": 16,
   "as_of": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

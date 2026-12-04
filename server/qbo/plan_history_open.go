@@ -208,7 +208,7 @@ func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 	if side == unpaidBillsSide {
 		byName, inactive = r.vendors, r.inactiveVendors
 	}
-	id, found := byName[Fold(o.party)]
+	id, found := byName[r.foldName(o.party)]
 	switch {
 	case o.party == "":
 		problems = append(problems, side.noParty)
@@ -349,7 +349,7 @@ func (h *historyOpen) match(r *run, o *openRow) {
 // openProductProblem is why a product of Books named "QuickBooks open balance"
 // cannot be on an invoice line, or "".
 func openProductProblem(r *run) string {
-	ref, ok := r.products[Fold(api.OpenBalanceProductName)]
+	ref, ok := r.products[r.foldName(api.OpenBalanceProductName)]
 	switch {
 	case !ok:
 		return ""
@@ -486,7 +486,7 @@ func (h *historyOpen) productID(r *run) string {
 	if h.product != "" {
 		return h.product
 	}
-	if ref, ok := r.products[Fold(api.OpenBalanceProductName)]; ok {
+	if ref, ok := r.products[r.foldName(api.OpenBalanceProductName)]; ok {
 		h.product = ref.id
 		return h.product
 	}
@@ -499,7 +499,7 @@ func (h *historyOpen) productID(r *run) string {
 		}),
 		Name: api.OpenBalanceProductName, Kind: api.KindProducts,
 	}
-	r.products[Fold(api.OpenBalanceProductName)] = productRef{id: h.product, typ: typeService}
+	r.products[r.foldName(api.OpenBalanceProductName)] = productRef{id: h.product, typ: typeService}
 	return h.product
 }
 

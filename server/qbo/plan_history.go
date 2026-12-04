@@ -287,7 +287,7 @@ func (r *run) historyParty(e *historyEntry, byName map[string]string, inactive m
 	if name == "" {
 		return ""
 	}
-	id, ok := byName[Fold(name)]
+	id, ok := byName[r.foldName(name)]
 	detail := ""
 	switch {
 	case !ok:

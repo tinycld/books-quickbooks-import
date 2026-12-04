@@ -168,9 +168,9 @@ func readStockRow(r *run, s sheet, row Row) *stockRow {
 		st.name += " · " + st.label
 	}
 	var problems []string
-	ref, found := r.products[Fold(st.label)]
+	ref, found := r.products[r.foldName(st.label)]
 	if !found && len(row.Group) > 0 {
-		ref, found = r.products[Fold(strings.Join(row.Group, ":"))]
+		ref, found = r.products[r.foldName(strings.Join(row.Group, ":"))]
 	}
 	st.item = "\x00" + Fold(strings.Join(row.Group, ":")+":"+st.label)
 	switch {

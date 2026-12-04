@@ -16,9 +16,17 @@ func Inspect(name string, data []byte, forceKind string) api.InspectResponse {
 		Fields:   []api.FieldDef{},
 		Headings: []string{},
 		Mapping:  map[string]int{},
+		Lists:    []api.KindCount{},
 	}
 	if len(data) > api.MaxFileBytes {
 		return refused(answer, api.ProblemTooBig)
+	}
+	if isIIF(data) {
+		return inspectIIF(answer, data)
+	}
+	if forceKind == api.KindLists {
+		answer.Problem = ProblemNoKind
+		return answer
 	}
 	grid, err := readGrid(data)
 	if err != nil {
@@ -35,9 +43,17 @@ func Inspect(name string, data []byte, forceKind string) api.InspectResponse {
 		return answer
 	}
 
+	// Before the row limit: a cut file has 32,768 rows, more than 20,000.
+	if isDesktopHeader(grid, header, kind) && desktopCut(grid, header, kind) {
+		answer.Source = api.SourceDesktop
+		answer.Kind = kind.ID
+		return refused(answer, ProblemCutReport)
+	}
+
 	table, mapping := tableOf(grid, header, kind)
+	answer.Source = table.Source
 	answer.Kind = kind.ID
-	answer.Fields = kind.Fields
+	answer.Fields = kind.forSource(table.Source).Fields
 	answer.Headings = table.Headings
 	answer.Mapping = mapping
 	answer.RowCount = len(table.Rows)
@@ -45,6 +61,28 @@ func Inspect(name string, data []byte, forceKind string) api.InspectResponse {
 	answer.DateFormat = dateFormatOf(table, kind, mapping)
 	switch {
 	case answer.RowCount > api.MaxDataRows:
+		return refused(answer, ProblemTooManyRows)
+	case answer.RowCount == 0:
+		answer.Problem = ProblemNoDataRows
+	}
+	return answer
+}
+
+// inspectIIF answers an IIF lists file. The layout is fixed, so no kind is
+// read from the caller and no column is mapped.
+func inspectIIF(answer api.InspectResponse, data []byte) api.InspectResponse {
+	file, err := readIIF(data)
+	if err != nil {
+		return refused(answer, problemText(err))
+	}
+	answer.Source = api.SourceDesktop
+	answer.Kind = api.KindLists
+	answer.Lists = file.counts()
+	for _, c := range answer.Lists {
+		answer.RowCount += c.Rows
+	}
+	switch {
+	case file.mostRows() > api.MaxDataRows:
 		return refused(answer, ProblemTooManyRows)
 	case answer.RowCount == 0:
 		answer.Problem = ProblemNoDataRows

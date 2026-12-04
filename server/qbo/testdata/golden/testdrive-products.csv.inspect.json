@@ -1,5 +1,6 @@
 {
   "name": "testdrive-products.csv",
+  "source": "quickbooks-online",
   "kind": "products",
   "fields": [
     {
@@ -90,6 +91,7 @@
   "date_format": "",
   "row_count": 18,
   "as_of": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

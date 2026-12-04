@@ -203,7 +203,7 @@ func (r *run) clearingAccount(kind string) (accountRef, string) {
 	}
 	c := &clearingAccount{}
 	r.clearing[kind] = c
-	if ref, ok := r.accounts[Fold(d.name)]; ok {
+	if ref, ok := r.accounts[r.foldName(d.name)]; ok {
 		c.ref = ref
 		switch {
 		case ref.inactive:

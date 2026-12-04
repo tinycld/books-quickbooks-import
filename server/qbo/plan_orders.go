@@ -128,7 +128,7 @@ func readOrderRow(r *run, s sheet, o *orderRow) {
 		return
 	}
 	o.vendorID = vendorID
-	product, ok := r.products[Fold(o.product)]
+	product, ok := r.products[r.foldName(o.product)]
 	switch {
 	case !ok:
 		fail(fmt.Sprintf(msgNoProductF, o.product))

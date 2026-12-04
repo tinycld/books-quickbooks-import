@@ -217,13 +217,9 @@ func readBalanceRow(r *run, s sheet, b *balanceRow, byAccount firstRows) {
 		fail(msgNoName)
 		return
 	}
-	account, ok := r.findAccount(b.name)
-	if !ok {
-		if key := Fold(b.name); !r.blocked[key] && len(r.leaves[key]) > 1 {
-			fail(fmt.Sprintf(msgManyAccountsF, b.name))
-			return
-		}
-		fail(fmt.Sprintf(msgNoAccountF, b.name))
+	account, problem := r.namedAccount(b.name, b.name)
+	if problem != "" {
+		fail(problem)
 		return
 	}
 	b.account, b.found, b.incomeExpenses = account, true, !balanceSheetTypes[account.typ]

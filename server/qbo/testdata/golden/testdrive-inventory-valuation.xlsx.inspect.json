@@ -1,5 +1,6 @@
 {
   "name": "testdrive-inventory-valuation.xlsx",
+  "source": "quickbooks-online",
   "kind": "inventory",
   "fields": [
     {
@@ -36,6 +37,7 @@
   "date_format": "",
   "row_count": 4,
   "as_of": "2026-11-29",
+  "lists": [],
   "problem": "",
   "refused": false
 }

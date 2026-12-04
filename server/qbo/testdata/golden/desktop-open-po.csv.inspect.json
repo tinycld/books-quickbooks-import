@@ -1,0 +1,86 @@
+{
+  "name": "desktop-open-po.csv",
+  "source": "quickbooks-desktop",
+  "kind": "purchase-orders",
+  "fields": [
+    {
+      "id": "number",
+      "label": "Order number",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "date",
+      "label": "Date",
+      "required": true,
+      "is_date": true
+    },
+    {
+      "id": "vendor",
+      "label": "Vendor",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "product",
+      "label": "Product",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "open_quantity",
+      "label": "Open quantity",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "rate",
+      "label": "Rate",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "quantity",
+      "label": "Quantity",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "total",
+      "label": "Total amount",
+      "required": false,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "Date",
+    "Num",
+    "Name",
+    "Source Name",
+    "Memo",
+    "Deliv Date",
+    "Qty",
+    "Rcv'd",
+    "U/M",
+    "Backordered",
+    "Amount",
+    "Open Balance"
+  ],
+  "mapping": {
+    "date": 1,
+    "number": 2,
+    "open_quantity": 10,
+    "product": 0,
+    "quantity": 7,
+    "rate": -1,
+    "total": 11,
+    "vendor": 3
+  },
+  "date_format": "M/D/YYYY",
+  "row_count": 11,
+  "as_of": "",
+  "lists": [],
+  "problem": "",
+  "refused": false
+}

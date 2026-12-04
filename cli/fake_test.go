@@ -341,7 +341,8 @@ var (
 // inspectAnswer is the JSON of an inspect answer of a recognised file.
 func inspectAnswer(name, kind string, fields []fakeFieldDef, headings []string, mapping map[string]int, rows int, asOf string) string {
 	data, _ := json.Marshal(map[string]any{
-		"name": name, "kind": kind, "fields": fields, "headings": headings, "mapping": mapping,
+		"name": name, "kind": kind, "source": "quickbooks-online", "lists": []any{},
+		"fields": fields, "headings": headings, "mapping": mapping,
 		"date_format": "M/D/YYYY", "row_count": rows, "as_of": asOf, "problem": "", "refused": false,
 	})
 	return string(data)

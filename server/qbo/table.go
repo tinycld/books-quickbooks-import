@@ -12,6 +12,8 @@ import (
 
 	"github.com/nathanstitt/omnidoc/pkg/xls"
 	"github.com/nathanstitt/omnidoc/pkg/xlsx"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
 // Table is the data rows of a file under its header row.
@@ -27,6 +29,8 @@ type Table struct {
 	// once by its total is a transaction with no amounts. Nil for every other
 	// kind.
 	EmptyGroups []Row
+	// Source is api.SourceOnline or api.SourceDesktop.
+	Source string
 }
 
 // Row is one data row.
@@ -76,7 +80,11 @@ func readGrid(data []byte) ([][]string, error) {
 		return nil, fileProblem(ProblemUnreadable)
 	}
 	if !utf8.Valid(text) {
-		return nil, fileProblem(ProblemNotTable)
+		// A NUL byte is a binary file; other text is Windows-1252.
+		if bytes.IndexByte(text, 0) >= 0 {
+			return nil, fileProblem(ProblemNotTable)
+		}
+		text = decodeText(text)
 	}
 	return readCSV(text)
 }
@@ -180,6 +188,10 @@ func headingsOf(row []string) []string {
 
 // ReadTable reads the data rows of a file whose kind is known.
 func ReadTable(data []byte, kind Kind) (Table, error) {
+	// The kind lists has no columns: an IIF file holds it, never a table file.
+	if kind.ID == api.KindLists {
+		return Table{}, fileProblem(ProblemNoKind)
+	}
 	grid, err := readGrid(data)
 	if err != nil {
 		return Table{}, err
@@ -188,6 +200,9 @@ func ReadTable(data []byte, kind Kind) (Table, error) {
 	if header < 0 {
 		return Table{}, fileProblem(ProblemNoKind)
 	}
+	if isDesktopHeader(grid, header, kind) && desktopCut(grid, header, kind) {
+		return Table{}, fileProblem(ProblemCutReport)
+	}
 	table, _ := tableOf(grid, header, kind)
 	return table, nil
 }
@@ -195,9 +210,12 @@ func ReadTable(data []byte, kind Kind) (Table, error) {
 // tableOf builds the table under the header row and answers it with the
 // suggested mapping its rows were read by.
 func tableOf(grid [][]string, header int, kind Kind) (Table, map[string]int) {
+	if isDesktopHeader(grid, header, kind) {
+		return desktopTable(grid, header, kind)
+	}
 	headings := headingsOf(grid[header])
 	mapping := suggestMapping(headings, kind)
-	table := Table{Headings: headings, Rows: dataRows(grid, header, kind, mapping)}
+	table := Table{Headings: headings, Rows: dataRows(grid, header, kind, mapping), Source: api.SourceOnline}
 	if pathKinds[kind.ID] {
 		paths, empties := groupPaths(grid, header, kind, mapping)
 		for i := range table.Rows {

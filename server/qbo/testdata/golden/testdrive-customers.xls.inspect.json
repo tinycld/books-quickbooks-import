@@ -1,5 +1,6 @@
 {
   "name": "testdrive-customers.xls",
+  "source": "quickbooks-online",
   "kind": "customers",
   "fields": [
     {
@@ -92,6 +93,7 @@
   "date_format": "",
   "row_count": 29,
   "as_of": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

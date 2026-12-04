@@ -201,6 +201,9 @@ func signatureOf(kind string) func(headingSet) bool {
 // rows that matches the signature of a kind. It answers the row index and
 // the kind, or -1 when no row matches.
 func detect(grid [][]string) (int, Kind) {
+	if header, kind := detectDesktop(grid); header >= 0 {
+		return header, kind
+	}
 	for i := 0; i < len(grid) && i < headerScanRows; i++ {
 		set := newHeadingSet(grid[i])
 		for _, sig := range signatures {
@@ -217,6 +220,9 @@ func detect(grid [][]string) (int, Kind) {
 // of the first 20 rows that matches the kind's signature, else the first of
 // them with two or more non-blank cells (a file the user set the kind of).
 func headerRowOf(grid [][]string, kind Kind) int {
+	if header := desktopHeader(grid, kind); header >= 0 {
+		return header
+	}
 	matches := signatureOf(kind.ID)
 	for i := 0; i < len(grid) && i < headerScanRows; i++ {
 		if matches(newHeadingSet(grid[i])) {

@@ -1,5 +1,6 @@
 {
   "name": "testdrive-unpaid-bills.csv",
+  "source": "quickbooks-online",
   "kind": "unpaid-bills",
   "fields": [
     {
@@ -60,6 +61,7 @@
   "date_format": "M/D/YYYY",
   "row_count": 5,
   "as_of": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

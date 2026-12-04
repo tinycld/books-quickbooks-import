@@ -184,12 +184,36 @@ func Kinds() []Kind {
 
 // KindByID answers the kind with the id.
 func KindByID(id string) (Kind, bool) {
+	if id == api.KindLists {
+		return Kind{ID: api.KindLists, Name: api.KindListsName, Export: api.KindListsExport, Fields: []api.FieldDef{}}, true
+	}
 	for _, k := range Kinds() {
 		if k.ID == id {
 			return k, true
 		}
 	}
 	return Kind{}, false
+}
+
+// forSource answers the kind as the source reads it. Desktop gives no cost for
+// a row of the Inventory Valuation Detail (the planner takes the change of the
+// asset value), so there the value is optional and the two "after" fields are
+// required.
+func (k Kind) forSource(source string) Kind {
+	if source != api.SourceDesktop || k.ID != api.KindInventoryHistory {
+		return k
+	}
+	fields := append([]api.FieldDef(nil), k.Fields...)
+	for i, f := range fields {
+		switch f.ID {
+		case "value":
+			fields[i].Required = false
+		case "quantity_after", "value_after":
+			fields[i].Required = true
+		}
+	}
+	k.Fields = fields
+	return k
 }
 
 // nameField is the field whose column names the row: the first field of the

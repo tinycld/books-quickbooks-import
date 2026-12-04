@@ -1,5 +1,6 @@
 {
   "name": "testdrive-open-invoices.xlsx",
+  "source": "quickbooks-online",
   "kind": "open-invoices",
   "fields": [
     {
@@ -59,6 +60,7 @@
   "date_format": "M/D/YYYY",
   "row_count": 20,
   "as_of": "2026-11-29",
+  "lists": [],
   "problem": "",
   "refused": false
 }

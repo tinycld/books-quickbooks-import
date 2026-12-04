@@ -16,6 +16,12 @@ const AcceptedExtensions = ".csv,.xlsx,.xls"
 // before an upload too, so it reads the text from here.
 const ProblemTooBig = "The file is over 10 MB."
 
+// The source of a file: the product that wrote it.
+const (
+	SourceOnline  = "quickbooks-online"
+	SourceDesktop = "quickbooks-desktop"
+)
+
 // The status of a plan row.
 const (
 	StatusReady   = "ready"
@@ -153,6 +159,14 @@ var HistoryKinds = []struct{ ID, Name string }{
 	{KindUnpaidBills, KindUnpaidBillsName},
 }
 
+// KindLists is the kind of a QuickBooks Desktop IIF lists file. It is no row
+// of Kinds: the file fills the kinds accounts, customers, vendors and products.
+const (
+	KindLists       = "lists"
+	KindListsName   = "Lists"
+	KindListsExport = "File → Utilities → Export → Lists to IIF Files"
+)
+
 // The date formats of a date column. DateFormats lists them.
 const (
 	FormatMDY = "M/D/YYYY"
@@ -174,6 +188,7 @@ type FieldDef struct {
 // InspectResponse is the answer of the inspect route for one file.
 type InspectResponse struct {
 	Name   string     `json:"name"`
+	Source string     `json:"source"` // SourceOnline or SourceDesktop, or "" for a file of no kind.
 	Kind   string     `json:"kind"`
 	Fields []FieldDef `json:"fields"`
 	// Headings are the cells of the header row, in column order.
@@ -183,8 +198,11 @@ type InspectResponse struct {
 	DateFormat string         `json:"date_format"`
 	RowCount   int            `json:"row_count"`
 	// AsOf is the as-of day (YYYY-MM-DD) of a report's title, or "".
-	AsOf    string `json:"as_of"`
-	Problem string `json:"problem"`
+	AsOf string `json:"as_of"`
+	// Lists is the count of rows of each list of a lists file (an empty slice
+	// for any other file).
+	Lists   []KindCount `json:"lists"`
+	Problem string      `json:"problem"`
 	// Refused is true when the file cannot be used at all.
 	Refused bool `json:"refused"`
 }

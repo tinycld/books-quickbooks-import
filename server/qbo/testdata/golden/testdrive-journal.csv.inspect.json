@@ -1,5 +1,6 @@
 {
   "name": "testdrive-journal.csv",
+  "source": "quickbooks-online",
   "kind": "history",
   "fields": [
     {
@@ -75,6 +76,7 @@
   "date_format": "M/D/YYYY",
   "row_count": 335,
   "as_of": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

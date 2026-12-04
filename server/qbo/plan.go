@@ -84,6 +84,10 @@ type sheet struct {
 	file  File
 	kind  Kind
 	table Table
+	// lists is the lists file of a sheet that listSheets made, else nil.
+	lists *iifFile
+	// hidden is the rows (by IIF line) whose HIDDEN is Y.
+	hidden map[int]bool
 }
 
 // cell is the text of the row's cell of the field, or "" for a field with no
@@ -112,6 +116,9 @@ type accountRef struct {
 type productRef struct {
 	id, typ  string
 	inactive bool
+	// path is, for an item of a lists file, the folded parent levels of its
+	// IIF name joined with ":"; "" for a top-level item and a Books product.
+	path string
 }
 
 // run is the working state of one plan.
@@ -122,12 +129,30 @@ type run struct {
 	kinds  map[string]*api.PlanKind
 	groups []api.WriteGroup
 	notes  []string
+	// source is api.SourceOnline or api.SourceDesktop, "" for a run with no
+	// file. lists is the lists file of a Desktop run, else nil.
+	source string
+	lists  *iifFile
 
+	// The keys of accounts, leaves, blocked, vendors, products and customers
+	// are made with foldName.
+	//
 	// accounts is the accounts of Books and of the plan by folded full name;
 	// leaves is them by folded leaf name, each leaf with the accounts that
 	// have it.
 	accounts map[string]accountRef
 	leaves   map[string]map[string]accountRef
+	// accountNumbers is the accounts of the plan and of Books by folded
+	// number. blockedNumbers is the numbers that are not in it: those that two
+	// accounts have, and those of a non-posting or an Error row of the
+	// accounts file.
+	accountNumbers map[string]accountRef
+	blockedNumbers map[string]bool
+	// itemTexts is the items a Desktop report text names, one map for each
+	// step of spec 5.1: the last level of an item of the lists, that level
+	// with its purchase description or description, the name of a Books
+	// product. The key is foldDesktop of the text.
+	itemTexts [3]map[string][]productRef
 	// blocked is the folded full names and leaf names of the Error rows of
 	// the accounts file: a cell that names one names that row, not another
 	// account with the same leaf.
@@ -167,17 +192,50 @@ func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, erro
 		return api.PlanResponse{}, fmt.Errorf("The starting date is not a day: %q.", req.Date)
 	}
 	sheets := map[string]sheet{}
-	for _, f := range files {
-		s, err := readSheet(f)
+	// given is the name of the file of each kind of the request; firstOf is
+	// the first file of each source.
+	given := map[string]string{}
+	firstOf := map[string]string{}
+	var lists *iifFile
+	// Every file is read before the files are compared: the refusals of one
+	// file (its size and its rows) come before the refusal of two files of
+	// one kind, whatever the order of the files.
+	reads := make([]requestFile, len(files))
+	for i, f := range files {
+		read, err := readRequestFile(f)
 		if err != nil {
 			return api.PlanResponse{}, err
 		}
-		if earlier, twice := sheets[s.kind.ID]; twice {
-			return api.PlanResponse{}, fmt.Errorf("%s and %s are both %s files: give one file of each kind.", earlier.file.Name, f.Name, s.kind.Name)
+		reads[i] = read
+	}
+	for i, f := range files {
+		read := reads[i]
+		for _, id := range read.kinds {
+			if earlier, twice := given[id]; twice {
+				kind, _ := KindByID(id)
+				return api.PlanResponse{}, fmt.Errorf("%s and %s are both %s files: give one file of each kind.", earlier, f.Name, kind.Name)
+			}
 		}
-		sheets[s.kind.ID] = s
+		for _, id := range read.kinds {
+			given[id] = f.Name
+		}
+		for id, s := range read.sheets {
+			sheets[id] = s
+		}
+		if _, ok := firstOf[read.source]; !ok {
+			firstOf[read.source] = f.Name
+		}
+		if read.lists != nil {
+			lists = read.lists
+		}
+	}
+	desktop, isDesktop := firstOf[api.SourceDesktop]
+	if online, isOnline := firstOf[api.SourceOnline]; isDesktop && isOnline {
+		return api.PlanResponse{}, fmt.Errorf("%s is a QuickBooks Desktop file and %s is a QuickBooks Online file. Use the files of one product.", desktop, online)
 	}
 	r := newRun(req, p.NewID, sheets)
+	r.lists = lists
+	planOtherNames(r)
 	planAccounts(r)
 	planCustomers(r)
 	planVendors(r)
@@ -187,6 +245,42 @@ func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, erro
 	}
 	planFullHistory(r)
 	return r.response(), nil
+}
+
+// requestFile is one file of a plan request as read: the kinds it gives, its
+// sheets by kind, its source, and its lists file.
+type requestFile struct {
+	kinds  []string
+	sheets map[string]sheet
+	source string
+	lists  *iifFile
+}
+
+// listsKinds are the kinds a lists file gives: a request with a file of one
+// of them and a lists file has two files of that kind.
+var listsKinds = []string{api.KindLists, api.KindAccounts, api.KindCustomers, api.KindVendors, api.KindProducts}
+
+// readRequestFile reads a lists file into the sheets of its lists, and any
+// other file into its one sheet.
+func readRequestFile(f File) (requestFile, error) {
+	if f.Kind != api.KindLists {
+		s, err := readSheet(f)
+		if err != nil {
+			return requestFile{}, err
+		}
+		return requestFile{kinds: []string{s.kind.ID}, sheets: map[string]sheet{s.kind.ID: s}, source: s.table.Source}, nil
+	}
+	if len(f.Data) > api.MaxFileBytes {
+		return requestFile{}, fmt.Errorf("%s: %s", f.Name, api.ProblemTooBig)
+	}
+	lists, err := readIIF(f.Data)
+	if err != nil {
+		return requestFile{}, fmt.Errorf("%s: %s", f.Name, problemText(err))
+	}
+	if lists.mostRows() > api.MaxDataRows {
+		return requestFile{}, fmt.Errorf("%s: %s", f.Name, ProblemTooManyRows)
+	}
+	return requestFile{kinds: listsKinds, sheets: listSheets(f, lists), source: api.SourceDesktop, lists: &lists}, nil
 }
 
 // readSheet checks the kind and the mapping of a file and reads its rows.
@@ -205,6 +299,7 @@ func readSheet(f File) (sheet, error) {
 	if len(table.Rows) > api.MaxDataRows {
 		return sheet{}, fmt.Errorf("%s: %s", f.Name, ProblemTooManyRows)
 	}
+	kind = kind.forSource(table.Source)
 	mapping, err := checkMapping(f, kind, table)
 	if err != nil {
 		return sheet{}, err
@@ -276,6 +371,10 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		customers:         map[string]string{},
 		inactiveCustomers: map[string]bool{},
 		clearing:          map[string]*clearingAccount{},
+		accountNumbers:    map[string]accountRef{},
+		blockedNumbers:    map[string]bool{},
+		itemTexts:         [3]map[string][]productRef{{}, {}, {}},
+		source:            sourceOf(sheets),
 	}
 	displayOf := map[string]string{}
 	for _, c := range req.Snapshot.Customers {
@@ -286,8 +385,8 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		if c.Parent != "" {
 			name = displayOf[c.Parent] + ":" + c.DisplayName
 		}
-		if _, taken := r.customers[Fold(name)]; !taken {
-			r.customers[Fold(name)] = c.ID
+		if _, taken := r.customers[r.foldName(name)]; !taken {
+			r.customers[r.foldName(name)] = c.ID
 		}
 		if c.Inactive {
 			r.inactiveCustomers[c.ID] = true
@@ -297,16 +396,20 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		r.kinds[id] = &api.PlanKind{Kind: id, Rows: []api.PlanRow{}}
 	}
 	for _, a := range req.Snapshot.Accounts {
-		r.addAccount(a.FullName, accountRef{id: a.ID, typ: a.Type, detail: a.DetailType, inactive: a.Inactive, fullName: a.FullName})
+		ref := accountRef{id: a.ID, typ: a.Type, detail: a.DetailType, inactive: a.Inactive, fullName: a.FullName}
+		r.addAccount(a.FullName, ref)
+		r.addAccountNumber(a.Number, ref)
 	}
 	for _, v := range req.Snapshot.Vendors {
-		r.vendors[Fold(v.DisplayName)] = v.ID
+		r.vendors[r.foldName(v.DisplayName)] = v.ID
 		if v.Inactive {
 			r.inactiveVendors[v.ID] = true
 		}
 	}
 	for _, p := range req.Snapshot.Products {
-		r.products[Fold(p.Name)] = productRef{id: p.ID, typ: p.Type, inactive: p.Inactive}
+		ref := productRef{id: p.ID, typ: p.Type, inactive: p.Inactive}
+		r.products[r.foldName(p.Name)] = ref
+		r.addItemText(itemTextBooks, p.Name, ref)
 		// Books posted the opening stock of an item in Books already
 		// (../books/server/stock_posting.go); a products file row of the item
 		// is "already exists", so the plan never counts it a second time.
@@ -358,7 +461,7 @@ func (r *run) note(text string) {
 // addAccount files an account by its full name and by its leaf name. The
 // first account of a full name keeps it.
 func (r *run) addAccount(fullName string, ref accountRef) {
-	key := Fold(fullName)
+	key := r.foldName(fullName)
 	if key == "" {
 		return
 	}
@@ -376,12 +479,48 @@ func (r *run) addAccount(fullName string, ref accountRef) {
 // accounts file. A name that an account of the plan or of Books has in full
 // is not blocked: a repeated row names that account.
 func (r *run) blockAccount(fullName string) {
-	key := Fold(fullName)
+	key := r.foldName(fullName)
 	if _, taken := r.accounts[key]; key == "" || taken {
 		return
 	}
 	r.blocked[key] = true
 	r.blocked[leafOf(key)] = true
+}
+
+// blockNonPosting files the name of a Desktop non-posting account as one that
+// finds no account, also when Books has an account of that full name: the
+// non-posting rule comes before the Books match.
+func (r *run) blockNonPosting(fullName string) {
+	key := r.foldName(fullName)
+	if ref, ok := r.accounts[key]; ok {
+		delete(r.accounts, key)
+		delete(r.leaves[leafOf(key)], ref.id)
+	}
+	r.blockAccount(fullName)
+}
+
+// foldName is the form a name is a key of the name maps in: foldDesktop for a
+// Desktop run, where an IIF name and a report name can differ by `'` and `"`
+// (spec 3.2.8), else Fold.
+func (r *run) foldName(text string) string {
+	if r.source == api.SourceDesktop {
+		return foldDesktop(text)
+	}
+	return Fold(text)
+}
+
+// sourceOf is the source of the sheets of a request: Desktop when one is
+// Desktop, Online when there is one, else "". Plan refuses a request with
+// files of both sources.
+func sourceOf(sheets map[string]sheet) string {
+	source := ""
+	for _, s := range sheets {
+		if s.table.Source == api.SourceDesktop {
+			return api.SourceDesktop
+		}
+		source = api.SourceOnline
+	}
+	return source
 }
 
 func leafOf(key string) string {
@@ -394,7 +533,7 @@ func leafOf(key string) string {
 // findAccount answers the account of a full name, else the one account whose
 // leaf name it is. A name of an Error row of the accounts file finds none.
 func (r *run) findAccount(name string) (accountRef, bool) {
-	key := Fold(name)
+	key := r.foldName(name)
 	if ref, ok := r.accounts[key]; ok {
 		return ref, true
 	}
@@ -419,14 +558,14 @@ func (r *run) accountByName(name string) (id string, typ string, detail string, 
 
 // vendorByName answers the id of the vendor a file names.
 func (r *run) vendorByName(name string) (id string, ok bool) {
-	id, ok = r.vendors[Fold(name)]
+	id, ok = r.vendors[r.foldName(name)]
 	return id, ok
 }
 
 // productByName answers the id and the Books type of the product a file
 // names.
 func (r *run) productByName(name string) (id string, typ string, ok bool) {
-	ref, found := r.products[Fold(name)]
+	ref, found := r.products[r.foldName(name)]
 	return ref.id, ref.typ, found
 }
 

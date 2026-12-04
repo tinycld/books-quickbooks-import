@@ -1,0 +1,47 @@
+{
+  "name": "desktop-inventory-valuation.csv",
+  "source": "quickbooks-desktop",
+  "kind": "inventory",
+  "fields": [
+    {
+      "id": "name",
+      "label": "Item",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "quantity",
+      "label": "Quantity",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "value",
+      "label": "Asset value",
+      "required": true,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "On Hand",
+    "U/M",
+    "Avg Cost",
+    "Asset Value",
+    "% of Tot Asset",
+    "Sales Price",
+    "Retail Value",
+    "% of Tot Retail"
+  ],
+  "mapping": {
+    "name": 0,
+    "quantity": 1,
+    "value": 4
+  },
+  "date_format": "",
+  "row_count": 102,
+  "as_of": "",
+  "lists": [],
+  "problem": "",
+  "refused": false
+}

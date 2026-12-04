@@ -57,6 +57,9 @@ type accountRow struct {
 	reason   string
 	// matched is the Books account of a Skipped row.
 	matched accountRef
+	// nonPosting marks a row Skipped as a Desktop non-posting account: it has
+	// no account, so a cell or a child that names it finds none.
+	nonPosting bool
 	// node is the record of a Ready row.
 	node     *accountNode
 	resolved bool
@@ -105,8 +108,8 @@ func planAccounts(r *run) {
 		if a.Number != "" {
 			p.snapByNumber[Fold(a.Number)] = a
 		}
-		if _, taken := p.snapByFull[Fold(a.FullName)]; !taken {
-			p.snapByFull[Fold(a.FullName)] = a
+		if _, taken := p.snapByFull[r.foldName(a.FullName)]; !taken {
+			p.snapByFull[r.foldName(a.FullName)] = a
 		}
 		if a.DetailType == detailRetainedEarnings && p.retained == nil {
 			p.retained = &r.req.Snapshot.Accounts[i]
@@ -127,19 +130,37 @@ func planAccounts(r *run) {
 	}
 	r.addGroups("accounts", accountGroupSize, writes)
 	for _, n := range nodes {
-		r.addAccount(n.fullName, accountRef{id: n.id, typ: n.typ, detail: n.detailType, fullName: n.fullName})
+		r.addAccount(n.fullName, nodeRef(n))
 	}
 	for _, a := range p.rows {
-		if a.status == api.StatusSkipped {
+		// A report names an account by the number of its row, also by one
+		// that Books does not take (spec 5.2).
+		number := strings.TrimSpace(p.s.cell(a.row, "number"))
+		switch {
+		case a.status == api.StatusReady:
+			r.addAccountNumber(number, nodeRef(a.node))
+		case a.status == api.StatusSkipped && !a.nonPosting:
 			r.addAccount(a.fullName, a.matched)
+			r.addAccountNumber(number, a.matched)
 		}
 		r.addRow("accounts", rowOf(a.row, a.fullName, a.details, a.status, a.reason))
 	}
 	for _, a := range p.rows {
-		if a.status == api.StatusError {
+		switch {
+		case a.nonPosting:
+			r.blockNonPosting(a.fullName)
+		case a.status == api.StatusError:
 			r.blockAccount(a.fullName)
+		default:
+			continue
 		}
+		r.blockAccountNumber(strings.TrimSpace(p.s.cell(a.row, "number")))
 	}
+}
+
+// nodeRef is the account of a node the plan creates.
+func nodeRef(n *accountNode) accountRef {
+	return accountRef{id: n.id, typ: n.typ, detail: n.detailType, fullName: n.fullName}
 }
 
 func snapshotRef(a api.SnapshotAccount) accountRef {
@@ -164,7 +185,7 @@ func (p *accountPlan) read(row Row) {
 	}
 	a.parts = parts
 	a.fullName = strings.Join(parts, ":")
-	key := Fold(a.fullName)
+	key := p.r.foldName(a.fullName)
 	if _, taken := p.rowByName[key]; !taken {
 		p.rowByName[key] = len(p.rows) - 1
 	}
@@ -175,6 +196,14 @@ func (p *accountPlan) read(row Row) {
 	for _, part := range parts {
 		if tooLong(part, maxNameLength) {
 			fail(msgNameTooLong)
+			return
+		}
+	}
+	// A non-posting row is Skipped before any Books account is matched: it is
+	// never filed, so a later cell that names it finds no account.
+	if typeCell := strings.TrimSpace(p.s.cell(row, "type")); typeCell != "" {
+		if typ, _, known := p.typeOf(row, typeCell); known && typ == "" {
+			a.status, a.reason, a.nonPosting = api.StatusSkipped, reasonNonPosting, true
 			return
 		}
 	}
@@ -211,14 +240,17 @@ func (p *accountPlan) read(row Row) {
 		fail(msgNoTypeCell)
 		return
 	}
-	typ, known := booksTypeOf(typeCell)
+	typ, detailKey, known := p.typeOf(row, typeCell)
 	if !known {
 		fail(fmt.Sprintf(msgUnknownType, typeCell))
 		return
 	}
-	detailKey, detail := detailTypeOf(typ, p.s.cell(row, "detail_type"))
-	if detail != "" {
-		a.details = append(a.details, detail)
+	if detailKey == "" {
+		var detail string
+		detailKey, detail = detailTypeOf(typ, p.s.cell(row, "detail_type"))
+		if detail != "" {
+			a.details = append(a.details, detail)
+		}
 	}
 	if detailKey == detailRetainedEarnings {
 		switch {
@@ -239,6 +271,18 @@ func (p *accountPlan) read(row Row) {
 		fullName: a.fullName, name: parts[len(parts)-1], typ: typ, detailType: detailKey,
 		number: number, description: description, row: row.Number, rowName: a.fullName, own: true,
 	}
+}
+
+// typeOf answers the Books type of a row. A row of a lists file holds the
+// Desktop ACCNTTYPE code and its EXTRA, which give the detail type too (spec
+// 4.2); a row of an Online file holds a QuickBooks Online type name, and the
+// detail type is left "" for detailTypeOf. A known type "" is non-posting.
+func (p *accountPlan) typeOf(row Row, typeCell string) (typ, detailKey string, known bool) {
+	if p.s.lists != nil {
+		return desktopAccountType(typeCell, strings.TrimSpace(p.s.cell(row, "detail_type")))
+	}
+	typ, known = booksTypeOf(typeCell)
+	return typ, "", known
 }
 
 // resolve finds the parent of a row that read left open, and makes it Ready
@@ -282,7 +326,7 @@ func (p *accountPlan) parentOf(fullName string, child *accountNode) (parentRef, 
 }
 
 func (p *accountPlan) findParent(fullName string, child *accountNode) (parentRef, string) {
-	key := Fold(fullName)
+	key := p.r.foldName(fullName)
 	if i, ok := p.rowByName[key]; ok {
 		p.resolve(i)
 		row := p.rows[i]
@@ -290,6 +334,9 @@ func (p *accountPlan) findParent(fullName string, child *accountNode) (parentRef
 		case api.StatusReady:
 			return parentRef{node: row.node, typ: row.node.typ, label: row.fullName}, ""
 		case api.StatusSkipped:
+			if row.nonPosting {
+				return parentRef{}, fmt.Sprintf(msgNoAccountF, row.fullName)
+			}
 			m := row.matched
 			return parentRef{id: m.id, typ: m.typ, inactive: m.inactive, label: m.fullName}, ""
 		default:
