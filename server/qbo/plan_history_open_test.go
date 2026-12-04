@@ -58,7 +58,7 @@ func testOpenBlock(id, date, typ, num, name, amount string) [][9]string {
 }
 
 // testOpenInvoices is an Open Invoices report in the layout of
-// testdrive-open-invoices.csv. A row with text only in its first cell is a
+// qbo-cases/case-old-open-invoices.csv. A row with text only in its first cell is a
 // group row or a total row. Each data row is: "", date, type, num, term, due
 // date, open balance. Row i is file row i+6.
 func testOpenInvoices(t *testing.T, asOf string, rows ...[7]string) File {
@@ -75,7 +75,7 @@ func testOpenInvoices(t *testing.T, asOf string, rows ...[7]string) File {
 }
 
 // testUnpaidBills is an Unpaid Bills report in the layout of
-// testdrive-unpaid-bills.csv. Each data row is: "", date, type, num, due date,
+// qbo-cases/case-old-unpaid-bills.csv. Each data row is: "", date, type, num, due date,
 // past due, amount, open balance. Row i is file row i+6.
 func testUnpaidBills(t *testing.T, rows ...[8]string) File {
 	t.Helper()

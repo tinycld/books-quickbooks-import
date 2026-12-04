@@ -398,7 +398,7 @@ test.describe('qbo-cutover-import: run', () => {
 
         await chooseFiles(page, REAL_FILES)
         await expectFilesRead(page, REAL_FILES)
-        await expect(page.getByTestId('qbo-starting-date')).toHaveValue('2026-11-29')
+        await expect(page.getByTestId('qbo-starting-date')).toHaveValue('2026-12-02')
         await continueToReview(page)
 
         await expect(page.getByTestId('qbo-import-run')).toBeDisabled()
@@ -419,7 +419,7 @@ test.describe('qbo-cutover-import: run', () => {
         await expect(asset).toContainText('Skipped')
         await expect(asset).toContainText('Books has opening balances already')
         await expect(page.getByTestId('qbo-review-notes')).toContainText(
-            'Opening balances exist in Books (as of 2026-11-29). The import leaves them.'
+            'Opening balances exist in Books (as of 2026-12-02). The import leaves them.'
         )
     })
 

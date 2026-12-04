@@ -15,11 +15,11 @@ import (
 )
 
 // The reader against the real QuickBooks Online exports of
-// tests/fixtures/qbo-r2 (round 2, never edited) and the hand-built cases of
+// tests/fixtures/qbo (round 2, never edited) and the hand-built cases of
 // tests/fixtures/qbo-cases. The .xls files are in xls_test.go.
 
 const (
-	testRealDir  = "../../tests/fixtures/qbo-r2"
+	testRealDir  = "../../tests/fixtures/qbo"
 	testCasesDir = "../../tests/fixtures/qbo-cases"
 	// testDesktopDir holds the QuickBooks Desktop exports (never edited).
 	testDesktopDir = "../../tests/fixtures/qbd"

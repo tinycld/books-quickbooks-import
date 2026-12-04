@@ -57,8 +57,8 @@ test.describe('qbo-cutover-import: files and columns', () => {
         await expectFileIn(page, 'balances', 'testdrive-trial-balance.xlsx')
         await expect(kindBlock(page, 'customers')).toContainText('No file')
 
-        // Filled from the trial balance's "As of Nov 29, 2026".
-        await expect(page.getByTestId('qbo-starting-date')).toHaveValue('2026-11-29')
+        // Filled from the trial balance's "As of Dec 2, 2026".
+        await expect(page.getByTestId('qbo-starting-date')).toHaveValue('2026-12-02')
         await expect(page.getByText(NO_FILE_HINT, { exact: true })).toHaveCount(0)
         await expect(continueButton).toBeEnabled()
 
@@ -94,7 +94,7 @@ test.describe('qbo-cutover-import: files and columns', () => {
 
     test('a missing required column stops Continue until it is picked', async ({ page }) => {
         await openImport(page)
-        await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+        await page.getByTestId('qbo-starting-date').fill('2026-12-02')
         await chooseFiles(page, ['case-accounts-no-type.csv', 'testdrive-open-po.xlsx'])
         await expectFileIn(page, 'accounts', 'case-accounts-no-type.csv')
         await expectFileIn(page, 'purchase-orders', 'testdrive-open-po.xlsx')
@@ -144,7 +144,7 @@ test.describe('qbo-cutover-import: files and columns', () => {
 
     test('Continue waits while a file is still being read', async ({ page }) => {
         await openImport(page)
-        await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+        await page.getByTestId('qbo-starting-date').fill('2026-12-02')
         await chooseFiles(page, ['testdrive-accounts.csv'])
         await expectFileIn(page, 'accounts', 'testdrive-accounts.csv')
         const continueButton = page.getByTestId('qbo-import-continue')
@@ -284,7 +284,7 @@ test.describe('qbo-cutover-import: files and columns', () => {
         await page.setViewportSize({ width: 390, height: 844 })
         await chooseFiles(page, ['testdrive-products.csv'])
         await expectFileIn(page, 'products', 'testdrive-products.csv')
-        await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+        await page.getByTestId('qbo-starting-date').fill('2026-12-02')
         await page.getByTestId('qbo-import-continue').click()
 
         const card = page.getByTestId('qbo-map-products')

@@ -10,10 +10,10 @@ import (
 	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
-// The round 2 Online exports in testRealDir.
+// The Online exports in testRealDir.
 const (
-	testRoundTwoARAging = "testdrive-ar-aging-detail.csv"
-	testRoundTwoTxnList = "testdrive-transaction-list.csv"
+	testRealARAging = "testdrive-ar-aging-detail.csv"
+	testRealTxnList = "testdrive-transaction-list.csv"
 )
 
 // The aging case files look like real reports: as of Nov 29, 2026, a row under
@@ -59,16 +59,11 @@ func TestAgingCaseFiles_BucketsFollowDueDates(t *testing.T) {
 // A Transaction List has `Transaction type` and `Name` but no open-balance
 // column: the aging signatures must not take it.
 func TestDetect_TransactionListIsNotAging(t *testing.T) {
-	for _, c := range []struct{ dir, name string }{
-		{"../../tests/fixtures/qbo", "testdrive-transaction-list.csv"},
-		{testRealDir, testRoundTwoTxnList},
-	} {
-		got := Inspect(c.name, fileBytes(t, c.dir, c.name), "")
-		if got.Kind == api.KindOpenInvoices || got.Kind == api.KindUnpaidBills {
-			t.Errorf("%s: Kind = %q, want no open-items kind", c.name, got.Kind)
-		}
-		requireKind(t, c.name, got, "")
+	got := Inspect(testRealTxnList, fileBytes(t, testRealDir, testRealTxnList), "")
+	if got.Kind == api.KindOpenInvoices || got.Kind == api.KindUnpaidBills {
+		t.Errorf("%s: Kind = %q, want no open-items kind", testRealTxnList, got.Kind)
 	}
+	requireKind(t, testRealTxnList, got, "")
 }
 
 // The A/R and A/P Aging Detail reports of QuickBooks Online: each is its own
@@ -80,7 +75,7 @@ func TestDetect_AgingReports(t *testing.T) {
 	}{
 		{testCasesDir, "case-ar-aging-groups.csv", api.KindOpenInvoices, 4},
 		{testCasesDir, "case-ap-aging.csv", api.KindUnpaidBills, 4},
-		{testRealDir, testRoundTwoARAging, api.KindOpenInvoices, 4},
+		{testRealDir, testRealARAging, api.KindOpenInvoices, 4},
 		// The old layouts read as today: no party column.
 		{testCasesDir, "case-open-invoices-groups.csv", api.KindOpenInvoices, -1},
 		{testCasesDir, "case-open-invoices-groups-sub-name.csv", api.KindOpenInvoices, -1},

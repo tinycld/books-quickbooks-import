@@ -174,7 +174,7 @@ test.describe('qbo-full-history: the choice', () => {
         await expect(kindBlock(page, 'history')).toContainText('testdrive-journal.csv')
         await expect(kindBlock(page, 'inventory-history')).toHaveCount(0)
 
-        await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+        await page.getByTestId('qbo-starting-date').fill('2026-12-02')
         await continueToReview(page)
         const tab = page.getByTestId('qbo-review-tab-history')
         await expect(tab).toContainText('History')
@@ -190,7 +190,7 @@ test.describe('qbo-full-history: the choice', () => {
         await page.getByTestId('qbo-include-history').click()
         await chooseFiles(page, ['testdrive-accounts.csv'])
         await expectFilesRead(page, ['testdrive-accounts.csv'])
-        await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+        await page.getByTestId('qbo-starting-date').fill('2026-12-02')
         await continueToReview(page)
 
         await expect(page.getByTestId('qbo-review-notes')).toContainText(
@@ -207,8 +207,8 @@ test.describe('qbo-full-history: the choice', () => {
         const files = [
             'testdrive-accounts.csv',
             'testdrive-journal.csv',
-            'testdrive-open-invoices.csv',
-            'testdrive-unpaid-bills.csv',
+            'testdrive-ar-aging-detail.csv',
+            'testdrive-ap-aging-detail.csv',
         ]
         await chooseFiles(page, files)
         await expectFilesRead(page, files)

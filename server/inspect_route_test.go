@@ -124,7 +124,7 @@ func (ta *inspectApp) post(t *testing.T, token, fileName string, data []byte, fi
 
 func accountsFile(t *testing.T) []byte {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "tests", "fixtures", "qbo-r2", "testdrive-accounts.csv"))
+	data, err := os.ReadFile(filepath.Join("..", "tests", "fixtures", "qbo", "testdrive-accounts.csv"))
 	if err != nil {
 		t.Fatal(err)
 	}

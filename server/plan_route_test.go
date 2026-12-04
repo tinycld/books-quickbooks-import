@@ -160,7 +160,7 @@ func TestPlanRoute_RefusesAFileInspectRefuses(t *testing.T) {
 func testHistoryRequest(t *testing.T, history bool) (api.PlanRequest, []testPart) {
 	t.Helper()
 	req, accounts := testAccountsRequest(t)
-	data, err := os.ReadFile(filepath.Join("..", "tests", "fixtures", "qbo-r2", "testdrive-journal.csv"))
+	data, err := os.ReadFile(filepath.Join("..", "tests", "fixtures", "qbo", "testdrive-journal.csv"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -276,7 +276,7 @@ func fullHistoryFake(t *testing.T) (*fakeQBO, map[string]any, api.PlanResponse) 
 	files := map[string]string{}
 	for _, file := range fullHistoryFiles {
 		f.knowsKind(file.name, file.kind)
-		files[file.kind] = filepath.Join("..", "tests", "fixtures", "qbo-r2", file.name)
+		files[file.kind] = filepath.Join("..", "tests", "fixtures", "qbo", file.name)
 	}
 	return f, map[string]any{"date": "2026-12-02", "files": files, "history": true}, plan
 }
