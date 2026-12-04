@@ -258,6 +258,7 @@ func TestOpeningDay(t *testing.T) {
 		"":           "",
 		"2026-13-01": "",
 		"03/01/2026": "",
+		"1899-12-31": "",
 	} {
 		if got := openingDay(in); got != want {
 			t.Errorf("openingDay(%q) = %q, want %q", in, got, want)
@@ -322,6 +323,24 @@ func TestSnapshotFindsTheIncomeEntryByTheOpeningDayOfAHistory(t *testing.T) {
 	t.Run("a history ignores the entry of the Starting date", func(t *testing.T) {
 		if snapshot := incomeOf(t, "2026-11-30", true); snapshot["income_expenses_entry"] != false {
 			t.Errorf("income_expenses_entry = %v, want false", snapshot["income_expenses_entry"])
+		}
+	})
+	t.Run("a history with no Starting date matches no entry", func(t *testing.T) {
+		for _, memoDay := range []string{"", "2026-02-28"} {
+			f, doc := planFake(t)
+			doc["date"] = "2026-11-30"
+			doc["history"] = true
+			doc["history_start"] = ""
+			f.rows["books_journal_entries"] = []map[string]any{
+				{"id": "entryincome0008", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": fakeIncomeMemoPrefix + memoDay},
+				{"id": "entryincome0007", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": ""},
+			}
+			if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+				t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+			}
+			if snapshot := snapshotOf(t, f); snapshot["income_expenses_entry"] != false || snapshot["income_expenses_id"] != "" {
+				t.Errorf("memo day %q: snapshot income entry = %v %v, want false and no id", memoDay, snapshot["income_expenses_entry"], snapshot["income_expenses_id"])
+			}
 		}
 	})
 	t.Run("no history finds the entry of the Starting date", func(t *testing.T) {

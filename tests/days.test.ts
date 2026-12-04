@@ -29,6 +29,7 @@ describe('openingDay', () => {
         ['', ''],
         ['2026-13-01', ''],
         ['03/01/2026', ''],
+        ['1899-12-31', ''],
     ])('the day before %s is "%s"', (text, want) => {
         expect(openingDay(text)).toBe(want)
     })

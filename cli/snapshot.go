@@ -42,10 +42,12 @@ type snapshotSettings struct {
 }
 
 // openingDay is the day before historyStart, YYYY-MM-DD; "" for a text that
-// is not a day. The planner dates the opening entries of a history on it.
+// is not a real day. The planner dates the opening entries of a history on it.
+// A real day follows the TypeScript isRealDay (lib/days.ts): YYYY-MM-DD, the
+// month has the day, and the year is 1900 or later.
 func openingDay(historyStart string) string {
 	day, err := time.Parse("2006-01-02", historyStart)
-	if err != nil {
+	if err != nil || day.Year() < 1900 {
 		return ""
 	}
 	return day.AddDate(0, 0, -1).Format("2006-01-02")
