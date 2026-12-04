@@ -68,6 +68,6 @@ The journal entry of a transaction and the adjustment, invoice or bill of the sa
 
 The clearing accounts show in the chart of accounts and in the reports. Each has a balance of 0 when the files agree. A balance that is not 0 shows that a file does not agree with the Journal: look for rows with an error in the Inventory history, A/R Aging Detail or A/P Aging Detail tab of the Review step, correct the file and import again.
 
-An invoice or bill that is still open and is dated before the history start has its amount on a clearing account too. When the history start is after the first day of the fiscal year and such an invoice or bill is dated before the fiscal year, the income and expenses entry holds its amount on the clearing account, so the fiscal year agrees with QuickBooks.
+The amount of an invoice or bill that is still open and is dated before the history start moves, in the open balance entry of its customer or vendor, from the Accounts receivable or Accounts payable line to a clearing account: "QuickBooks open invoices clearing" for an invoice, "QuickBooks unpaid bills clearing" for a bill. When the history start is after the first day of the fiscal year and such an invoice or bill is dated before the fiscal year, the income and expenses entry holds its amount on the clearing account, so the fiscal year agrees with QuickBooks.
 
 Do not delete them and do not post to them.

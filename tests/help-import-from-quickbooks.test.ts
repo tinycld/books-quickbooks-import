@@ -338,7 +338,9 @@ describe('help/import-from-quickbooks.md', () => {
             /less the stock changes of the period in the Inventory Valuation Detail/
         )
         expect(value).toMatch(/stock changes of the period are not brought/)
-        expect(value).toMatch(/stock at the history start is worked out from this file/)
+        expect(value).toMatch(
+            /opening stock of each Inventory item at the history start is the stock of this file less the stock changes of the period/
+        )
         expect(value).toMatch(
             /Without this file, the opening stock is worked out from the Inventory Valuation Detail/
         )

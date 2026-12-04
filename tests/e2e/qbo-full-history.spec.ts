@@ -23,7 +23,8 @@ const OFF_POINTS = [
 ]
 const ON_TITLE = 'On: bring the full history'
 const ON_POINTS = [
-    'Every QuickBooks transaction through the starting date comes in as a posted journal entry. The ledger and the reports for earlier periods match QuickBooks.',
+    'Every QuickBooks transaction from the history start through the starting date comes in as a posted journal entry. Reports for that period match QuickBooks.',
+    'Balances, stock and open amounts at the history start are worked out from the reports of the starting date.',
     "Stock comes in with its history, at QuickBooks' costs.",
     'Open invoices and unpaid bills come in as documents that you can collect and pay.',
     'You export four more reports: Journal, Inventory Valuation Detail, A/R Aging Detail, A/P Aging Detail.',

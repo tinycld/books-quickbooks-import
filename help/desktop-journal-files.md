@@ -20,7 +20,8 @@ You see it in the file: a complete report ends with a Total row, and a cut file 
 1. In QuickBooks Desktop, open the **Journal** report.
 2. Set **Dates: Custom**, then type the **From** and **To** dates of the first range. For example, make one file for each year.
 3. Export the report as CSV (or Excel). Repeat for each range, until the ranges together cover the time from the history start through the starting date.
-4. Keep each file below 20,000 rows. A file of the import with more rows is refused with the text "The file has more than 20,000 data rows." Use a shorter range for it.
+4. Keep each file at 20,000 rows or fewer. A file of the import with more rows is refused with the text "The file has more than 20,000 data rows." Use a shorter range for it.
+5. The import reads at most 12 Journal files. When a company needs more files than that, use longer ranges.
 
 ## Add all the files
 

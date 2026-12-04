@@ -1,5 +1,6 @@
 // The comparison of the two choices of "Include history" on the Files step (full history
-// spec 10.1, the On column as changed by the Desktop spec 10.6), word for word. The full text is the help topic help/include-history.md.
+// spec 10.1, the On column as changed by the Desktop spec 10.6), word for word. The full
+// text is the help topic help/include-history.md.
 
 export interface HistoryColumn {
     title: string

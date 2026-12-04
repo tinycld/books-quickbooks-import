@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import manifest from '../manifest'
+import { goConstText, goIntConst } from './go-text'
 
 const root = path.resolve(import.meta.dirname, '..')
 const topicPath = path.join(root, 'help', 'desktop-journal-files.md')
@@ -11,13 +12,18 @@ const [, frontmatter = '', body = ''] = text.match(/^---\n([\s\S]*?)\n---\n([\s\
 // The body without bold marks, so a sentence reads as plain words.
 const said = body.replaceAll('**', '')
 
-// The texts of server/qbo (ProblemCutReport, msgJournalOverlapF, msgJournalGapF) and of
-// the screen, word for word.
-const CUT_REFUSAL =
-    'QuickBooks Desktop cut this report at 32,768 rows. Export a shorter range of dates.'
-const OVERLAP = 'Export the Journal in ranges of dates that do not overlap.'
-const GAP_WARNING =
-    'No transactions from <date> to <date>. If a Journal file is missing, add it. If the company had no transactions then, confirm.'
+// The texts of server/qbo, read from the Go source so the topic cannot differ from them.
+const CUT_REFUSAL = goConstText('server/qbo/messages.go', 'ProblemCutReport')
+const TOO_MANY_ROWS = goConstText('server/qbo/messages.go', 'ProblemTooManyRows')
+const OVERLAP = goConstText('server/qbo/history_files.go', 'msgJournalOverlapF').split(
+    ' of %s. '
+)[1]
+const GAP_WARNING = goConstText('server/qbo/history_files.go', 'msgJournalGapF').replaceAll(
+    '%s',
+    '<date>'
+)
+const MAX_JOURNAL_FILES = goIntConst('server/api/api.go', 'MaxJournalFiles')
+// The screen's text.
 const CONFIRM_BOX = 'The company had no transactions in these times.'
 
 describe('help/desktop-journal-files.md', () => {
@@ -80,8 +86,16 @@ describe('help/desktop-journal-files.md', () => {
         expect(said).toContain('`--confirm-journal-gaps`')
     })
 
-    it('says a file of the import holds at most 20,000 rows', () => {
-        expect(said).toContain('The file has more than 20,000 data rows.')
+    it('says a file of the import holds at most 20,000 rows, and gives the refusal text', () => {
+        expect(TOO_MANY_ROWS).toBe('The file has more than 20,000 data rows.')
+        expect(said).toContain(TOO_MANY_ROWS)
+        expect(said).toMatch(/Keep each file at 20,000 rows or fewer/)
+        expect(said).not.toMatch(/below 20,000 rows/)
+    })
+
+    it('says the import reads at most the most Journal files that the server takes', () => {
+        expect(said).toContain(`at most ${MAX_JOURNAL_FILES} Journal files`)
+        expect(said).toMatch(/longer ranges/)
     })
 
     it('links the import topic', () => {

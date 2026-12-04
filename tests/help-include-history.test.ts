@@ -70,6 +70,12 @@ describe('help/include-history.md', () => {
         )
     })
 
+    it('says an open invoice or bill from before the history start moves to its clearing account', () => {
+        expect(said).toMatch(
+            /amount of an invoice or bill that is still open and is dated before the history start moves, in the open balance entry of its customer or vendor, from the Accounts receivable or Accounts payable line to a clearing account: "QuickBooks open invoices clearing" for an invoice, "QuickBooks unpaid bills clearing" for a bill/
+        )
+    })
+
     it('says an invoice from before the fiscal year is in the income and expenses entry on the clearing account', () => {
         expect(said).toMatch(
             /history start is after the first day of the fiscal year and such an invoice or bill is dated before the fiscal year, the income and expenses entry holds its amount on the clearing account, so the fiscal year agrees with QuickBooks/

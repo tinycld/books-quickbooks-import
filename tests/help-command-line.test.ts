@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import manifest from '../manifest'
+import { cliGapRefusal } from './go-text'
 
 const root = path.resolve(import.meta.dirname, '..')
 const topicPath = path.join(root, 'help', 'command-line.md')
@@ -186,9 +187,7 @@ describe('help/command-line.md', () => {
     it('names --confirm-journal-gaps and when it is needed', () => {
         expect(cliSource('cutover.go')).toContain('"confirm-journal-gaps"')
         expect(body).toContain('`--confirm-journal-gaps`')
-        expect(body).toContain(
-            'The Journal has times with no transactions. Run again with --confirm-journal-gaps if the company had no transactions then.'
-        )
+        expect(body).toContain(cliGapRefusal())
         expect(body).toContain('(help://books-quickbooks-import:desktop-journal-files)')
     })
 
