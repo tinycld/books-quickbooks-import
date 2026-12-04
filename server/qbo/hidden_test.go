@@ -92,6 +92,7 @@ const (
 	testLineOldSales   = 11
 	testLineOlderSales = 12
 	testLineInvAsset   = 13
+	testLineChecking   = 14
 	testLineOdd        = 15
 	testLineGoneCo     = 17
 	testLineGoneJob    = 18

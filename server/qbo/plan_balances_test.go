@@ -684,6 +684,42 @@ func TestPlanBalances_NoOpeningBalanceEquity(t *testing.T) {
 	}
 }
 
+// testWithoutOBE is accounts without the Opening Balance Equity account.
+func testWithoutOBE(accounts []api.SnapshotAccount) []api.SnapshotAccount {
+	var out []api.SnapshotAccount
+	for _, a := range accounts {
+		if a.DetailType != "opening_balance_equity" {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// An entry with no line needs no Opening Balance Equity account (spec
+// 10.2.2); the opening stock of an item makes a line of a 0 row.
+func TestPlanBalances_NoOpeningBalanceEquityNeeded(t *testing.T) {
+	zero := testBalancesFile(t, "Nov 29, 2026",
+		[3]string{"QBO case Checking", "0.00", ""},
+		[3]string{"QBO case Inventory", "", "0.00"},
+	)
+	snap := testBalanceSnapshot()
+	snap.Accounts = append(testWithoutOBE(snap.Accounts),
+		api.SnapshotAccount{ID: "snapinvent00001", FullName: "QBO case Inventory", Type: "other_current_asset", DetailType: "inventory"})
+	resp := testPlan(t, snap, zero)
+	k := testKind(t, resp, "balances")
+	testStatus(t, k, 6, api.StatusSkipped, reasonNoBalance)
+	testStatus(t, k, 7, api.StatusSkipped, reasonNoBalance)
+	if len(resp.Writes) != 0 {
+		t.Errorf("%d groups, want none", len(resp.Writes))
+	}
+
+	snap.Products = []api.SnapshotProduct{{ID: "snapprod0000001", Name: "QBO case Widget", Type: "inventory", OpeningValue: 5000, AssetAccount: "snapinvent00001"}}
+	resp = testPlan(t, snap, zero)
+	k = testKind(t, resp, "balances")
+	testStatus(t, k, 6, api.StatusError, msgNoOBE)
+	testStatus(t, k, 7, api.StatusError, msgNoOBE)
+}
+
 func TestPlanBalances_EarlierDraft(t *testing.T) {
 	files := func() []File { return testRealSet(t, "testdrive-trial-balance.csv") }
 	t.Run("the opening entry", func(t *testing.T) {

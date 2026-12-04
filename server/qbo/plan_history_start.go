@@ -137,7 +137,9 @@ func planHistoryOpening(r *run) {
 		r.note(fmt.Sprintf(noteNoTrialBalanceF, r.req.Date))
 		return
 	}
-	rows := r.historyBalanceRows()
+	// The kept rows hold the Trial Balance amounts for the other planners;
+	// the entry gets copies with the lines.
+	rows := copyRows(r.historyBalanceRows())
 	defer func() {
 		for _, b := range rows {
 			r.addRow(api.KindBalances, rowOf(b.row, b.name, detailOf(b), b.status, b.reason))
@@ -177,7 +179,7 @@ func (r *run) deriveOpening(rows []*balanceRow) []*balanceRow {
 		case b.status == api.StatusError:
 		case b.incomeExpenses:
 			b.status, b.reason = api.StatusSkipped, reasonHistoryBalance
-		case !b.account.inactive:
+		default:
 			r.deriveRow(b, sums[b.account.id])
 		}
 	}
@@ -193,11 +195,11 @@ func (r *run) deriveOpening(rows []*balanceRow) []*balanceRow {
 		if !isMoved || inFile[id] {
 			continue
 		}
-		account, ok := r.accountByID(id)
+		account, ok := r.accountsByID[id]
 		if !ok || !balanceSheetTypes[account.typ] {
 			continue
 		}
-		b := &balanceRow{name: account.fullName, account: account, found: true, status: api.StatusReady}
+		b := &balanceRow{name: account.fullName, account: account, found: true}
 		r.deriveRow(b, sums[id])
 		missing = append(missing, b)
 	}
@@ -208,24 +210,29 @@ func (r *run) deriveOpening(rows []*balanceRow) []*balanceRow {
 // deriveRow sets the detail of a balance sheet row to its opening balance,
 // the row's amount (debit less credit; 0 for a row with both cells blank)
 // less the period's, and its amount to the line of the entry: that opening
-// balance less openingLess. A row with both cells blank is Ready when the
-// period or openingLess moves its account.
+// balance less openingLess. A row with no line is Skipped (spec 10.2.2), and
+// a line on an account that is inactive in Books is an Error: Books refuses
+// the post (../books/server/posting.go:219).
 func (r *run) deriveRow(b *balanceRow, period int64) {
-	less := r.openingLess[b.account.id]
 	opening := b.amount - period
 	b.detail = fmt.Sprintf(detailDerivedF, amountText(b.amount), amountText(period), amountText(opening))
-	b.amount = opening - less
-	if b.status == api.StatusSkipped && b.reason == reasonNoBalance && (period != 0 || less != 0) {
+	b.amount = opening - r.openingLess[b.account.id]
+	switch {
+	case b.amount == 0:
+		b.status, b.reason = api.StatusSkipped, reasonNoBalance
+	case b.account.inactive:
+		b.status, b.reason = api.StatusError, fmt.Sprintf(msgInactiveF, b.name)
+	default:
 		b.status, b.reason = api.StatusReady, ""
 	}
 }
 
-// accountByID is the account of the plan or of Books with the id.
-func (r *run) accountByID(id string) (accountRef, bool) {
-	for _, a := range r.accounts {
-		if a.id == id {
-			return a, true
-		}
+// copyRows is a copy of each row, so a change leaves rows as they are.
+func copyRows(rows []*balanceRow) []*balanceRow {
+	out := make([]*balanceRow, len(rows))
+	for i, b := range rows {
+		c := *b
+		out[i] = &c
 	}
-	return accountRef{}, false
+	return out
 }

@@ -170,8 +170,10 @@ func (r *run) planOpeningEntries(rows []*balanceRow, day string, withIncome bool
 			planned = append(planned, part)
 		}
 	}
+	// An entry with no line needs no Opening Balance Equity account (spec
+	// 10.2.2): its rows are Skipped `no balance` by planEntry.
 	obe, problem := r.openingBalanceEquity()
-	if len(planned) > 0 && problem != "" {
+	if r.hasLine(planned) && problem != "" {
 		for _, part := range planned {
 			setRows(part.rows, api.StatusError, problem, "")
 		}
@@ -217,6 +219,28 @@ func notSkipped(rows []*balanceRow) []*balanceRow {
 		}
 	}
 	return out
+}
+
+// hasLine is true when a Ready row of the parts gives a line.
+func (r *run) hasLine(parts []*entryPart) bool {
+	for _, part := range parts {
+		for _, b := range part.rows {
+			if b.status == api.StatusReady && r.lineAmount(part, b) != 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// lineAmount is the line of a Ready row in the entry of its part: its amount,
+// less the opening stock of the items on its account in the opening balance
+// entry, which Books posts itself.
+func (r *run) lineAmount(part *entryPart, b *balanceRow) int64 {
+	if items, stocked := r.openingValues[b.account.id]; stocked && part.kind == "balances" {
+		return b.amount - items
+	}
+	return b.amount
 }
 
 func contains(parts []*entryPart, part *entryPart) bool {
@@ -381,12 +405,9 @@ func (r *run) planEntry(part *entryPart, obe accountRef) {
 			obeRow = b
 			continue
 		}
-		amount := b.amount
-		if items, stocked := r.openingValues[b.account.id]; stocked && part.kind == "balances" {
-			if diff := amount - items; diff != 0 {
-				notes = append(notes, fmt.Sprintf(noteInventoryDiffF, b.name, centsText(amount), centsText(items), centsText(diff)))
-			}
-			amount -= items
+		amount := r.lineAmount(part, b)
+		if items, stocked := r.openingValues[b.account.id]; stocked && part.kind == "balances" && amount != 0 {
+			notes = append(notes, fmt.Sprintf(noteInventoryDiffF, b.name, centsText(b.amount), centsText(items), centsText(amount)))
 		}
 		if amount != 0 {
 			lines = append(lines, entryLine{account: b.account.id, amount: amount, row: b, name: b.name})

@@ -465,6 +465,12 @@ func TestHistoryOpening_Signs(t *testing.T) {
 		t.Errorf("row 7: detail %q", got)
 	}
 	testStatus(t, k, 8, api.StatusSkipped, reasonNoBalance)
+	// An opening of 0 beside rows with lines: no line, Skipped with its
+	// derivation.
+	testStatus(t, k, 9, api.StatusSkipped, reasonNoBalance)
+	if got := testRow(t, k, 9).Detail; got != "Trial Balance 50.00 debit, less the period's 50.00 debit: opening balance 0.00." {
+		t.Errorf("row 9: detail %q", got)
+	}
 	// The accounts with period lines and no row: rows with number 0 after the
 	// rows of the file, in the order of their full names.
 	if len(k.Rows) != 6 {
@@ -565,6 +571,19 @@ func TestHistoryOpening_AllDatesJournalWritesNoEntry(t *testing.T) {
 	}
 	if len(k.Rows) != 4 || k.Errors != 0 {
 		t.Errorf("%d balances rows, %d Errors; want 4, 0", len(k.Rows), k.Errors)
+	}
+
+	// With no Opening Balance Equity account: the entry would have no line,
+	// so the account is not needed.
+	snap := testOpeningSnapshot()
+	snap.Accounts = testWithoutOBE(snap.Accounts)
+	resp = testPlanHistoryFrom(t, testHistoryStart, testOpeningDate, snap, journal, balances)
+	testNoOpeningEntry(t, resp)
+	k = testKind(t, resp, api.KindBalances)
+	testStatus(t, k, 6, api.StatusSkipped, reasonNoBalance)
+	testStatus(t, k, 7, api.StatusSkipped, reasonNoBalance)
+	if k.Errors != 0 {
+		t.Errorf("no Opening Balance Equity: %d Errors, want 0: %+v", k.Errors, k.Rows)
 	}
 }
 
@@ -689,11 +708,75 @@ func TestHistoryOpening_HiddenAccountsAreUsed(t *testing.T) {
 	testStatus(t, testKind(t, resp, api.KindBalances), 3, api.StatusReady, "")
 	// Old Bank 100.00, Checking 50.00 credit, Group:Live 10.00 credit: Opening
 	// Balance Equity balances the entry with 40.00 credit.
-	if lines := testOneEntry(t, resp, api.KindBalances).lines; len(lines) != 4 {
-		t.Errorf("opening lines %v, want 4", lines)
+	id := func(line int) string {
+		w, _ := testWriteOf(t, resp, api.KindAccounts, line)
+		return w.ID
+	}
+	want := map[string]int64{id(testLineOldBank): 10000, id(testLineChecking): -5000, id(testLineGroupLive): -1000, id(testLineOBE): -4000}
+	if got := testOpeningNets(t, resp); !reflect.DeepEqual(got, want) {
+		t.Errorf("opening lines %v, want %v", got, want)
 	}
 	testHidden(t, resp, api.KindAccounts, testLineOldBank, false, detailHiddenUsed)
 	testHidden(t, resp, api.KindAccounts, testLineOBE, false, detailHiddenUsed)
+}
+
+// An account that is inactive in Books with a line in the entry is an Error,
+// for a row of the file and for a row with number 0 alike: Books refuses a
+// post to an inactive account.
+func TestHistoryOpening_InactiveAccount(t *testing.T) {
+	const old = "snapold00000001"
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
+	var less map[string]int64
+	testProbe(t, func(r *run) {
+		for id, cents := range less {
+			r.openingLess[id] = cents
+		}
+	})
+	plan := func(set map[string]int64, rows ...[3]string) api.PlanResponse {
+		less = set
+		return testPlanOpening(t, testOpeningSnapshot(), journal, testBalancesFile(t, testOpeningAsOf, rows...))
+	}
+	checking := [3]string{"QBO case Checking", "1,000.00", ""} // row 6
+	inactive := fmt.Sprintf(msgInactiveF, "QBO case Old")
+
+	// A row of the file with both cells blank.
+	resp := plan(map[string]int64{old: 2000}, checking, [3]string{"QBO case Old", "", ""})
+	k := testKind(t, resp, api.KindBalances)
+	testStatus(t, k, 6, api.StatusReady, "")
+	testStatus(t, k, 7, api.StatusError, inactive)
+	if got, want := testOpeningNets(t, resp), map[string]int64{testChecking: 70000, testOBE: -70000}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a row of the file: opening lines %v, want %v", got, want)
+	}
+
+	// No row of the file: the row with number 0.
+	resp = plan(map[string]int64{old: 2000}, checking)
+	k = testKind(t, resp, api.KindBalances)
+	if len(k.Rows) != 2 || k.Rows[1].Row != 0 || k.Rows[1].Name != "QBO case Old" || k.Rows[1].Status != api.StatusError || k.Rows[1].Reason != inactive {
+		t.Errorf("balances rows %+v; want a row 0 of QBO case Old, the Error %q", k.Rows, inactive)
+	}
+	if got, want := testOpeningNets(t, resp), map[string]int64{testChecking: 70000, testOBE: -70000}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a row 0: opening lines %v, want %v", got, want)
+	}
+
+	// No line: Skipped as before.
+	resp = plan(nil, checking, [3]string{"QBO case Old", "", ""})
+	testStatus(t, testKind(t, resp, api.KindBalances), 7, api.StatusSkipped, reasonNoBalance)
+}
+
+// The rows that historyBalanceRows keeps hold the Trial Balance amounts after
+// planHistoryOpening: Tasks 15 and 17 read them.
+func TestHistoryOpening_KeepsTheTrialBalanceRows(t *testing.T) {
+	var r *run
+	testProbe(t, func(got *run) { r = got })
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
+	resp := testPlanOpening(t, testOpeningSnapshot(), journal, testBalancesFile(t, testOpeningAsOf, [3]string{"QBO case Checking", "1,000.00", ""}))
+	if got, want := testOpeningNets(t, resp), map[string]int64{testChecking: 70000, testOBE: -70000}; !reflect.DeepEqual(got, want) {
+		t.Errorf("opening lines %v, want %v", got, want)
+	}
+	rows := r.historyBalanceRows()
+	if len(rows) != 1 || rows[0].amount != 100000 || rows[0].status != api.StatusReady || rows[0].detail != "" {
+		t.Errorf("historyBalanceRows after the plan: %+v; want the Trial Balance row, 1,000.00 debit", rows)
+	}
 }
 
 func TestHistoryOpening_NoTrialBalance(t *testing.T) {

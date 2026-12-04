@@ -158,6 +158,10 @@ type run struct {
 	// have it.
 	accounts map[string]accountRef
 	leaves   map[string]map[string]accountRef
+	// accountsByID is every account of Books and of the plan by id, also one
+	// whose name another account took or a non-posting row blocked: the
+	// period's sums and openingLess name accounts by id.
+	accountsByID map[string]accountRef
 	// accountNumbers is the accounts of the plan and of Books by folded
 	// number. blockedNumbers is the numbers that are not in it: those that two
 	// accounts have, and those of a non-posting or an Error row of the
@@ -425,6 +429,7 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		sheets:          sheets,
 		kinds:           map[string]*api.PlanKind{},
 		accounts:        map[string]accountRef{},
+		accountsByID:    map[string]accountRef{},
 		leaves:          map[string]map[string]accountRef{},
 		blocked:         map[string]bool{},
 		vendors:         map[string]string{},
@@ -538,6 +543,7 @@ func (r *run) addAccount(fullName string, ref accountRef) {
 	if key == "" {
 		return
 	}
+	r.accountsByID[ref.id] = ref
 	if _, taken := r.accounts[key]; !taken {
 		r.accounts[key] = ref
 	}
