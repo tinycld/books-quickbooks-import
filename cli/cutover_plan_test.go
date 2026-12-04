@@ -30,7 +30,7 @@ func booksRows() map[string][]map[string]any {
 			"opening_quantity": 5, "opening_value": 125000, "asset_account": "acctinventory01", "sales_price": 900,
 		}},
 		"books_settings": {{
-			"id": "booksettings001", "close_date": "2025-12-31", "costing_method": "average", "costing_locked": true, "fiscal_year_start": 1,
+			"id": "booksettings001", "close_date": "2025-12-31", "costing_method": "average", "costing_locked": true, "fiscal_year_start_month": 1,
 		}},
 		"books_journal_entries": {
 			{"id": "entryopen000001", "date": "2026-06-30", "status": "draft", "origin": "opening_balance", "memo": "QuickBooks import: opening balances"},

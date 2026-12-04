@@ -9,6 +9,7 @@ import { log } from '@tinycld/core/lib/logger'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo } from 'react'
 import { booksCollection } from '../lib/books-collections'
+import { openingDay } from '../lib/days'
 import { openingLineSelect, openingLinesOf } from '../lib/opening-lines'
 import { useImportStore } from '../stores/import-store'
 import { useHistorySnapshot } from './useHistorySnapshot'
@@ -44,6 +45,7 @@ export function useBooksSnapshot(): BooksSnapshot {
     const step = useImportStore(s => s.step)
     const date = useImportStore(s => s.date)
     const includeHistory = useImportStore(s => s.includeHistory)
+    const historyStart = useImportStore(s => s.historyStart)
     const isActive = step === 'review' || step === 'import'
     const history = useHistorySnapshot(isActive && includeHistory)
 
@@ -118,6 +120,7 @@ export function useBooksSnapshot(): BooksSnapshot {
                 close_date: settings.close_date,
                 costing_method: settings.costing_method,
                 costing_locked: settings.costing_locked,
+                fiscal_year_start_month: settings.fiscal_year_start_month,
             }))
         },
         queryKey: [KEY, 'settings', isActive],
@@ -153,8 +156,11 @@ export function useBooksSnapshot(): BooksSnapshot {
         },
         queryKey: [KEY, 'opening-lines', isActive, openingId],
     })
-    // The exact memo of this Starting date: an entry of another date is not this run's.
-    const incomeMemo = `${MemoIncomeExpensesPrefix}${date}`
+    // The exact memo of this run's day: the Starting date, or the opening day of a history.
+    // A history start that is no day gives '': no entry is this run's, and the bare prefix
+    // is a memo the planner never writes (it is not an empty memo, which entries can have).
+    const incomeDay = includeHistory ? openingDay(historyStart) : date
+    const incomeMemo = `${MemoIncomeExpensesPrefix}${incomeDay}`
     const income = useLiveQuery({
         query: q => {
             if (!isActive || !entriesCollection) return null
@@ -239,8 +245,8 @@ export function useBooksSnapshot(): BooksSnapshot {
             close_date: setting?.close_date ?? '',
             costing_method: setting?.costing_method ?? '',
             costing_locked: setting?.costing_locked === true,
-            // 0 reads as January on the server, as before the field existed.
-            fiscal_year_start_month: 0,
+            // 0 reads as January on the server.
+            fiscal_year_start_month: setting?.fiscal_year_start_month ?? 0,
             purchase_orders: (orders.data ?? []).map(row => ({
                 vendor: row.vendor,
                 memo: row.memo ?? '',

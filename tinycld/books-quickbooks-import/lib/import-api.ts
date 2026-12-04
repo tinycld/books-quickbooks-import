@@ -50,6 +50,9 @@ export interface PlanInput {
     incomeAndExpenses: boolean
     // The "Include history" choice (spec 3).
     includeHistory: boolean
+    // The first day of the history, YYYY-MM-DD; '' until the Files step asks for it
+    // (the server then plans from the first day of the Journal).
+    historyStart: string
     snapshot: Snapshot
     // Aborts the request when the answer is no longer wanted.
     signal?: AbortSignal
@@ -74,9 +77,7 @@ export async function requestPlan(input: PlanInput): Promise<PlanResponse> {
         })),
         income_and_expenses: input.incomeAndExpenses,
         history: input.includeHistory,
-        // The screen sends no history start until part 5 Task 27b: the server
-        // then plans from the first day of the Journal.
-        history_start: '',
+        history_start: input.historyStart,
         snapshot: input.snapshot,
     }
     const formData = new FormData()

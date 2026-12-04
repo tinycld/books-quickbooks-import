@@ -64,6 +64,8 @@ interface ImportData {
     incomeAndExpenses: boolean
     // The "Include history" choice of the Files step: the plan request's `history`.
     includeHistory: boolean
+    // The first day of the history as YYYY-MM-DD, or '' until the Files step sets it.
+    historyStart: string
     // True while the Import step writes; the run holds its screen through each write.
     isRunning: boolean
     // The name of the file the server reads now, or null when no file is in flight.
@@ -90,6 +92,7 @@ interface ImportState extends ImportData {
     setMapping: (kind: KindId, mapping: Record<string, number>, dateFormat: string) => void
     setIncomeAndExpenses: (on: boolean) => void
     setIncludeHistory: (on: boolean) => void
+    setHistoryStart: (day: string) => void
     setRunning: (on: boolean) => void
     setReading: (name: string | null) => void
     setPlan: (plan: PlanResponse | null) => void
@@ -107,6 +110,7 @@ const INITIAL: ImportData = {
     refused: [],
     incomeAndExpenses: true,
     includeHistory: false,
+    historyStart: '',
     isRunning: false,
     reading: null,
     plan: null,
@@ -163,6 +167,7 @@ export const useImportStore = create<ImportState>()(set => ({
         })),
     setIncomeAndExpenses: on => set({ incomeAndExpenses: on }),
     setIncludeHistory: on => set({ includeHistory: on }),
+    setHistoryStart: day => set({ historyStart: day }),
     setRunning: on => set({ isRunning: on }),
     setReading: name => set({ reading: name }),
     setPlan: plan => set({ plan }),

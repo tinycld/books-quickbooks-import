@@ -158,7 +158,7 @@ func buildPlan(ctx context.Context, c *client.Client, in cutoverInput) (api.Plan
 		req.Files = append(req.Files, api.PlanFile{Kind: kind.ID, Part: part, Mapping: mapping, DateFormat: format})
 		parts = append(parts, client.FilePart{Field: part, Name: filepath.Base(path), Path: path})
 	}
-	snapshot, err := loadSnapshot(ctx, c, in.Date, in.History)
+	snapshot, err := loadSnapshot(ctx, c, in.Date, in.HistoryStart, in.History)
 	if err != nil {
 		return api.PlanResponse{}, err
 	}
