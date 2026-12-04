@@ -1,0 +1,9 @@
+QBO case History Company,,,,,,,,
+A/P Aging Detail Report,,,,,,,,
+"As of Nov 29, 2026",,,,,,,,
+
+,Date,Transaction type,Num,Vendor display name,Due date,Past due,Amount,Open balance
+1 - 30 days past due,,,,,,,,
+,11/05/2026,Bill,,QBO hist Vendor,11/15/2026,14,80.00,80.00
+Total for 1 - 30 days past due,,,,,,,$80.00,$80.00
+TOTAL,,,,,,,$80.00,$80.00

@@ -12,6 +12,14 @@ var desktopSignatures = []signature{
 	{api.KindInventoryHistory, func(s headingSet) bool {
 		return s.any("Type") && s.any("Date") && s.any("Qty") && s.any("On Hand") && s.any("Asset Value") && !s.any("Trans #")
 	}},
+	// The A/R and A/P Aging Detail name the party in their Name column; the old
+	// Open Invoices and Unpaid Bills (no Name) follow.
+	{api.KindOpenInvoices, func(s headingSet) bool {
+		return s.any("Type") && s.any("Date") && s.any("Name") && s.any("Due Date") && s.any("Aging") && s.any("Open Balance") && s.any("Terms")
+	}},
+	{api.KindUnpaidBills, func(s headingSet) bool {
+		return s.any("Type") && s.any("Date") && s.any("Name") && s.any("Due Date") && s.any("Aging") && s.any("Open Balance") && !s.any("Terms")
+	}},
 	{api.KindOpenInvoices, func(s headingSet) bool {
 		return s.any("Type") && s.any("Date") && s.any("Due Date") && s.any("Aging") && s.any("Open Balance") && s.any("Terms")
 	}},
@@ -44,10 +52,10 @@ var desktopFields = map[string]map[string]string{
 		"quantity": "Qty", "quantity_after": "On Hand", "value_after": "Asset Value",
 	},
 	api.KindOpenInvoices: {
-		"date": "Date", "type": "Type", "number": "Num", "terms": "Terms", "due_date": "Due Date", "open_balance": "Open Balance",
+		"date": "Date", "type": "Type", "number": "Num", "party": "Name", "terms": "Terms", "due_date": "Due Date", "open_balance": "Open Balance",
 	},
 	api.KindUnpaidBills: {
-		"date": "Date", "type": "Type", "number": "Num", "due_date": "Due Date", "open_balance": "Open Balance",
+		"date": "Date", "type": "Type", "number": "Num", "party": "Name", "due_date": "Due Date", "open_balance": "Open Balance",
 	},
 	api.KindInventory: {
 		"quantity": "On Hand", "value": "Asset Value",

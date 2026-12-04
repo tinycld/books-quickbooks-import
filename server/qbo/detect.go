@@ -88,14 +88,17 @@ var headingLists = map[string]map[string][]string{
 		"date":         {"Date", "Transaction date"},
 		"type":         {"Transaction type"},
 		"number":       {"Num", "No."},
+		"party":        {"Customer full name"},
 		"terms":        {"Term", "Terms"},
 		"due_date":     {"Due date"},
+		"amount":       {"Amount"},
 		"open_balance": {"Open balance"},
 	},
 	"unpaid-bills": {
 		"date":         {"Date", "Transaction date"},
 		"type":         {"Transaction type"},
 		"number":       {"Num", "No."},
+		"party":        {"Vendor display name"},
 		"due_date":     {"Due date"},
 		"amount":       {"Amount"},
 		"open_balance": {"Open balance"},
@@ -154,6 +157,15 @@ var signatures = []signature{
 	{"inventory-history", func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Qty", "Quantity") && s.any("Inventory cost")
 	}},
+	// The Aging Detail reports name their side by the party column; they come
+	// before the old layouts, which an A/R aging file with Past due and Amount
+	// columns would match as Unpaid Bills.
+	{"unpaid-bills", func(s headingSet) bool {
+		return s.any("Transaction type") && s.any("Vendor display name") && s.any("Open balance")
+	}},
+	{"open-invoices", func(s headingSet) bool {
+		return s.any("Transaction type") && s.any("Customer full name") && s.any("Open balance")
+	}},
 	// Past due is an optional column of Open Invoices too: Unpaid Bills also
 	// needs its Amount column and the absence of Open Invoices' Term column.
 	{"unpaid-bills", func(s headingSet) bool {
@@ -188,13 +200,16 @@ var signatures = []signature{
 	}},
 }
 
+// signatureOf matches a row that one of the kind's signatures matches.
 func signatureOf(kind string) func(headingSet) bool {
-	for _, sig := range signatures {
-		if sig.kind == kind {
-			return sig.matches
+	return func(s headingSet) bool {
+		for _, sig := range signatures {
+			if sig.kind == kind && sig.matches(s) {
+				return true
+			}
 		}
+		return false
 	}
-	return func(headingSet) bool { return false }
 }
 
 // detect finds the header row of an unnamed file: the first of the first 20

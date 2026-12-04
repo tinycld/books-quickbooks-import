@@ -107,9 +107,9 @@ func TestDesktopTable_SubItems(t *testing.T) {
 		t.Fatalf("Source = %q, %d rows; want Desktop and 4", table.Source, len(table.Rows))
 	}
 	want := map[string][]string{
-		"Pad - Large (Prefilter pad, large)":        {"Pads"},
-		"Pad - Small (Prefilter pad, small)":        {"Pads"},
-		"Spare Filter (Spare filter cartridge)":     nil,
+		"Pad - Large (Prefilter pad, large)":      {"Pads"},
+		"Pad - Small (Prefilter pad, small)":      {"Pads"},
+		"Spare Filter (Spare filter cartridge)":   nil,
 		"Dust Mask Kit (Dust mask kit, complete)": nil,
 	}
 	seen := map[string]bool{}

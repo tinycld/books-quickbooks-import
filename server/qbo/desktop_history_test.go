@@ -12,8 +12,8 @@ import (
 const (
 	testValuationDetail = "desktop-inventory-valuation-detail.csv"
 	testCaseJournal     = "case-journal.csv"
-	fileOpenInvoices    = "desktop-open-invoices.csv"
-	fileUnpaidBills     = "desktop-unpaid-bills.csv"
+	fileOpenInvoices    = "desktop-ar-aging-detail.csv"
+	fileUnpaidBills     = "desktop-ap-aging-detail.csv"
 )
 
 func TestDetectDesktop_History(t *testing.T) {
@@ -66,10 +66,10 @@ func TestDesktopMapping_History(t *testing.T) {
 			"date": 2, "product": 0, "type": 1, "number": 4, "name": 3, "quantity": 5, "value": -1, "quantity_after": 7, "value_after": 10,
 		}},
 		{testDesktopDir, fileOpenInvoices, "open-invoices", map[string]int{
-			"date": 2, "type": 1, "number": 3, "terms": 5, "due_date": 6, "open_balance": 9,
+			"date": 2, "type": 1, "number": 3, "party": 5, "terms": 6, "due_date": 7, "amount": -1, "open_balance": 10,
 		}},
 		{testDesktopDir, fileUnpaidBills, "unpaid-bills", map[string]int{
-			"date": 2, "type": 1, "number": 3, "due_date": 4, "amount": -1, "open_balance": 6,
+			"date": 2, "type": 1, "number": 3, "party": 4, "due_date": 5, "amount": -1, "open_balance": 7,
 		}},
 	} {
 		kind := kindOf(t, c.kind)
@@ -286,10 +286,10 @@ func TestDesktopTable_ValuationDetail(t *testing.T) {
 
 func TestDesktopTable_OpenInvoices(t *testing.T) {
 	table := readDesktopTable(t, fileOpenInvoices, "open-invoices")
-	if len(table.Rows) != 21 {
-		t.Fatalf("%d rows, want 21", len(table.Rows))
+	if len(table.Rows) != 22 {
+		t.Fatalf("%d rows, want 22", len(table.Rows))
 	}
-	want := map[string]int{"Invoice": 16, "Payment": 3, "Check": 2}
+	want := map[string]int{"Invoice": 17, "Payment": 3, "Check": 2}
 	if got := countTypes(table, 1); !reflect.DeepEqual(got, want) {
 		t.Errorf("rows by type = %v, want %v", got, want)
 	}
@@ -297,14 +297,14 @@ func TestDesktopTable_OpenInvoices(t *testing.T) {
 	for _, row := range table.Rows {
 		byNumber[row.Number] = row
 	}
-	if got, want := byNumber[4].Group, []string{"Paola Sanand", "26-0578- 313 Flofl Zouzorc Rd"}; !reflect.DeepEqual(got, want) {
+	if got, want := byNumber[4].Group, []string{"Current"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("row 4: Group = %q, want %q", got, want)
 	}
-	if got, want := byNumber[77].Group, []string{"Dosza Joussn LLC", "Dosza Joussn LLC - Other"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("row 77: Group = %q, want %q", got, want)
+	if got, want := byNumber[7].Group, []string{"1 - 30"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("row 7: Group = %q, want %q", got, want)
 	}
-	if got := sumColumnCents(t, fileOpenInvoices, table.Rows, 9); got != 7580480 {
-		t.Errorf("sum of Open Balance = %d, want 7580480", got)
+	if got := sumColumnCents(t, fileOpenInvoices, table.Rows, 10); got != 7645480 {
+		t.Errorf("sum of Open Balance = %d, want 7645480", got)
 	}
 }
 
@@ -319,10 +319,50 @@ func TestDesktopTable_UnpaidBills(t *testing.T) {
 	}
 	for _, row := range table.Rows {
 		if len(row.Group) != 1 {
-			t.Errorf("row %d: Group = %q, want the vendor only", row.Number, row.Group)
+			t.Errorf("row %d: Group = %q, want the aging bucket only", row.Number, row.Group)
 		}
 	}
-	if got := sumColumnCents(t, fileUnpaidBills, table.Rows, 6); got != 364140 {
+	if got := sumColumnCents(t, fileUnpaidBills, table.Rows, 7); got != 364140 {
 		t.Errorf("sum of Open Balance = %d, want 364140", got)
+	}
+}
+
+// The party of a Desktop aging row is its Name cell, never the aging bucket
+// (the group) the row is under.
+func TestDesktopHistory_AgingParty(t *testing.T) {
+	for _, c := range []struct {
+		name, kind string
+		side       *openSide
+		column     int
+	}{
+		{fileOpenInvoices, api.KindOpenInvoices, openInvoicesSide, 5},
+		{fileUnpaidBills, api.KindUnpaidBills, unpaidBillsSide, 4},
+	} {
+		data := fileBytes(t, testDesktopDir, c.name)
+		seen := Inspect(c.name, data, "")
+		s, err := readSheet(File{Name: c.name, Kind: c.kind, Data: data, Mapping: seen.Mapping, DateFormat: seen.DateFormat})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := newRun(api.PlanRequest{Date: testDate}, testCounter(), map[string]sheet{c.kind: s})
+		for _, row := range s.table.Rows {
+			o := readOpenRow(r, c.side, s, row)
+			if want := strings.TrimSpace(row.Cells[c.column]); o.party != want || want == "" {
+				t.Errorf("%s row %d: party %q, want the Name cell %q", c.name, row.Number, o.party, want)
+			}
+			for _, bucket := range row.Group {
+				if o.party == bucket {
+					t.Errorf("%s row %d: the bucket %q is the party", c.name, row.Number, bucket)
+				}
+			}
+		}
+	}
+	ar := readDesktopTable(t, fileOpenInvoices, api.KindOpenInvoices)
+	if got := sumColumnCents(t, fileOpenInvoices, ar.Rows, 10); got != 7645480 {
+		t.Errorf("A/R sum of Open Balance = %d, want 7645480", got)
+	}
+	ap := readDesktopTable(t, fileUnpaidBills, api.KindUnpaidBills)
+	if got := sumColumnCents(t, fileUnpaidBills, ap.Rows, 7); got != 364140 {
+		t.Errorf("A/P sum of Open Balance = %d, want 364140", got)
 	}
 }

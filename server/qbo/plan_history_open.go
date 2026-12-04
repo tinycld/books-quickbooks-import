@@ -180,7 +180,7 @@ func matchHistoryOpen(r *run) *historyOpen {
 // readOpenRow reads the cells of one row. A row of another type, and a row
 // after the starting date, are Skipped, whatever their other cells hold.
 func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
-	o := &openRow{side: side, row: row, party: strings.Join(row.Group, ":")}
+	o := &openRow{side: side, row: row, party: openParty(s, row)}
 	typ := strings.TrimSpace(s.cell(row, "type"))
 	o.number = strings.TrimSpace(s.cell(row, "number"))
 	o.title = historyTitle(typ, o.number)
@@ -261,6 +261,16 @@ func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 		o.fail(problems[0])
 	}
 	return o
+}
+
+// openParty is the customer or vendor of a row: its name cell in an Aging
+// Detail report, whose groups are the aging buckets; else the path of the
+// groups the row is under (the old Open Invoices and Unpaid Bills layouts).
+func openParty(s sheet, row Row) string {
+	if s.mapped("party") {
+		return strings.TrimSpace(s.cell(row, "party"))
+	}
+	return strings.Join(row.Group, ":")
 }
 
 // takeOpenEntry answers the Journal transaction of a row and marks it used:

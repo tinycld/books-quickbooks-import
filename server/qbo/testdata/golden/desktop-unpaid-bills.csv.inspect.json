@@ -22,6 +22,12 @@
       "is_date": false
     },
     {
+      "id": "party",
+      "label": "Vendor",
+      "required": false,
+      "is_date": false
+    },
+    {
       "id": "due_date",
       "label": "Due date",
       "required": false,
@@ -55,6 +61,7 @@
     "due_date": 4,
     "number": 3,
     "open_balance": 6,
+    "party": -1,
     "type": 1
   },
   "date_format": "M/D/YYYY",

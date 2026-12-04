@@ -33,6 +33,40 @@ func TestDetectDesktop_Real(t *testing.T) {
 	}
 }
 
+// The A/R and A/P Aging Detail of Desktop: the Name column is the party. The
+// old Open Invoices layout (no Name) still reads as before.
+func TestDetectDesktop_Aging(t *testing.T) {
+	for _, c := range []struct {
+		name, kind string
+		want       map[string]int
+	}{
+		{"desktop-ar-aging-detail.csv", api.KindOpenInvoices, map[string]int{
+			"date": 2, "type": 1, "number": 3, "party": 5, "terms": 6, "due_date": 7, "amount": -1, "open_balance": 10,
+		}},
+		{"desktop-ap-aging-detail.csv", api.KindUnpaidBills, map[string]int{
+			"date": 2, "type": 1, "number": 3, "party": 4, "due_date": 5, "amount": -1, "open_balance": 7,
+		}},
+		{"desktop-open-invoices.csv", api.KindOpenInvoices, map[string]int{
+			"date": 2, "type": 1, "number": 3, "party": -1, "terms": 5, "due_date": 6, "open_balance": 9,
+		}},
+	} {
+		data := fileBytes(t, testDesktopDir, c.name)
+		grid, err := readGrid(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if header, kind := detectDesktop(grid); header != 0 || kind.ID != c.kind {
+			t.Errorf("%s: detectDesktop = %d, %q; want 0, %q", c.name, header, kind.ID, c.kind)
+		}
+		got := Inspect(c.name, data, "")
+		requireKind(t, c.name, got, c.kind)
+		if got.Source != api.SourceDesktop {
+			t.Errorf("%s: Source = %q, want %q", c.name, got.Source, api.SourceDesktop)
+		}
+		requireColumns(t, c.name, got.Mapping, c.want)
+	}
+}
+
 // Review focus 1: no Online file takes the Desktop branch.
 func TestDetectDesktop_OnlineFilesStayOnline(t *testing.T) {
 	var names []string

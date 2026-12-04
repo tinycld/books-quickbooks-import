@@ -2,6 +2,8 @@ package qbo
 
 import (
 	"fmt"
+	"maps"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -646,5 +648,67 @@ func TestPlanHistoryOpen_TheRealSet(t *testing.T) {
 	// Invoices 1035, 1036, 1037 and the bill of Kessler Timber.
 	if both != 4 {
 		t.Errorf("%d entries with both flags, want 4", both)
+	}
+}
+
+// testOpenParty is the party and the open balance of a row.
+type testOpenParty struct {
+	party string
+	open  int64
+}
+
+// testOpenParties reads each row of a case file with readOpenRow and answers
+// them by Num.
+func testOpenParties(t *testing.T, kind, name string, side *openSide) map[string]testOpenParty {
+	t.Helper()
+	s, err := readSheet(testFile(t, kind, name, fileBytes(t, testCasesDir, name), nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := newRun(api.PlanRequest{Date: testDate}, testCounter(), map[string]sheet{kind: s})
+	out := map[string]testOpenParty{}
+	for _, row := range s.table.Rows {
+		o := readOpenRow(r, side, s, row)
+		out[o.number] = testOpenParty{party: o.party, open: o.open}
+	}
+	return out
+}
+
+// The party of an A/R Aging Detail row is its Customer full name cell; the
+// aging bucket over it is no party. The parties and the open balances are
+// those of the old layouts' rows (TestGroupPaths_AParentWithItsOwnRows,
+// TestGroupPaths_ASubsNameOfALaterGroup).
+func TestOpenRows_PartyFromNameColumn(t *testing.T) {
+	got := testOpenParties(t, api.KindOpenInvoices, "case-ar-aging-groups.csv", openInvoicesSide)
+	want := map[string]testOpenParty{
+		"2001": {"Parent Co", 1000},
+		"2002": {"Parent Co:Branch", 2000},
+		"2003": {"Parent Co:Parent Co", 3000},
+		"2004": {"Solo", 4000},
+		"2005": {"Roofers with sub-contractors", 5000},
+		"2006": {"Last", 6000},
+		"3001": {"Roofers", 1000},
+		"3002": {"", 2000},
+		"3003": {"Roofers with sub-contractors", 3000},
+		"3004": {"", 4000},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("rows = %v, want %v", got, want)
+	}
+	old := testOpenParties(t, api.KindOpenInvoices, "case-open-invoices-groups.csv", openInvoicesSide)
+	maps.Copy(old, testOpenParties(t, api.KindOpenInvoices, "case-open-invoices-groups-sub-name.csv", openInvoicesSide))
+	if !reflect.DeepEqual(got, old) {
+		t.Errorf("rows = %v, the old layouts read %v", got, old)
+	}
+	for number, row := range got {
+		if row.party == "Current" || row.party == "1 - 30 days past due" {
+			t.Errorf("row %s: the bucket %q is the party", number, row.party)
+		}
+	}
+
+	bills := testOpenParties(t, api.KindUnpaidBills, "case-ap-aging.csv", unpaidBillsSide)
+	oldBills := testOpenParties(t, api.KindUnpaidBills, "case-history-unpaid-bills.csv", unpaidBillsSide)
+	if want := (map[string]testOpenParty{"": {"QBO hist Vendor", 8000}}); !reflect.DeepEqual(bills, want) || !reflect.DeepEqual(oldBills, want) {
+		t.Errorf("bills = %v, the old layout %v; want %v", bills, oldBills, want)
 	}
 }
