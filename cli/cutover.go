@@ -43,8 +43,8 @@ var cutoverInputSchema = map[string]any{
 			"propertyNames":        map[string]any{"enum": cutoverKindList()},
 			"additionalProperties": map[string]any{"enum": api.DateFormats},
 		},
-		"income_and_expenses": map[string]any{"type": "boolean", "description": "import the income and expenses of the trial balance as one entry; true when not named"},
-		"history":             map[string]any{"type": "boolean", "description": "the mode full-history: import each QuickBooks transaction dated on or before the starting date as a posted journal entry, the stock moves as inventory adjustments, and each open invoice and unpaid bill as a document. It needs the file of the kind history (the Journal report, All Dates). The plan then writes an opening balance entry dated the day before the history starts: the trial balance less the transactions of the history. False when not named"},
+		"income_and_expenses": map[string]any{"type": "boolean", "description": "import the income and expenses of the trial balance as one entry; with `history: true`, it counts only when the history starts later in the fiscal year: it then brings the income and expenses before the history start. True when not named"},
+		"history":             map[string]any{"type": "boolean", "description": "the mode full-history: import each QuickBooks transaction dated on or before the starting date as a posted journal entry, the stock moves as inventory adjustments, and each open invoice and unpaid bill as a document. It needs the file of the kind history (the Journal report, All Dates). The plan then writes an opening balance entry dated the day before the history starts. The open balances of the customers and vendors and the opening stock of the items come in their own entries. Together with the opening balance entry, they are the trial balance less the transactions of the history. False when not named"},
 	},
 	"required": []string{"date", "files"},
 }

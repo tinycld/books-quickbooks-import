@@ -194,7 +194,12 @@ describe('help/import-from-quickbooks.md', () => {
         expect(balances).toMatch(
             /With Include history on, the import writes an opening balance entry, dated the day before the history starts\./
         )
-        expect(balances).toMatch(/Trial Balance less the transactions of the history/)
+        // deriveRow subtracts openingLess (the party entries) and lineAmount the opening
+        // stock (openingValues): the entry alone is not the Trial Balance less the history.
+        expect(balances).not.toMatch(/Its balances are the Trial Balance less/)
+        expect(balances).toContain(
+            'The open balances of the customers and vendors and the opening stock of the items come in their own entries. Together with the opening balance entry, they are the Trial Balance less the transactions of the history.'
+        )
         expect(balances).toMatch(/balance sheet accounts are not checked against the Journal/)
         expect(balances).toMatch(
             /income and expense accounts are checked only when the history starts on the first day of the fiscal year/
@@ -242,6 +247,24 @@ describe('help/import-from-quickbooks.md', () => {
         expect(said).toMatch(/Include history on/)
         expect(said).toMatch(/credit memos/)
         expect(said).toMatch(/Closed purchase orders/)
+    })
+
+    // With the history on, an entry from the Opening balances screen is a foreign entry
+    // (foreignOpening, msgHistoryForeignOpening), and the own entry is voided, not replaced.
+    it('sends to the Opening balances screen only with Include history off', () => {
+        const said = plainText(/^What is not imported$/)
+        expect(said).not.toContain('already. To replace it, use the Books Opening balances screen.')
+        expect(said).toContain(
+            'With Include history off, to replace it, use the Books Opening balances screen. With Include history on, the history needs a book with no opening balances other than its own opening balance entry: see [Include history: on or off](help://books-quickbooks-import:include-history).'
+        )
+    })
+
+    // With the history on, has_income_expenses is set only in case b (deriveIncome,
+    // earlyDocRows), so the Review step shows the switch only then (ReviewStep IncomeSwitch).
+    it('says when the income switch shows with the history on', () => {
+        expect(plainText(stepHeading('Review'))).toContain(
+            'With Include history on, the switch shows only when the history starts later in the fiscal year: it then brings the income and expenses before the history start.'
+        )
     })
 
     it('has the title and a summary in its frontmatter', () => {

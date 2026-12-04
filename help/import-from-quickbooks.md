@@ -58,7 +58,7 @@ This report exists only when inventory tracking is on (**Settings → Account an
 
 Run the **Trial Balance** report with **Report period** set to **Custom**, from the first day of the fiscal year to the starting date, and the **Accrual** method. Then export it to Excel or as CSV. With a shorter period, the income and expense rows hold only part of the year. The asset, liability and equity rows become one opening balance entry dated the starting date. The income and expense rows of this fiscal year become one journal entry with the memo "QuickBooks import: income and expenses through" and the date.
 
-With Include history on, the import writes an opening balance entry, dated the day before the history starts. Its balances are the Trial Balance less the transactions of the history. Thus the balance sheet accounts are not checked against the Journal. The income and expense accounts are checked only when the history starts on the first day of the fiscal year: a difference between the history and the Trial Balance is then an error of that account on the Review step. When the history starts later in the fiscal year, the income and expenses before the history start become one journal entry with the memo "QuickBooks import: income and expenses through" and the day before the history starts. When the history starts before the fiscal year, the history brings the income and expenses.
+With Include history on, the import writes an opening balance entry, dated the day before the history starts. The open balances of the customers and vendors and the opening stock of the items come in their own entries. Together with the opening balance entry, they are the Trial Balance less the transactions of the history. Thus the balance sheet accounts are not checked against the Journal. The income and expense accounts are checked only when the history starts on the first day of the fiscal year: a difference between the history and the Trial Balance is then an error of that account on the Review step. When the history starts later in the fiscal year, the income and expenses before the history start become one journal entry with the memo "QuickBooks import: income and expenses through" and the day before the history starts. When the history starts before the fiscal year, the history brings the income and expenses.
 
 The opening balance entry that an earlier import with Include history on wrote for the same history does not count as opening balances: you can import again. Other opening balances, for example from the Opening balances screen or from an import with Include history off, are an error on the Review step: "Books has opening balances already. A history import needs a book with no opening balances." When the opening balances of the earlier import do not agree with the files, see [Include history: on or off](help://books-quickbooks-import:include-history).
 
@@ -110,7 +110,7 @@ The import asks the server for the plan and shows one tab for each file, with it
 
 Use the chips over the list to show All, Ready, Skipped or Error rows. The **Notes** above the tabs say what the run changes outside the rows and what it leaves out.
 
-With a Trial Balance file, the switch **Bring this fiscal year's income and expenses** is on at first. Turn it off to leave the income and expense rows out.
+With a Trial Balance file, the switch **Bring this fiscal year's income and expenses** is on at first. Turn it off to leave the income and expense rows out. With Include history on, the switch shows only when the history starts later in the fiscal year: it then brings the income and expenses before the history start.
 
 With **Include history** on, the review has a tab for each history file too. One transaction of the Journal is one row. When there is no Journal file, the Notes say so, and nothing of the history is imported. With Include history off, each row of a history file is skipped.
 
@@ -133,7 +133,7 @@ When Books refuses a record, the import stops and shows the row, its name, the r
 - History before the starting date, with Include history off: invoices, bills, payments and other transactions. The opening balances hold their totals.
 - Documents of the history, with Include history on: closed invoices and bills, payments, credit memos, vendor credits and sales receipts come in as journal entries, not as documents. Closed purchase orders do not come in.
 - Changes to records that exist. An account, customer, vendor or product that Books has already is never changed.
-- Opening balances, when Books has an opening balance entry already. To replace it, use the Books Opening balances screen.
+- Opening balances, when Books has an opening balance entry already. With Include history off, to replace it, use the Books Opening balances screen. With Include history on, the history needs a book with no opening balances other than its own opening balance entry: see [Include history: on or off](help://books-quickbooks-import:include-history).
 - Opening stock, when Books has an opening balance entry already: the items get no opening stock. The Inventory value rows of items that are not in Books yet are errors, and those items come in without stock. Import the inventory in the same run as the Trial Balance. With Include history on, a new item that has opening stock is not created until you void that entry.
 
 ## Run the import again

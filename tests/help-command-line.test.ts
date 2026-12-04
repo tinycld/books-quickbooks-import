@@ -172,7 +172,14 @@ describe('help/command-line.md', () => {
         expect(body).toMatch(
             /With `history`, the import writes an opening balance entry from the Trial Balance file \(`balances`\), dated the day before the history starts\./
         )
-        expect(body).toMatch(/Trial Balance less the transactions of the history/)
+        expect(body).not.toMatch(/Its balances are the Trial Balance less/)
+        expect(body).toContain(
+            'The open balances of the customers and vendors and the opening stock of the items come in their own entries. Together with the opening balance entry, they are the Trial Balance less the transactions of the history.'
+        )
+        // With history, the switch counts only in case b (incomeInRun).
+        expect(body).toContain(
+            'With `history`, it counts only when the history starts later in the fiscal year: it then brings the income and expenses before the history start.'
+        )
         expect(body).toMatch(
             /income and expense accounts are checked only when the history starts on the first day of the fiscal year/
         )

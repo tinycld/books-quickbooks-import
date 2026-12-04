@@ -26,6 +26,10 @@ const SCREEN_POINTS = [
     'Choose Off for a clean start. Choose On to keep the full ledger and to continue to collect and pay.',
 ]
 
+// The same words in include-history, import-from-quickbooks and command-line.
+const OPENING_PARTS =
+    'The open balances of the customers and vendors and the opening stock of the items come in their own entries. Together with the opening balance entry, they are the Trial Balance less the transactions of the history.'
+
 describe('help/include-history.md', () => {
     // The title has a colon, so it is quoted; the help hub strips the quotes.
     it('has the title of the screen help icon and a summary', () => {
@@ -52,7 +56,10 @@ describe('help/include-history.md', () => {
         expect(said).toMatch(
             /writes an opening balance entry, dated the day before the history starts/
         )
-        expect(said).toMatch(/Trial Balance less the transactions of the history/)
+        // deriveRow subtracts openingLess (the party entries) and lineAmount the opening
+        // stock (openingValues): the entry alone is not the Trial Balance less the history.
+        expect(said).not.toMatch(/Its balances are the Trial Balance less/)
+        expect(said).toContain(OPENING_PARTS)
         expect(said).toMatch(/balance sheet accounts are not checked against the Journal/)
         expect(said).toMatch(
             /income and expense accounts are checked only when the history starts on the first day of the fiscal year/
