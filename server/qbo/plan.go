@@ -66,7 +66,7 @@ var noteOrder = []func(note string) bool{
 	startsWith(openingExistsStarter),
 	startsWith(strings.SplitN(noteCostingLockF, "(", 2)[0]),
 	// The notes of where the opening stock comes from.
-	startsWith(noteNoValuation, formatStart(noteDesktopNoDayF), formatStart(noteListsStockF), formatStart(noteNoDetailF)),
+	startsWith(noteNoValuation, formatStart(noteDesktopNoDayF), formatStart(noteListsStockF), formatStart(noteNoDetailF), noteStockFromDetail),
 	func(note string) bool { return strings.Contains(note, inventoryDiffMarker) },
 	startsWith(noteOpenBalances),
 }

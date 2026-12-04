@@ -137,11 +137,22 @@ func TestPlanFullHistory_GroupKinds(t *testing.T) {
 }
 
 // testFullHistorySnapshot is the Books that a plan makes: its accounts,
-// products, customers, vendors and order, and each record of the history,
+// products with the opening value and the asset account of their opening
+// stock, customers, vendors and order, and each record of the history,
 // posted.
 func testFullHistorySnapshot(t *testing.T, first api.PlanResponse) api.Snapshot {
 	t.Helper()
 	snap := testSnapshotFrom(t, first)
+	for _, w := range testWrites(first, "products") {
+		b := testBody(t, w)
+		asset, _ := b["asset_account"].(string)
+		for i := range snap.Products {
+			if snap.Products[i].ID == w.ID {
+				snap.Products[i].OpeningValue = testCents(t, b, "opening_value")
+				snap.Products[i].AssetAccount = asset
+			}
+		}
+	}
 	parties := testPartiesSnapshotFrom(t, first)
 	snap.Customers, snap.Vendors = parties.Customers, parties.Vendors
 	for _, o := range testOrders(t, first) {

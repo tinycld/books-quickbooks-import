@@ -194,7 +194,11 @@ func TestHistoryStart_StockRows(t *testing.T) {
 		[9]string{"QBO case Widget", "03/02/2026", "Check", "11", "", "2", "20.00", "12", "120.00"},   // row 7
 		[9]string{"QBO case Widget", "11/30/2026", "Check", "12", "", "1", "10.00", "13", "130.00"},   // row 8
 	)
-	resp := testPlanHistoryFrom(t, "2026-03-01", testCaseDate, testStockSnapshot(), journal, stock)
+	// Books holds the opening stock of Widget that the Detail gives (Task 20
+	// rule 16): 10 at 100.00 before the start.
+	snap := testStockSnapshot()
+	snap.Products[0].OpeningValue = 10000
+	resp := testPlanHistoryFrom(t, "2026-03-01", testCaseDate, snap, journal, stock)
 	k := testKind(t, resp, api.KindInventoryHistory)
 	testStatus(t, k, 6, api.StatusSkipped, reasonBeforeStart)
 	testStatus(t, k, 7, api.StatusReady, "")

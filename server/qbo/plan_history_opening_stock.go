@@ -20,6 +20,9 @@ const (
 	msgInvRowErrorF        = "Row %d of the Inventory value file has an error."
 	detailOpeningValueOnly = "No opening stock: the quantity is 0 and the value is not."
 	msgNewItemAfterOpening = "This item has opening stock, and Books has opening balances already: void the opening balance entry in Books, then import again."
+	msgStockOpeningF       = "Books does not hold the opening stock that the reports give for this item (%s at %s), so its stock changes are not brought."
+	msgSummaryDiffersF     = "%s is %s in the Inventory Valuation Summary, and the last row of the item in the Inventory Valuation Detail has %s. Export both reports as of the starting date."
+	noteStockFromDetail    = "No Inventory Valuation Summary: opening stock is worked out from the Inventory Valuation Detail."
 )
 
 // openingStockOf is an opening stock: the quantity in hundredths of a unit
@@ -43,9 +46,18 @@ type itemOpening struct {
 	hasPeriod bool
 	// unknown is the reason when the opening is not known, else "".
 	unknown string
+	// differs is the Error of the Inventory value row when the Summary is
+	// not the item's last stock row on or before the Starting date (rule 15).
+	differs string
+	// fromDetail is true without the Summary: detailOpening is the opening.
+	fromDetail    bool
+	detailOpening openingStockOf
 }
 
 func (o *itemOpening) opening() openingStockOf {
+	if o.fromDetail {
+		return o.detailOpening
+	}
 	return openingStockOf{hundredths: o.summary.hundredths - o.period.hundredths, value: o.summary.value - o.period.value}
 }
 
@@ -66,22 +78,32 @@ func (o *itemOpening) detail() string {
 // the Inventory history file the period is not known, and the Summary is the
 // opening. It answers the detail of every Inventory item when no item gets
 // stock for a reason of the whole run, else "", and whether an item got
-// opening fields. It checks the rows of the Inventory history last.
+// opening fields. It checks the rows of the Inventory history last, from the
+// openings that Books holds.
 func planOpeningStock(r *run, products []*productRow, invRows []*inventoryRow) (noStock string, stocked bool) {
-	defer r.stock.check(r)
+	items, noStock, stocked := openingStockCases(r, products, invRows)
+	r.stock.hold(r, items)
+	r.stock.check(r)
+	return noStock, stocked
+}
+
+// openingStockCases applies the cases of the opening stock in their order
+// (planOpeningStock). It answers the items it derived an opening for.
+func openingStockCases(r *run, products []*productRow, invRows []*inventoryRow) (items []*itemOpening, noStock string, stocked bool) {
 	if _, hasJournal := r.sheets[api.KindHistory]; !hasJournal {
 		// No history comes in, so the rows have the Error of the Trial
 		// Balance rows: the one Error note of the missing Journal holds.
 		for _, inv := range invRows {
 			inv.status, inv.reason = api.StatusError, msgNoJournal
 		}
-		return detailNoJournalStock, false
+		return nil, detailNoJournalStock, false
 	}
 	summary, hasSummary := r.sheets[api.KindInventory]
 	asOf := ""
-	var items []*itemOpening
 	if hasSummary {
 		asOf = summary.table.AsOf
+	}
+	if hasSummary || r.stock != nil {
 		items = deriveOpenings(r, products, invRows)
 	}
 	if problem := r.dateProblem(asOf); problem != "" {
@@ -89,30 +111,30 @@ func planOpeningStock(r *run, products []*productRow, invRows []*inventoryRow) (
 			inv.status, inv.reason = api.StatusError, problem
 		}
 		if r.closedProblem() != "" {
-			return fmt.Sprintf(detailClosedF, r.req.Snapshot.CloseDate), false
+			return items, fmt.Sprintf(detailClosedF, r.req.Snapshot.CloseDate), false
 		}
-		return detailInvFileErrors, false
+		return items, detailInvFileErrors, false
 	}
 	if r.booksHasOpeningEntry() {
 		refuseOpeningStock(r, items, invRows)
-		return msgOpeningStockRefused, false
+		return items, msgOpeningStockRefused, false
 	}
-	if !hasSummary {
-		// Task 20 brings the opening stock of the Inventory history alone.
-		return "", false
-	}
-	if r.stock == nil && summary.table.Source == api.SourceDesktop {
+	if r.stock == nil && hasSummary && summary.table.Source == api.SourceDesktop {
 		// Spec 5.4.3: without the Detail the Desktop Summary, which names no
 		// day, is taken as of the Starting date.
 		r.note(fmt.Sprintf(noteDesktopNoDayF, r.req.Date))
 	}
 	for _, o := range items {
+		if !hasSummary && len(o.rows) > 0 {
+			r.note(noteStockFromDetail)
+		}
 		if o.unknown != "" {
 			unknownOpening(r, o)
 			continue
 		}
-		// Without the Inventory history there is no period to show.
-		if r.stock != nil && (o.hasPeriod || o.opening() != (openingStockOf{})) {
+		// Without the Inventory history there is no period to show, and
+		// without the Summary no Summary to show.
+		if r.stock != nil && hasSummary && (o.hasPeriod || o.opening() != (openingStockOf{})) {
 			switch {
 			case o.inv != nil:
 				o.inv.detail = o.detail()
@@ -137,7 +159,80 @@ func planOpeningStock(r *run, products []*productRow, invRows []*inventoryRow) (
 	if r.stock == nil && stocked {
 		r.note(fmt.Sprintf(noteNoDetailF, r.req.Date))
 	}
-	return "", stocked
+	return items, "", stocked
+}
+
+// hold marks the items whose opening Books holds or gets (rule 14): a new
+// item holds its opening fields, or 0 and 0 without them; a product in Books
+// holds its opening value. Books has no opening quantity of a product, so the
+// value alone is compared. It keeps the reason of each item whose opening is
+// not known.
+func (h *historyStock) hold(r *run, items []*itemOpening) {
+	if h == nil {
+		return
+	}
+	books := map[string]int64{}
+	for _, p := range r.req.Snapshot.Products {
+		books[p.ID] = p.OpeningValue
+	}
+	for _, o := range items {
+		if o.unknown != "" {
+			h.unknown[o.id] = o.unknown
+			continue
+		}
+		open, known := h.opening[o.id]
+		if !known {
+			continue
+		}
+		p := o.product
+		switch {
+		case p != nil && p.status == api.StatusReady:
+			_, hasFields := p.fields["opening_quantity"]
+			h.held[o.id] = hasFields || open == (openingStockOf{})
+		case p != nil && p.status != api.StatusSkipped:
+			// A new item that is not created: its rows have its Error.
+		default:
+			value, inBooks := books[o.id]
+			h.held[o.id] = inBooks && value == open.value
+		}
+	}
+}
+
+// summaryDiffers is the Error of an item's Inventory value row when its last
+// stock row on or before the Starting date has a Qty on hand or an Asset
+// value that is not the Summary's (spec 5.4.3), else "".
+func summaryDiffers(r *run, o *itemOpening) string {
+	var last *stockRow
+	for _, st := range o.rows {
+		if st.day != "" && st.day <= r.req.Date {
+			last = st
+		}
+	}
+	if last == nil {
+		return ""
+	}
+	s := r.sheets[api.KindInventoryHistory]
+	if text := strings.TrimSpace(s.cell(last.row, "quantity_after")); text != "" {
+		if hundredths, problem := stockHundredths(text); problem != "" || hundredths != o.summary.hundredths {
+			return fmt.Sprintf(msgSummaryDiffersF, labelQuantityAfter, quantityText(o.summary.hundredths), text)
+		}
+	}
+	if text := strings.TrimSpace(s.cell(last.row, "value_after")); text != "" {
+		if value, ok := ParseCents(text); !ok || value != o.summary.value {
+			return fmt.Sprintf(msgSummaryDiffersF, labelValueAfter, centsText(o.summary.value), text)
+		}
+	}
+	return ""
+}
+
+// failPeriodRows gives each row of the period that has no Error of its own
+// the Error reason.
+func failPeriodRows(r *run, rows []*stockRow, reason string) {
+	for _, st := range rows {
+		if r.inPeriod(st.day) {
+			st.fail(reason)
+		}
+	}
 }
 
 // refuseOpeningStock applies the opening balance entry in Books (cutover rule
@@ -232,6 +327,18 @@ func deriveOpenings(r *run, products []*productRow, invRows []*inventoryRow) []*
 				o.unknown = fmt.Sprintf(msgStockUnknownF, st.row.Number)
 			}
 		}
+		// The Summary of a Desktop file names no day, so this is its only
+		// as-of check. A difference makes the opening not known: created
+		// from the wrong Summary, the product would keep that opening.
+		if o.unknown == "" && o.inv != nil {
+			if o.differs = summaryDiffers(r, o); o.differs != "" {
+				o.unknown = fmt.Sprintf(msgInvRowErrorF, o.inv.row.Number)
+			}
+		}
+		if _, hasSummary := r.sheets[api.KindInventory]; !hasSummary && o.unknown == "" {
+			o.fromDetail = true
+			o.detailOpening, o.unknown = openingFromDetail(r, rows)
+		}
 		// A Summary quantity of more than 2 decimals is kept rounded to
 		// hundredths: the item gets no fields, and a later rule that needs
 		// the opening finds it.
@@ -240,6 +347,53 @@ func deriveOpenings(r *run, products []*productRow, invRows []*inventoryRow) []*
 		}
 	}
 	return order
+}
+
+// openingFromDetail is the opening of an item without the Summary (spec
+// 10.5.4): the Qty on hand and the Asset value of its first row of the period
+// less that row's own change, or the after-cells of its last row before the
+// history start when it has none in the period. When that row has no
+// after-cells, the opening is the sum of the rows before the history start:
+// the file is taken as one with all dates. The second answer is the reason
+// when a row it needs is not read, else "".
+func openingFromDetail(r *run, rows []*stockRow) (openingStockOf, string) {
+	var first, last *stockRow
+	var sum openingStockOf
+	unread := ""
+	for _, st := range rows {
+		switch {
+		case first == nil && r.inPeriod(st.day):
+			first = st
+		case st.day != "" && st.day < r.historyStart:
+			last = st
+			sum.hundredths += st.hundredths
+			sum.value += st.value
+			if st.unread && unread == "" {
+				unread = fmt.Sprintf(msgStockUnknownF, st.row.Number)
+			}
+		}
+	}
+	row := first
+	if row == nil {
+		row = last
+	}
+	if row != nil {
+		s := r.sheets[api.KindInventoryHistory]
+		onHand := strings.TrimSpace(s.cell(row.row, "quantity_after"))
+		assetValue := strings.TrimSpace(s.cell(row.row, "value_after"))
+		if onHand != "" && assetValue != "" {
+			hundredths, problem := stockHundredths(onHand)
+			value, ok := ParseCents(assetValue)
+			if problem != "" || !ok {
+				return openingStockOf{}, fmt.Sprintf(msgStockUnknownF, row.row.Number)
+			}
+			if row == first {
+				hundredths, value = hundredths-row.hundredths, value-row.value
+			}
+			return openingStockOf{hundredths: hundredths, value: value}, ""
+		}
+	}
+	return sum, unread
 }
 
 // setSummary takes the quantity and the value of the item's Inventory value
@@ -265,10 +419,16 @@ func stockRowUnknown(r *run, st *stockRow) bool {
 // unknownOpening applies rule 7 to an item whose opening is not known: a new
 // item is an Error and is not created, and each of its rows of the period
 // without an Error of its own gets the same Error; no opening balance entry
-// is written. A product in Books keeps its row.
+// is written. A product in Books keeps its row. When the Summary differs from
+// the Detail, the Inventory value row is the Error.
 func unknownOpening(r *run, o *itemOpening) {
+	problem := o.unknown
+	if o.differs != "" {
+		o.inv.status, o.inv.reason = api.StatusError, o.differs
+		problem = o.differs
+	}
 	if r.balancesProblem == "" {
-		r.balancesProblem = o.name + ": " + o.unknown
+		r.balancesProblem = o.name + ": " + problem
 	}
 	refuseNewItem(r, o, o.unknown)
 }
@@ -284,11 +444,7 @@ func refuseNewItem(r *run, o *itemOpening, reason string) {
 	}
 	p.status, p.reason = api.StatusError, reason
 	r.unfileProduct(p)
-	for _, st := range o.rows {
-		if r.inPeriod(st.day) {
-			st.fail(reason)
-		}
-	}
+	failPeriodRows(r, o.rows, reason)
 }
 
 // unfileProduct takes out what fileProducts filed of a product that is not

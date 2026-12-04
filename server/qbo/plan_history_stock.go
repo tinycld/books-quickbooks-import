@@ -31,6 +31,7 @@ const (
 	msgStockSigns        = "Qty and Inventory cost have opposite signs."
 	msgStockRowOrderF    = "The row is dated before row %d of the same item."
 	msgStockNotAllDatesF = "%s is %s in this row, and the rows of the file give %s: export the Inventory Valuation Detail report with All Dates."
+	msgStockSummaryF     = "%s is %s in this row, and the Inventory Valuation Summary less the later rows gives %s. Export the Inventory Valuation Summary as of the starting date, and the Inventory Valuation Detail with all dates."
 	msgStockBelowZeroF   = "Qty on hand is %s after this row: Books does not take stock below 0."
 	msgStockValueBelowF  = "Asset value is %s after this row: Books does not take a stock value below 0."
 	msgStockValueNoQtyF  = "Qty on hand is 0 and Asset value is %s after this row."
@@ -163,6 +164,10 @@ type historyStock struct {
 	// by product id (planOpeningStock): also of a product in Books and of an
 	// item whose opening fields were refused.
 	opening map[string]openingStockOf
+	// held is the items whose opening Books holds or gets (rule 14), and
+	// unknown the reason of each item whose opening is not known.
+	held    map[string]bool
+	unknown map[string]string
 }
 
 // readHistoryStock reads the Inventory Valuation Detail: the rows, the rows
@@ -183,7 +188,7 @@ func readStockRows(r *run) *historyStock {
 	if !ok {
 		return nil
 	}
-	h := &historyStock{opening: map[string]openingStockOf{}}
+	h := &historyStock{opening: map[string]openingStockOf{}, held: map[string]bool{}, unknown: map[string]string{}}
 	keys := map[string]*stockKey{}
 	for _, row := range s.table.Rows {
 		st := readStockRow(r, s, row)
@@ -269,15 +274,27 @@ func desktopGroupValues(s sheet, rows []*stockRow) map[*stockRow]bool {
 	return repeated
 }
 
-// check checks the rows of each item against what Books takes, then gives
-// each key its place in its day.
+// check checks the rows of each item against what Books takes, from the
+// item's opening, then gives each key its place in its day. The rows of the
+// period of an item whose opening is not known, or whose opening Books does
+// not hold, are Errors first (rule 14): an adjustment on stock that Books does
+// not hold gives a wrong quantity.
 func (h *historyStock) check(r *run) {
 	if h == nil {
 		return
 	}
 	s := r.sheets[api.KindInventoryHistory]
+	_, fromSummary := r.sheets[api.KindInventory]
 	for _, rows := range h.items {
-		checkStockItem(s, rows)
+		id := rows[0].item
+		open, known := h.opening[id]
+		switch {
+		case h.unknown[id] != "":
+			failPeriodRows(r, rows, h.unknown[id])
+		case known && !h.held[id] && open != (openingStockOf{}):
+			failPeriodRows(r, rows, fmt.Sprintf(msgStockOpeningF, quantityText(open.hundredths), centsText(open.value)))
+		}
+		checkStockItem(s, rows, r.historyStart, open, known, fromSummary)
 	}
 	h.order()
 }
@@ -404,9 +421,16 @@ func quantityText(hundredths int64) string {
 // All Dates); the stock never goes below 0; and a decrease without a cost
 // leaves no value for Books to cost by its method. It stops at the first row
 // with an Error: spread makes each later row of the item an Error.
-func checkStockItem(s sheet, rows []*stockRow) {
+//
+// The sums start from 0. With hasOpening, at the item's first row dated on or
+// after start they are set to the opening before the row is added: a row of
+// the period is then checked against the opening and the period rows up to
+// it. fromSummary says that the opening came from the Inventory Valuation
+// Summary, which picks the text of a difference.
+func checkStockItem(s sheet, rows []*stockRow, start string, opening openingStockOf, hasOpening, fromSummary bool) {
 	var quantity, value int64
 	var above *stockRow
+	opened := false
 	for _, st := range rows {
 		if st.status == api.StatusError {
 			return
@@ -416,15 +440,22 @@ func checkStockItem(s sheet, rows []*stockRow) {
 			return
 		}
 		above = st
+		if hasOpening && !opened && st.day >= start {
+			quantity, value, opened = opening.hundredths, opening.value, true
+		}
+		differs := msgStockNotAllDatesF
+		if opened && fromSummary {
+			differs = msgStockSummaryF
+		}
 		before := value
 		quantity, value = quantity+st.hundredths, value+st.value
 		after, hasAfter := stockAfter(s, st.row, "quantity_after", quantity, true)
 		valueAfter, hasValueAfter := stockAfter(s, st.row, "value_after", value, false)
 		switch {
 		case hasAfter:
-			st.fail(fmt.Sprintf(msgStockNotAllDatesF, labelQuantityAfter, after, quantityText(quantity)))
+			st.fail(fmt.Sprintf(differs, labelQuantityAfter, after, quantityText(quantity)))
 		case hasValueAfter:
-			st.fail(fmt.Sprintf(msgStockNotAllDatesF, labelValueAfter, valueAfter, centsText(value)))
+			st.fail(fmt.Sprintf(differs, labelValueAfter, valueAfter, centsText(value)))
 		case quantity < 0:
 			st.fail(fmt.Sprintf(msgStockBelowZeroF, quantityText(quantity)))
 		case value < 0:

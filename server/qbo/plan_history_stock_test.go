@@ -216,7 +216,7 @@ func TestCheckStockItem(t *testing.T) {
 		for i, m := range c.moves {
 			rows = append(rows, &stockRow{row: Row{Number: i + 6}, day: m.day, hundredths: m.hundredths, value: m.value})
 		}
-		checkStockItem(sheet{}, rows)
+		checkStockItem(sheet{}, rows, "2026-02-01", openingStockOf{hundredths: 500, value: 500}, false, true)
 		for i, st := range rows {
 			want := ""
 			if i == c.row {
@@ -226,6 +226,39 @@ func TestCheckStockItem(t *testing.T) {
 				t.Errorf("%s: row %d has the reason %q, want %q", c.name, i, st.reason, want)
 			}
 		}
+	}
+
+	// The sums start from the opening at the first row of the period: a row
+	// before it stands in the file, and its number is not the opening's.
+	opened := func(after string) []*stockRow {
+		return []*stockRow{
+			{row: Row{Number: 6, Cells: []string{"10"}}, day: "2026-01-10", hundredths: 1000, status: api.StatusSkipped},
+			{row: Row{Number: 7, Cells: []string{after}}, day: "2026-04-01", hundredths: 500},
+		}
+	}
+	s := sheet{file: File{Mapping: map[string]int{"quantity_after": 0}}}
+	opening := openingStockOf{hundredths: 1100}
+	for _, c := range []struct {
+		name        string
+		after       string
+		fromSummary bool
+		want        string
+	}{
+		{"the opening and the row", "16", true, ""},
+		{"a difference with the Summary", "15", true, "Qty on hand is 15 in this row, and the Inventory Valuation Summary less the later rows gives 16. Export the Inventory Valuation Summary as of the starting date, and the Inventory Valuation Detail with all dates."},
+		{"a difference with the Detail", "15", false, "Qty on hand is 15 in this row, and the rows of the file give 16: export the Inventory Valuation Detail report with All Dates."},
+	} {
+		rows := opened(c.after)
+		checkStockItem(s, rows, "2026-03-01", opening, true, c.fromSummary)
+		if got := rows[1].reason; got != c.want {
+			t.Errorf("%s: row 7 has the reason %q, want %q", c.name, got, c.want)
+		}
+	}
+	// Without the opening the sums run from 0: 10 + 5.
+	rows := opened("16")
+	checkStockItem(s, rows, "2026-03-01", opening, false, true)
+	if want := "Qty on hand is 16 in this row, and the rows of the file give 15: export the Inventory Valuation Detail report with All Dates."; rows[1].reason != want {
+		t.Errorf("no opening: row 7 has the reason %q, want %q", rows[1].reason, want)
 	}
 }
 
