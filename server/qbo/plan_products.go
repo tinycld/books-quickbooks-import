@@ -114,27 +114,59 @@ type inventoryRow struct {
 	product  *productRow
 }
 
+// planProducts plans the products file and the Inventory value file in two
+// phases. The first gives each Ready row its id and files the refs and the
+// texts of the products: a row of the Inventory history finds its product
+// there, and that file is read between the phases. The second applies the
+// stock rules and writes the products.
 func planProducts(r *run) {
 	products, hasProducts := r.sheets["products"]
 	inventory, hasInventory := r.sheets["inventory"]
-	if !hasProducts && !hasInventory {
-		return
-	}
 	invRows := readInventoryRows(r, inventory, hasInventory)
 	var rows []*productRow
 	if hasProducts {
 		rows = readProducts(r, products)
 	}
-	// A Desktop report names an item by the texts of its lists row (spec
-	// 5.1), so the ids and the texts are filed before the link.
+	fileProducts(r, products, rows)
+	if _, hasJournal := r.sheets[api.KindHistory]; r.req.History && hasJournal {
+		r.stock = readHistoryStock(r)
+	}
+	if !hasProducts && !hasInventory {
+		return
+	}
+	writeProducts(r, products, inventory, rows, invRows)
+}
+
+// fileProducts gives each Ready products row its id and files the texts a
+// Desktop report names an item by (spec 5.1), the hidden record, and the ref
+// of each product by name, in row order.
+func fileProducts(r *run, products sheet, rows []*productRow) {
 	for _, p := range rows {
 		if p.status == api.StatusReady {
 			p.id = r.id()
+			p.fields["id"] = p.id
+			r.addHidden(products, "products", p.row.Number, p.id, "")
 		}
-		if hasProducts {
-			r.addListItem(products, p)
+		r.addListItem(products, p)
+	}
+	for _, p := range rows {
+		if p.status == api.StatusReady {
+			r.products[r.foldName(p.name)] = productRef{id: p.id, typ: p.typ}
 		}
 	}
+	for _, p := range rows {
+		// A Books product that a name already finds keeps its ref, with its
+		// inactive flag.
+		if _, known := r.products[r.foldName(p.name)]; p.status == api.StatusSkipped && p.id != "" && !known {
+			r.products[r.foldName(p.name)] = productRef{id: p.id, typ: p.typ}
+		}
+	}
+}
+
+// writeProducts links the Inventory value rows to their items, applies the
+// stock rule, and writes the Ready products and the rows of both files.
+func writeProducts(r *run, products, inventory sheet, rows []*productRow, invRows []*inventoryRow) {
+	_, hasInventory := r.sheets["inventory"]
 	linkInventory(r, inventory, rows, invRows)
 	noStock := ""
 	if r.req.History {
@@ -164,8 +196,6 @@ func planProducts(r *run) {
 				}
 			}
 		}
-		p.fields["id"] = p.id
-		r.addHidden(products, "products", p.row.Number, p.id, "")
 		// Books refuses a new product with an inactive account, also when the
 		// product is inactive itself; an item with opening stock posts it.
 		for _, field := range []string{"income_account", "expense_account", "asset_account"} {
@@ -188,7 +218,6 @@ func planProducts(r *run) {
 			},
 			finishes: finishes,
 		})
-		r.products[r.foldName(p.name)] = productRef{id: p.id, typ: p.typ}
 	}
 	r.addGroups("products", productGroupSize, writes)
 	if stockNote != "" {
@@ -198,11 +227,6 @@ func planProducts(r *run) {
 		r.note(fmt.Sprintf(noteCostingLockF, costingLabel[r.req.Snapshot.CostingMethod]))
 	}
 	for _, p := range rows {
-		// A Books product that a name already finds keeps its ref, with its
-		// inactive flag.
-		if _, known := r.products[r.foldName(p.name)]; p.status == api.StatusSkipped && p.id != "" && !known {
-			r.products[r.foldName(p.name)] = productRef{id: p.id, typ: p.typ}
-		}
 		r.addRow("products", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
 	}
 	for _, inv := range invRows {

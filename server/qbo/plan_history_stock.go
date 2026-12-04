@@ -39,6 +39,8 @@ const (
 	detailStockF         = "%s, quantity %s, cost %s."
 	labelQuantityAfter   = "Qty on hand"
 	labelValueAfter      = "Asset value"
+	msgStockNotFirstF    = "The Inventory Valuation Detail does not start at the first transaction of %s: export it with all dates."
+	msgStockAssetValue   = "Asset Value is not an amount."
 )
 
 // historyKey is the key of a transaction: the other three history reports do
@@ -63,6 +65,39 @@ type stockRow struct {
 	// status is "" until the plan knows what it does with the row.
 	status, reason string
 	detail         string
+	// problems are the problems of the cells, kept after the status of the
+	// row is set.
+	problems []string
+}
+
+// desktopRowValues gives the rows of one item of a Desktop Valuation Detail,
+// in file order, their values: the Asset Value of the row less the last
+// Asset Value read above it: a Desktop report has no Inventory cost column.
+// When the first row's On Hand is not its Qty, the report does
+// not start at the item's first transaction, and no row of it can be costed.
+func desktopRowValues(s sheet, rows []*stockRow) {
+	if len(rows) == 0 {
+		return
+	}
+	var last int64
+	for _, st := range rows {
+		after, ok := ParseCents(strings.TrimSpace(s.cell(st.row, "value_after")))
+		if !ok {
+			st.value = 0
+			st.problems = append(st.problems, msgStockAssetValue)
+			continue
+		}
+		st.value, last = after-last, after
+	}
+	first := rows[0]
+	onHand, problem := stockHundredths(s.cell(first.row, "quantity_after"))
+	if problem == "" && onHand == first.hundredths {
+		return
+	}
+	notFirst := fmt.Sprintf(msgStockNotFirstF, strings.TrimSpace(first.row.Cells[0]))
+	for _, st := range rows {
+		st.problems = append(st.problems, notFirst)
+	}
 }
 
 // fail makes a row that is still open an Error. It answers whether the row
@@ -120,6 +155,16 @@ type historyStock struct {
 // of each item with their checks, and the keys with their order in a day. It
 // answers nil without the file.
 func readHistoryStock(r *run) *historyStock {
+	h := readStockRows(r)
+	h.check(r)
+	return h
+}
+
+// readStockRows reads the rows of the Inventory Valuation Detail in the order
+// of rule 1: the cells of every row; for a Desktop sheet the values of the
+// rows of each item; then the status of each row. It answers nil without the
+// file.
+func readStockRows(r *run) *historyStock {
 	s, ok := r.sheets[api.KindInventoryHistory]
 	if !ok {
 		return nil
@@ -153,70 +198,110 @@ func readHistoryStock(r *run) *historyStock {
 		st.key = k
 		k.rows = append(k.rows, st)
 	}
+	if s.table.Source == api.SourceDesktop {
+		for _, rows := range h.items {
+			desktopRowValues(s, rows)
+		}
+	}
+	for _, st := range h.rows {
+		stockStatus(r, st)
+	}
+	return h
+}
+
+// check checks the rows of each item against what Books takes, then gives
+// each key its place in its day.
+func (h *historyStock) check(r *run) {
+	if h == nil {
+		return
+	}
+	s := r.sheets[api.KindInventoryHistory]
 	for _, rows := range h.items {
 		checkStockItem(s, rows)
 	}
 	h.order()
-	return h
 }
 
-// readStockRow reads the cells of one row. A row after the starting date is
-// Skipped, whatever its cells hold. A row before the history start is Skipped
-// only when its cells hold no problem: its numbers feed the running sums of
-// the item.
+// readStockRow reads the cells of one row into the row and its problems; it
+// sets no status. A Desktop sheet has no value column: desktopRowValues gives
+// the value later.
 func readStockRow(r *run, s sheet, row Row) *stockRow {
 	st := &stockRow{row: row, label: strings.TrimSpace(s.cell(row, "product"))}
 	st.name = historyRowName(s, row)
 	if st.label != "" {
 		st.name += " · " + st.label
 	}
-	var problems []string
-	ref, found := r.products[r.foldName(st.label)]
-	if !found && len(row.Group) > 0 {
-		ref, found = r.products[r.foldName(strings.Join(row.Group, ":"))]
-	}
+	desktop := s.table.Source == api.SourceDesktop
+	ref, found := stockItemOf(r, st.label, row, desktop)
 	st.item = "\x00" + Fold(strings.Join(row.Group, ":")+":"+st.label)
 	switch {
 	case st.label == "":
 		st.item = ""
-		problems = append(problems, msgStockNoProduct)
+		st.problems = append(st.problems, msgStockNoProduct)
 	case !found || ref.typ != "inventory":
-		problems = append(problems, fmt.Sprintf(msgNoInventoryItemF, st.label))
+		st.problems = append(st.problems, fmt.Sprintf(msgNoInventoryItemF, st.label))
 	case ref.inactive:
 		st.item = ref.id
-		problems = append(problems, fmt.Sprintf(msgInactiveF, st.label))
+		st.problems = append(st.problems, fmt.Sprintf(msgInactiveF, st.label))
 	default:
 		st.item, st.product = ref.id, ref.id
 	}
 	if text := strings.TrimSpace(s.cell(row, "date")); text == "" {
-		problems = append(problems, msgStockNoDate)
+		st.problems = append(st.problems, msgStockNoDate)
 	} else if day, ok := ParseDay(text, s.file.DateFormat); ok {
 		st.day = day
 	} else {
-		problems = append(problems, fmt.Sprintf(msgStockDateF, text, s.file.DateFormat))
+		st.problems = append(st.problems, fmt.Sprintf(msgStockDateF, text, s.file.DateFormat))
 	}
 	hundredths, problem := stockHundredths(s.cell(row, "quantity"))
 	switch {
 	case problem != "":
-		problems = append(problems, problem)
+		st.problems = append(st.problems, problem)
 	default:
 		st.hundredths = hundredths
 	}
-	if text := strings.TrimSpace(s.cell(row, "value")); text != "" {
+	if text := strings.TrimSpace(s.cell(row, "value")); text != "" && !desktop {
 		value, ok := ParseCents(text)
 		if !ok {
-			problems = append(problems, msgStockCost)
+			st.problems = append(st.problems, msgStockCost)
 		}
 		st.value = value
 	}
+	return st
+}
+
+// stockItemOf finds the product of a row: for a Desktop sheet the item that
+// the report text names under the row's parent groups (spec 5.1; the last
+// group is the item itself), else the product of the label or of the group
+// path.
+func stockItemOf(r *run, label string, row Row, desktop bool) (productRef, bool) {
+	if desktop {
+		parents := row.Group
+		if len(parents) > 0 {
+			parents = parents[:len(parents)-1]
+		}
+		return r.findReportItem(label, parents)
+	}
+	ref, found := r.products[r.foldName(label)]
+	if !found && len(row.Group) > 0 {
+		ref, found = r.products[r.foldName(strings.Join(row.Group, ":"))]
+	}
+	return ref, found
+}
+
+// stockStatus sets the status of a row from its final value and its
+// problems. A row after the starting date is Skipped, whatever its cells
+// hold. A row before the history start is Skipped only when its cells hold no
+// problem: its numbers feed the running sums of the item.
+func stockStatus(r *run, st *stockRow) {
 	if (st.hundredths > 0 && st.value < 0) || (st.hundredths < 0 && st.value > 0) {
-		problems = append(problems, msgStockSigns)
+		st.problems = append(st.problems, msgStockSigns)
 	}
 	switch {
 	case st.day != "" && st.day > r.req.Date:
 		st.status, st.reason = api.StatusSkipped, reasonAfterStart
-	case len(problems) > 0:
-		st.fail(problems[0])
+	case len(st.problems) > 0:
+		st.fail(st.problems[0])
 	case st.day != "" && st.day < r.historyStart:
 		st.status, st.reason = api.StatusSkipped, reasonBeforeStart
 	case st.hundredths == 0 && st.value == 0:
@@ -224,7 +309,6 @@ func readStockRow(r *run, s sheet, row Row) *stockRow {
 	default:
 		st.detail = fmt.Sprintf(detailStockF, st.day, quantityText(st.hundredths), centsText(st.value))
 	}
-	return st
 }
 
 // stockHundredths reads a quantity text as hundredths of a unit. The second
@@ -432,13 +516,13 @@ func (e *historyEntry) failPending(reason string) bool {
 	return true
 }
 
-// matchHistoryStock reads the Inventory Valuation Detail and matches the rows
-// of each key to the Journal transactions of the key. In a matched
-// transaction the lines on an inventory asset account go to the inventory
-// clearing account. It runs before settleHistory, which reads the stock flag
-// of an entry. It answers nil without the file.
+// matchHistoryStock matches the rows of each key of the Inventory Valuation
+// Detail that planProducts read (r.stock) to the Journal transactions of the
+// key. In a matched transaction the lines on an inventory asset account go to
+// the inventory clearing account. It runs before settleHistory, which reads
+// the stock flag of an entry. It answers nil without the file.
 func matchHistoryStock(r *run) *historyStock {
-	h := readHistoryStock(r)
+	h := r.stock
 	if h == nil {
 		return nil
 	}

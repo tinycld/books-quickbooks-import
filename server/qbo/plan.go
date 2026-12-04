@@ -206,6 +206,9 @@ type run struct {
 	// written as a draft and then posted.
 	history []*historyEntry
 	docs    []plannedDoc
+	// stock is the Inventory Valuation Detail, read once by planProducts when
+	// Include history is on and the run has a Journal; nil without the file.
+	stock *historyStock
 	// journals is the Journal files, sorted by joinJournals. The sheet of the
 	// first of them is sheets[api.KindHistory].
 	journals []journalFile
