@@ -44,6 +44,10 @@ type historyBlock struct {
 	Empty bool
 	// Problem is why the block cannot become a journal entry, or "".
 	Problem string
+	// File is the name of the block's Journal file, and Sheet the index of
+	// that file in run.journals: newJournalFile and journalBlocks set them.
+	File  string
+	Sheet int
 }
 
 // The problems of a block. Each is the reason of the Error row of its

@@ -61,7 +61,7 @@ type historyEntryLine struct {
 // with it.
 type historyEntry struct {
 	Block historyBlock
-	// order is the place of the block in the file.
+	// order is the place of the block in the joined Journal files.
 	order int
 	// Lines are the lines of the block with their Books accounts. Out are the
 	// lines the entry is written with: the inventory history moves a line to a
@@ -164,8 +164,7 @@ func planFullHistory(r *run) {
 		r.skipHistoryKinds()
 		return
 	}
-	journal, ok := r.sheets[api.KindHistory]
-	if !ok {
+	if _, ok := r.sheets[api.KindHistory]; !ok {
 		r.note(noteNoJournal)
 		for _, kind := range historyKinds {
 			if s, has := r.sheets[kind]; has {
@@ -181,7 +180,7 @@ func planFullHistory(r *run) {
 		}
 		return
 	}
-	planHistory(r, journal)
+	planHistory(r)
 	stock := matchHistoryStock(r)
 	open := matchHistoryOpen(r)
 	settleHistory(r)
@@ -213,8 +212,8 @@ func (r *run) skipHistoryKinds() {
 			continue
 		}
 		if kind == api.KindHistory {
-			for _, b := range readHistory(s) {
-				r.addRow(kind, api.PlanRow{Row: b.Row, Name: historyName(b), Status: api.StatusSkipped, Reason: reasonHistoryOff})
+			for _, b := range r.journalBlocks() {
+				r.addRow(kind, api.PlanRow{Row: b.Row, Name: historyName(b), Status: api.StatusSkipped, Reason: reasonHistoryOff, File: r.rowFile(b)})
 			}
 			continue
 		}
@@ -233,11 +232,11 @@ func historyRowName(s sheet, row Row) string {
 	return fmt.Sprintf("Row %d", row.Number)
 }
 
-// planHistory reads the transactions of the Journal file and applies the
-// rules that need no other file and no Books record: the date, the problems
-// of the block, the accounts and the names.
-func planHistory(r *run, s sheet) {
-	for i, b := range readHistory(s) {
+// planHistory reads the transactions of the Journal files, joined, and
+// applies the rules that need no other file and no Books record: the date,
+// the problems of the block, the accounts and the names.
+func planHistory(r *run) {
+	for i, b := range r.journalBlocks() {
 		e := &historyEntry{Block: b, order: i}
 		r.history = append(r.history, e)
 		readHistoryEntry(r, e)
@@ -368,6 +367,7 @@ func finishHistory(r *run) {
 		}
 		r.addRow(api.KindHistory, api.PlanRow{
 			Row: b.Row, Name: historyName(b), Detail: strings.Join(details, " "), Status: e.status, Reason: e.reason,
+			File: r.rowFile(b),
 		})
 	}
 }

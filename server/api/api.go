@@ -347,6 +347,9 @@ type PlanRow struct {
 	Detail string `json:"detail"`
 	Status string `json:"status"`
 	Reason string `json:"reason"`
+	// File is the name of the row's file when its kind has more than one
+	// file, else "".
+	File string `json:"file,omitempty"`
 }
 
 // PlanKind is the rows and the counts of one kind.
@@ -391,4 +394,26 @@ type PlanResponse struct {
 	ReadyTotal        int          `json:"ready_total"`
 	RunTotals         []KindCount  `json:"run_totals"`
 	Writes            []WriteGroup `json:"writes"`
+	// JournalFiles is the Journal files in the joined order, and JournalGaps
+	// the times with no transaction that the user confirms. Both are there
+	// only with Include history on and a Journal file.
+	JournalFiles []JournalFile `json:"journal_files,omitempty"`
+	JournalGaps  []JournalGap  `json:"journal_gaps,omitempty"`
+}
+
+// JournalFile is one Journal file of a plan: its name, the first and the last
+// day of its transactions ("" for none), and its count of data rows.
+type JournalFile struct {
+	File  string `json:"file"`
+	First string `json:"first"`
+	Last  string `json:"last"`
+	Rows  int    `json:"rows"`
+}
+
+// JournalGap is a time of more than 31 days with no transaction, from From
+// through To, and the warning text of it.
+type JournalGap struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	Text string `json:"text"`
 }

@@ -195,6 +195,9 @@ type run struct {
 	// written as a draft and then posted.
 	history []*historyEntry
 	docs    []plannedDoc
+	// journals is the Journal files, sorted by joinJournals. The sheet of the
+	// first of them is sheets[api.KindHistory].
+	journals []journalFile
 	// clearing is the clearing accounts of the history that a rule asked
 	// for, by kind.
 	clearing map[string]*clearingAccount
@@ -207,8 +210,10 @@ type run struct {
 }
 
 // Plan reads the files and answers the plan. It answers an error only for a
-// bad request: an unknown kind id, two files of one kind, a mapping that the
-// file does not fit, a file that cannot be read, or a date that is not a day.
+// bad request: an unknown kind id, two files of one kind (the Journal alone
+// takes more than one), two Journal files whose dates overlap, a mapping that
+// the file does not fit, a file that cannot be read, or a date that is not a
+// day.
 func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, error) {
 	if _, ok := ParseDay(req.Date, api.FormatISO); !ok {
 		return api.PlanResponse{}, fmt.Errorf("The starting date is not a day: %q.", req.Date)
@@ -230,10 +235,12 @@ func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, erro
 		}
 		reads[i] = read
 	}
+	// The kind history alone takes more than one file (spec 3.5).
+	var journals []journalFile
 	for i, f := range files {
 		read := reads[i]
 		for _, id := range read.kinds {
-			if earlier, twice := given[id]; twice {
+			if earlier, twice := given[id]; twice && id != api.KindHistory {
 				kind, _ := KindByID(id)
 				return api.PlanResponse{}, fmt.Errorf("%s and %s are both %s files: give one file of each kind.", earlier, f.Name, kind.Name)
 			}
@@ -242,6 +249,10 @@ func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, erro
 			given[id] = f.Name
 		}
 		for id, s := range read.sheets {
+			if id == api.KindHistory {
+				journals = append(journals, newJournalFile(s))
+				continue
+			}
 			sheets[id] = s
 		}
 		if _, ok := firstOf[read.source]; !ok {
@@ -255,8 +266,16 @@ func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, erro
 	if online, isOnline := firstOf[api.SourceOnline]; isDesktop && isOnline {
 		return api.PlanResponse{}, fmt.Errorf("%s is a QuickBooks Desktop file and %s is a QuickBooks Online file. Use the files of one product.", desktop, online)
 	}
+	journals, err := joinJournals(journals)
+	if err != nil {
+		return api.PlanResponse{}, err
+	}
+	if len(journals) > 0 {
+		sheets[api.KindHistory] = journals[0].sheet
+	}
 	r := newRun(req, p.NewID, sheets)
 	r.lists = lists
+	r.journals = journals
 	planOtherNames(r)
 	planAccounts(r)
 	planCustomers(r)
@@ -607,6 +626,11 @@ func (r *run) response() api.PlanResponse {
 		HasIncomeExpenses: r.hasIncomeExpenses,
 		RunTotals:         []api.KindCount{},
 		Writes:            append([]api.WriteGroup{}, r.groups...),
+	}
+	if r.req.History && len(r.journals) > 0 {
+		resp.JournalFiles = r.journalFiles()
+		// Until the run has a history start, no gap of case (a).
+		resp.JournalGaps = journalGaps(r.journals, "", r.req.Date)
 	}
 	for _, kind := range Kinds() {
 		if k, ok := r.kinds[kind.ID]; ok {

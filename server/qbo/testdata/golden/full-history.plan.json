@@ -10998,5 +10998,13 @@
         }
       ]
     }
+  ],
+  "journal_files": [
+    {
+      "file": "testdrive-journal.csv",
+      "first": "2026-06-25",
+      "last": "2026-12-03",
+      "rows": 335
+    }
   ]
 }
