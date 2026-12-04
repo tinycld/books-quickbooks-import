@@ -105,6 +105,11 @@ func newCutoverRunCmd(c *client.Client) *cobra.Command {
 		if err != nil {
 			return err
 		}
+		if confirmed, _ := cmd.Flags().GetBool(confirmGapsFlag); !confirmed {
+			if err := journalGapsError(plan.JournalGaps); err != nil {
+				return err
+			}
+		}
 		nothing := plan.ReadyTotal == 0
 		if nothing && o.Format != output.Table {
 			o.Info(cmd.ErrOrStderr(), nothingToImport)
@@ -116,6 +121,7 @@ func newCutoverRunCmd(c *client.Client) *cobra.Command {
 		return writeRunResult(cmd.OutOrStdout(), o, result, nothing)
 	})
 	bindInput(cmd, &input)
+	bindConfirmGaps(cmd)
 	return cmd
 }
 

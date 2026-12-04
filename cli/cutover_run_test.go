@@ -414,3 +414,72 @@ func TestCutoverRunStopsWhenALostBatchWasNotStored(t *testing.T) {
 		t.Errorf("requests have no check of the first account: %v", f.lines())
 	}
 }
+
+// gapPlan is a plan of one Ready group and these Journal gap texts.
+func gapPlan(t *testing.T, texts ...string) string {
+	gaps := []any{}
+	for _, text := range texts {
+		gaps = append(gaps, map[string]any{"from": "2025-12-31", "to": "2026-02-09", "text": text})
+	}
+	var plan map[string]any
+	if err := json.Unmarshal([]byte(fakeRunPlan(t, map[string]int{"accounts": 0}, fourGroups[:1])), &plan); err != nil {
+		t.Fatal(err)
+	}
+	plan["journal_gaps"] = gaps
+	return planAnswer(t, plan)
+}
+
+const gapHeader = "The Journal has times with no transactions. Run again with --confirm-journal-gaps if the company had no transactions then."
+
+func TestCutoverRunWithAJournalWarningWritesNothing(t *testing.T) {
+	f, doc := runFake(t, gapPlan(t, "gap one text", "gap two text"))
+	_, _, err := runCutoverRun(t, f, doc, "--yes")
+	requireUsage(t, err, gapHeader)
+	msg := err.Error()
+	if one, two := strings.Index(msg, "\ngap one text"), strings.Index(msg, "\ngap two text"); one < 0 || two < one {
+		t.Errorf("message = %q, want both texts on their own lines, in order", msg)
+	}
+	if len(f.batchRequests()) != 0 {
+		t.Errorf("batches = %v, want none", f.lines())
+	}
+
+	f, doc = runFake(t, gapPlan(t, "gap one text"))
+	out, _, err := runCutoverRun(t, f, doc, "--yes", "--json")
+	requireUsage(t, err, "gap one text")
+	if !strings.Contains(out, gapHeader) || !strings.Contains(out, "gap one text") {
+		t.Errorf("error document = %s, want the header and the text", out)
+	}
+	if len(f.batchRequests()) != 0 {
+		t.Errorf("batches sent with --json: %v", f.lines())
+	}
+
+	f, doc = runFake(t, planAnswer(t, map[string]any{
+		"kinds": []any{}, "notes": []string{}, "has_income_expenses": false, "ready_total": 0, "run_totals": []any{}, "writes": []any{},
+		"journal_gaps": []any{map[string]any{"from": "a", "to": "b", "text": "gap one text"}},
+	}))
+	_, _, err = runCutoverRun(t, f, doc, "--yes")
+	requireUsage(t, err, "gap one text")
+}
+
+func TestCutoverRunWithConfirmJournalGapsWrites(t *testing.T) {
+	f, doc := runFake(t, gapPlan(t, "gap one text"))
+	out, _, err := runCutoverRun(t, f, doc, "--yes", "--confirm-journal-gaps", "--json")
+	if err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	if got := len(f.batchRequests()); got != 1 {
+		t.Fatalf("batches = %d, want 1", got)
+	}
+	if !strings.Contains(out, "acctchecking001") || !strings.Contains(out, "acctsavings0001") {
+		t.Errorf("result = %s, want the two created accounts", out)
+	}
+}
+
+func TestCutoverRunConfirmWithoutYesIsTheYesError(t *testing.T) {
+	f, doc := runFake(t, gapPlan(t, "gap one text"))
+	_, _, err := runCutoverRun(t, f, doc, "--confirm-journal-gaps")
+	requireUsage(t, err, "--yes")
+	if len(f.requests) != 0 {
+		t.Errorf("requests = %v, want none", f.lines())
+	}
+}

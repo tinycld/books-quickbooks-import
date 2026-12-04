@@ -255,3 +255,60 @@ func TestSchemaOfAnUnknownCommandIsAUsageError(t *testing.T) {
 		t.Errorf("stdout must be the JSON error document with code usage: %v\n%s", jsonErr, out)
 	}
 }
+
+func TestSchemaOfCutoverPlanNamesTheJournalFilesAndTheWarnings(t *testing.T) {
+	spec := specOfCommand(t, "cutover", "plan")
+	var schema struct {
+		Properties map[string]struct {
+			Items struct {
+				Properties map[string]json.RawMessage `json:"properties"`
+			} `json:"items"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(spec.Output, &schema); err != nil {
+		t.Fatal(err)
+	}
+	for field, keys := range map[string][]string{
+		"journal_files": {"file", "first", "last", "rows"},
+		"journal_gaps":  {"from", "to", "text"},
+	} {
+		items := schema.Properties[field].Items.Properties
+		for _, key := range keys {
+			if _, ok := items[key]; !ok {
+				t.Errorf("%s items have no %q: %v", field, key, items)
+			}
+		}
+	}
+	var kinds struct {
+		Items struct {
+			Properties struct {
+				Rows struct {
+					Items struct {
+						Properties map[string]json.RawMessage `json:"properties"`
+					} `json:"items"`
+				} `json:"rows"`
+			} `json:"properties"`
+		} `json:"items"`
+	}
+	var top struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if err := json.Unmarshal(spec.Output, &top); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(top.Properties["kinds"], &kinds); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := kinds.Items.Properties.Rows.Items.Properties["file"]; !ok {
+		t.Errorf("a plan row has no file key")
+	}
+	for _, words := range [][]string{{"cutover", "plan"}, {"cutover", "run"}} {
+		flags := []string{}
+		for _, f := range specOfCommand(t, words...).Flags {
+			flags = append(flags, f.Name)
+		}
+		if !slices.Contains(flags, "--confirm-journal-gaps") {
+			t.Errorf("%v flags = %v, want confirm-journal-gaps", words, flags)
+		}
+	}
+}

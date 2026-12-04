@@ -456,7 +456,7 @@ func fullHistoryFake(t *testing.T) (*fakeQBO, map[string]any, api.PlanResponse) 
 // the same path as the records of a cutover.
 func TestCutoverRunOfAFullHistoryWritesThePlanOfTheRealSet(t *testing.T) {
 	f, doc, plan := fullHistoryFake(t)
-	out, _, err := runCutoverRun(t, f, doc, "--yes", "--json")
+	out, _, err := runCutoverRun(t, f, doc, "--yes", "--confirm-journal-gaps", "--json")
 	if err != nil {
 		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 	}
@@ -537,7 +537,7 @@ func TestCutoverRunOfAFullHistoryWritesThePlanOfTheRealSet(t *testing.T) {
 // The table of a run names each history kind with its rows.
 func TestCutoverRunOfAFullHistoryNamesTheHistoryKinds(t *testing.T) {
 	f, doc, _ := fullHistoryFake(t)
-	out, _, err := runCutoverRun(t, f, doc, "--yes")
+	out, _, err := runCutoverRun(t, f, doc, "--yes", "--confirm-journal-gaps")
 	if err != nil {
 		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 	}
