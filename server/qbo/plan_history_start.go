@@ -3,6 +3,7 @@ package qbo
 import (
 	"fmt"
 	"sort"
+	"strconv"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
 )
@@ -20,6 +21,10 @@ const (
 	msgHistoryForeignOpening = "Books has opening balances already. A history import needs a book with no opening balances."
 	noteNoTrialBalanceF      = "No Trial Balance: Books gets no balances at the history start. Add the Trial Balance report as of %s."
 	detailDerivedF           = "Trial Balance %s, less the period's %s: opening balance %s."
+	// detailRetainedF and noteNoRetainedF give N of spec 10.3 case c and
+	// FY1. The spec gives no text for the note: it is the plan's.
+	detailRetainedF = "Less %s, the income of the period before %s, which the history brings."
+	noteNoRetainedF = "No Retained earnings account in the Trial Balance: %s, the income of the period before %s, stays in Opening Balance Equity."
 )
 
 // historyStartOf is the history start of a request: "" with Include history
@@ -54,6 +59,21 @@ func (r *run) setPeriod(start string) {
 		return
 	}
 	r.historyStart, r.openingDay = start, addDays(start, -1)
+}
+
+// fiscalYearStart is the first day of the fiscal year that holds day, a
+// YYYY-MM-DD text, for a fiscal year that starts on the first day of month;
+// a month that is not 1 to 12 reads as 1.
+func fiscalYearStart(day string, month int) string {
+	if month < 1 || month > 12 {
+		month = 1
+	}
+	year, _ := strconv.Atoi(day[:4])
+	dayMonth, _ := strconv.Atoi(day[5:7])
+	if dayMonth < month {
+		year--
+	}
+	return fmt.Sprintf("%04d-%02d-01", year, month)
 }
 
 // inPeriod is true for a day from the history start through the Starting
@@ -111,8 +131,9 @@ func (r *run) foreignOpening() bool {
 }
 
 // historyBalanceRows is the rows of the Trial Balance of a history, read once
-// and kept; nil without the file. The rows bring no income and expenses
-// entry, so the read leaves hasIncomeExpenses as it was.
+// and kept; nil without the file. The read leaves hasIncomeExpenses as it
+// was: only case b of spec 10.3 brings an income and expenses entry, and
+// deriveIncome sets it from the derived amounts.
 func (r *run) historyBalanceRows() []*balanceRow {
 	if r.balanceRows != nil {
 		return r.balanceRows
@@ -155,37 +176,95 @@ func planHistoryOpening(r *run) {
 		setRows(rows, api.StatusError, msgHistoryForeignOpening, "")
 		return
 	}
-	rows = append(append([]*balanceRow{}, rows...), r.deriveOpening(rows)...)
-	// Spec 10.3 is Task 14: until then the history brings no income and
-	// expenses entry.
-	r.planOpeningEntries(rows, r.openingDay, false)
+	fiscal := r.fiscalCase()
+	rows = append(append([]*balanceRow{}, rows...), r.deriveOpening(rows, fiscal)...)
+	// Only in case b does the history bring an income and expenses entry.
+	income := r.planOpeningEntries(rows, r.openingDay, fiscal == incomeAfterFiscalStart)
+	if fiscal == incomeAfterFiscalStart {
+		r.incomePart = income
+	}
+}
+
+// The cases of spec 10.3, by the history start and FY1, the first day of the
+// fiscal year that holds the Starting date.
+const (
+	// incomeAtFiscalStart: the history start is FY1. The Trial Balance's
+	// income and expenses are those of the period: each row is checked.
+	incomeAtFiscalStart = iota
+	// incomeAfterFiscalStart: the fiscal year started before the period; the
+	// part before the period comes in the income and expenses entry.
+	incomeAfterFiscalStart
+	// incomeBeforeFiscalStart: the period holds the whole fiscal year; the
+	// history brings the income and expenses.
+	incomeBeforeFiscalStart
+)
+
+// fiscalYearOne is FY1: the first day of the fiscal year that holds the
+// Starting date.
+func (r *run) fiscalYearOne() string {
+	return fiscalYearStart(r.req.Date, r.req.Snapshot.FiscalYearStartMonth)
+}
+
+// fiscalCase is the case of spec 10.3 of the run.
+func (r *run) fiscalCase() int {
+	fy1 := r.fiscalYearOne()
+	switch {
+	case r.historyStart == fy1:
+		return incomeAtFiscalStart
+	case r.historyStart > fy1:
+		return incomeAfterFiscalStart
+	}
+	return incomeBeforeFiscalStart
 }
 
 // deriveOpening sets the amount of each balance sheet row to its line in the
-// opening balance entry, and makes each income and expense row Skipped: the
-// history brings those. It answers a row with number 0 for each balance sheet
-// account that the period or openingLess moves and the file does not list
-// (QuickBooks leaves an account with no balance out of the Trial Balance), in
-// the order of their full names.
-func (r *run) deriveOpening(rows []*balanceRow) []*balanceRow {
+// opening balance entry, and treats each income and expense row by the
+// fiscal case (deriveIncome). It answers a row with number 0 for each balance
+// sheet account that the period or openingLess moves and the file does not
+// list (QuickBooks leaves an account with no balance out of the Trial
+// Balance), and in cases a and b for each income and expense account that
+// the period moves and the file does not list, in the order of their full
+// names.
+func (r *run) deriveOpening(rows []*balanceRow, fiscal int) []*balanceRow {
 	sums := r.periodSums()
+	// In case c the history brings income before FY1 that QuickBooks holds in
+	// Retained earnings: that account's opening is less by it.
+	fy1 := r.fiscalYearOne()
+	var before int64
+	if fiscal == incomeBeforeFiscalStart {
+		before = r.incomeBefore(fy1)
+	}
+	retained := false
 	inFile := map[string]bool{}
 	for _, b := range rows {
 		if !b.found {
 			continue
 		}
 		inFile[b.account.id] = true
-		switch {
-		case b.hasInactive && !b.incomeExpenses:
+		if b.incomeExpenses {
+			if b.status != api.StatusError {
+				r.deriveIncome(b, sums[b.account.id], fiscal)
+			}
+			continue
+		}
+		if b.status == api.StatusError && !b.hasInactive {
+			continue
+		}
+		if b.hasInactive {
 			// The cutover's Error; here the derived line decides.
 			b.amount = b.inactiveAmount
-			r.deriveRow(b, sums[b.account.id])
-		case b.status == api.StatusError:
-		case b.incomeExpenses:
-			b.status, b.reason = api.StatusSkipped, reasonHistoryBalance
-		default:
-			r.deriveRow(b, sums[b.account.id])
 		}
+		var n int64
+		if b.account.detail == detailRetainedEarnings && !retained {
+			retained, n = true, before
+		}
+		r.deriveRow(b, sums[b.account.id], n)
+		if n != 0 {
+			b.detail += " " + fmt.Sprintf(detailRetainedF, centsText(n), fy1)
+		}
+	}
+	if before != 0 && !retained {
+		r.note(fmt.Sprintf(noteNoRetainedF, centsText(before), fy1))
 	}
 	moved := map[string]bool{}
 	for id, cents := range sums {
@@ -200,25 +279,76 @@ func (r *run) deriveOpening(rows []*balanceRow) []*balanceRow {
 			continue
 		}
 		account, ok := r.accountsByID[id]
-		if !ok || !balanceSheetTypes[account.typ] {
+		if !ok {
 			continue
 		}
 		b := &balanceRow{name: account.fullName, account: account, found: true}
-		r.deriveRow(b, sums[id])
+		switch {
+		case balanceSheetTypes[account.typ]:
+			r.deriveRow(b, sums[id], 0)
+		case sums[id] != 0 && fiscal != incomeBeforeFiscalStart:
+			b.incomeExpenses = true
+			r.deriveIncome(b, sums[id], fiscal)
+		default:
+			continue
+		}
 		missing = append(missing, b)
 	}
 	sort.Slice(missing, func(i, j int) bool { return missing[i].name < missing[j].name })
 	return missing
 }
 
+// deriveIncome treats an income or expense row by the fiscal case (spec
+// 10.3), its amount being the Trial Balance's (0 for a row with number 0) and
+// period the period's. In case a the two must agree. In case b the row's
+// amount becomes its line in the income and expenses entry, the Trial Balance
+// less the period, as deriveRow sets a balance sheet row. In case c the
+// history brings the balance.
+func (r *run) deriveIncome(b *balanceRow, period int64, fiscal int) {
+	switch fiscal {
+	case incomeAtFiscalStart:
+		if period != b.amount {
+			b.status, b.reason = api.StatusError, fmt.Sprintf(msgHistoryBalanceF, amountText(period), amountText(b.amount))
+			return
+		}
+		b.status, b.reason = api.StatusSkipped, reasonHistoryBalance
+	case incomeAfterFiscalStart:
+		r.deriveRow(b, period, 0)
+		if b.amount != 0 {
+			r.hasIncomeExpenses = true
+		}
+	default:
+		b.status, b.reason = api.StatusSkipped, reasonHistoryBalance
+	}
+}
+
+// incomeBefore is N of spec 10.3 case c: the credits less the debits of the
+// lines on income and expense accounts of the transactions of the sums dated
+// before fy1, in cents.
+func (r *run) incomeBefore(fy1 string) int64 {
+	var n int64
+	for _, e := range r.history {
+		if !r.inSums(e) || e.Block.Day >= fy1 {
+			continue
+		}
+		for _, line := range e.Lines {
+			if !balanceSheetTypes[line.account.typ] {
+				n += line.Credit - line.Debit
+			}
+		}
+	}
+	return n
+}
+
 // deriveRow sets the detail of a balance sheet row to its opening balance,
 // the row's amount (debit less credit; 0 for a row with both cells blank)
-// less the period's, and its amount to the line of the entry: that opening
-// balance less openingLess. A row with no line is Skipped (spec 10.2.2), and
-// a line on an account that is inactive in Books is an Error: Books refuses
-// the post (../books/server/posting.go:219).
-func (r *run) deriveRow(b *balanceRow, period int64) {
-	opening := b.amount - period
+// less the period's plus retained (N of spec 10.3 case c on the Retained
+// earnings row, else 0), and its amount to the line of the entry: that
+// opening balance less openingLess. A row with no line is Skipped (spec
+// 10.2.2), and a line on an account that is inactive in Books is an Error:
+// Books refuses the post (../books/server/posting.go:219).
+func (r *run) deriveRow(b *balanceRow, period, retained int64) {
+	opening := b.amount - period + retained
 	b.detail = fmt.Sprintf(detailDerivedF, amountText(b.amount), amountText(period), amountText(opening))
 	b.amount = opening - r.openingLess[b.account.id]
 	switch {

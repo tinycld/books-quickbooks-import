@@ -72,6 +72,9 @@ type entryPart struct {
 	// written.
 	skip string
 	rows []*balanceRow
+	// entryID is the id of the entry that planEntry wrote, "" before or
+	// when it wrote none.
+	entryID string
 }
 
 func planBalances(r *run) {
@@ -106,9 +109,10 @@ func (r *run) isOwnOpening(day string) bool {
 
 // planOpeningEntries plans the entries of the trial balance rows whose
 // amounts are set, dated day: the opening balance entry and, with income,
-// the income and expenses entry. It sets the status of each row that an
-// entry holds, and of each row that names no account.
-func (r *run) planOpeningEntries(rows []*balanceRow, day string, withIncome bool) {
+// the income and expenses entry, whose part it answers (nil without income).
+// It sets the status of each row that an entry holds, and of each row that
+// names no account.
+func (r *run) planOpeningEntries(rows []*balanceRow, day string, withIncome bool) *entryPart {
 	snap := r.req.Snapshot
 	ownOpening := r.isOwnOpening(day)
 	openingDraft := ownOpening && snap.OpeningBalanceStatus == "draft"
@@ -121,7 +125,7 @@ func (r *run) planOpeningEntries(rows []*balanceRow, day string, withIncome bool
 	}
 
 	opening := &entryPart{kind: "balances", origin: "opening_balance", memo: memoOpening, day: day}
-	income := &entryPart{kind: api.KindIncomeExpenses, origin: "manual", memo: fmt.Sprintf(memoIncomeF, r.req.Date), day: day}
+	income := &entryPart{kind: api.KindIncomeExpenses, origin: "manual", memo: fmt.Sprintf(memoIncomeF, day), day: day}
 	parts := []*entryPart{opening}
 	if withIncome {
 		parts = append(parts, income)
@@ -194,6 +198,10 @@ func (r *run) planOpeningEntries(rows []*balanceRow, day string, withIncome bool
 			r.planEntry(part, obe)
 		}
 	}
+	if !withIncome {
+		return nil
+	}
+	return income
 }
 
 // booksHasOpeningEntry is true when Books has an opening balance entry,
@@ -394,40 +402,9 @@ type entryLine struct {
 // that stock and the lines of the two entries bring the account to its
 // QuickBooks balance.
 func (r *run) planEntry(part *entryPart, obe accountRef) {
-	var ready []*balanceRow
-	var lines []entryLine
-	var sum int64
-	var obeRow *balanceRow
-	// notes are the inventory difference notes, added only when the entry is
-	// written.
-	var notes []string
-	for _, b := range part.rows {
-		if b.status != api.StatusReady {
-			continue
-		}
-		ready = append(ready, b)
-		if b.account.id == obe.id {
-			obeRow = b
-			continue
-		}
-		amount := r.lineAmount(part, b)
-		if items, stocked := r.openingValues[b.account.id]; stocked && part.kind == "balances" && amount != 0 {
-			notes = append(notes, fmt.Sprintf(noteInventoryDiffF, b.name, centsText(b.amount), centsText(items), centsText(amount)))
-		}
-		if amount != 0 {
-			lines = append(lines, entryLine{account: b.account.id, amount: amount, row: b, name: b.name})
-			sum += amount
-		}
-	}
+	ready, lines, notes := r.entryLines(part, obe)
 	if len(ready) == 0 {
 		return
-	}
-	if sum != 0 {
-		row := obeRow
-		if row == nil {
-			row = ready[len(ready)-1]
-		}
-		lines = append(lines, entryLine{account: obe.id, amount: -sum, row: row, name: obe.fullName})
 	}
 	switch {
 	case len(lines) > maxEntryLines:
@@ -450,6 +427,7 @@ func (r *run) planEntry(part *entryPart, obe accountRef) {
 		}
 	}
 	entryID := r.id()
+	part.entryID = entryID
 	first := ready[0].row.Number
 	create := api.WriteGroup{Kind: part.kind, Done: []api.KindCount{}, Writes: []api.RecordWrite{{
 		Op: api.OpCreate, Collection: "books_journal_entries", ID: entryID,
@@ -474,6 +452,46 @@ func (r *run) planEntry(part *entryPart, obe accountRef) {
 	}
 	r.addGroup(create)
 	r.addGroup(postGroup(part, entryID, first, len(ready)))
+}
+
+// entryLines builds the lines of the entry of a part from its rows: the
+// Ready rows of the part, the lines (a line for each Ready row with an
+// amount, in row order, and the Opening Balance Equity line last), and the
+// inventory difference notes, which are added only when the entry is
+// written. It writes nothing: a later planner that adds rows to a part calls
+// it again (the income and expenses entry of a history, spec 10.4.4).
+func (r *run) entryLines(part *entryPart, obe accountRef) ([]*balanceRow, []entryLine, []string) {
+	var ready []*balanceRow
+	var lines []entryLine
+	var sum int64
+	var obeRow *balanceRow
+	var notes []string
+	for _, b := range part.rows {
+		if b.status != api.StatusReady {
+			continue
+		}
+		ready = append(ready, b)
+		if b.account.id == obe.id {
+			obeRow = b
+			continue
+		}
+		amount := r.lineAmount(part, b)
+		if items, stocked := r.openingValues[b.account.id]; stocked && part.kind == "balances" && amount != 0 {
+			notes = append(notes, fmt.Sprintf(noteInventoryDiffF, b.name, centsText(b.amount), centsText(items), centsText(amount)))
+		}
+		if amount != 0 {
+			lines = append(lines, entryLine{account: b.account.id, amount: amount, row: b, name: b.name})
+			sum += amount
+		}
+	}
+	if sum != 0 {
+		row := obeRow
+		if row == nil {
+			row = ready[len(ready)-1]
+		}
+		lines = append(lines, entryLine{account: obe.id, amount: -sum, row: row, name: obe.fullName})
+	}
+	return ready, lines, notes
 }
 
 // postDraft posts the draft an earlier run wrote and stopped before posting.

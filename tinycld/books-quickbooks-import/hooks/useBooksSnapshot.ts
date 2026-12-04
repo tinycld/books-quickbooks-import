@@ -219,6 +219,8 @@ export function useBooksSnapshot(): BooksSnapshot {
             close_date: setting?.close_date ?? '',
             costing_method: setting?.costing_method ?? '',
             costing_locked: setting?.costing_locked === true,
+            // 0 reads as January on the server, as before the field existed.
+            fiscal_year_start_month: 0,
             purchase_orders: (orders.data ?? []).map(row => ({
                 vendor: row.vendor,
                 memo: row.memo ?? '',

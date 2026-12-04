@@ -218,6 +218,11 @@ type run struct {
 	// balanceRows is the rows of the history's Trial Balance, read once
 	// (historyBalanceRows).
 	balanceRows []*balanceRow
+	// incomePart is the history's income and expenses entry of case b of
+	// spec 10.3 (history start after the first day of the fiscal year), nil
+	// in the other cases. A later planner adds rows to it and builds its lines
+	// again with entryLines.
+	incomePart *entryPart
 	// clearing is the clearing accounts of the history that a rule asked
 	// for, by kind.
 	clearing map[string]*clearingAccount

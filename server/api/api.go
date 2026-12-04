@@ -317,6 +317,9 @@ type Snapshot struct {
 	// HistoryReversed are the ids of the HistoryEntries that a posted entry
 	// reverses, each one time.
 	HistoryReversed []string `json:"history_reversed"`
+	// FiscalYearStartMonth is the first month of the fiscal year of Books, 1
+	// to 12; 0 or another value reads as 1.
+	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
 }
 
 // PlanFile is the mapping of one uploaded file of a plan request.
