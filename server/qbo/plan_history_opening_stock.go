@@ -58,30 +58,61 @@ func (o *itemOpening) detail() string {
 		quantityText(open.hundredths), centsText(open.value))
 }
 
-// planOpeningStock is the stock rule of planProducts with Include history on.
-// With the Journal, the Inventory value file and the Inventory history file,
-// and no date rule or opening balance entry that refuses the stock, each
-// Ready Inventory item gets the opening stock of its Summary less the period
-// on the opening day. Every other run keeps historyStockRule. It answers the
-// detail of every Inventory item when no item gets stock for a reason of the
-// whole run, else "", and whether an item got opening fields. It checks the
-// rows of the Inventory history last.
+// planOpeningStock is the stock rule of planProducts with Include history on
+// (spec 10.5). Without the Journal, with a date rule that refuses the stock,
+// or with an opening balance entry in Books, no item gets opening stock.
+// Else, with the Inventory value file, each Ready Inventory item gets the
+// opening stock of its Summary less the period on the opening day; without
+// the Inventory history file the period is not known, and the Summary is the
+// opening. It answers the detail of every Inventory item when no item gets
+// stock for a reason of the whole run, else "", and whether an item got
+// opening fields. It checks the rows of the Inventory history last.
 func planOpeningStock(r *run, products []*productRow, invRows []*inventoryRow) (noStock string, stocked bool) {
 	defer r.stock.check(r)
-	summary, hasSummary := r.sheets["inventory"]
-	if r.stock == nil || !hasSummary {
-		return historyStockRule(r, products, invRows), false
+	if _, hasJournal := r.sheets[api.KindHistory]; !hasJournal {
+		// No history comes in, so the rows have the Error of the Trial
+		// Balance rows: the one Error note of the missing Journal holds.
+		for _, inv := range invRows {
+			inv.status, inv.reason = api.StatusError, msgNoJournal
+		}
+		return detailNoJournalStock, false
 	}
-	items := deriveOpenings(r, products, invRows)
-	if r.dateProblem(summary.table.AsOf) != "" || r.booksHasOpeningEntry() {
-		return historyStockRule(r, products, invRows), false
+	summary, hasSummary := r.sheets[api.KindInventory]
+	asOf := ""
+	var items []*itemOpening
+	if hasSummary {
+		asOf = summary.table.AsOf
+		items = deriveOpenings(r, products, invRows)
+	}
+	if problem := r.dateProblem(asOf); problem != "" {
+		for _, inv := range invRows {
+			inv.status, inv.reason = api.StatusError, problem
+		}
+		if r.closedProblem() != "" {
+			return fmt.Sprintf(detailClosedF, r.req.Snapshot.CloseDate), false
+		}
+		return detailInvFileErrors, false
+	}
+	if r.booksHasOpeningEntry() {
+		refuseOpeningStock(r, items, invRows)
+		return msgOpeningStockRefused, false
+	}
+	if !hasSummary {
+		// Task 20 brings the opening stock of the Inventory history alone.
+		return "", false
+	}
+	if r.stock == nil && summary.table.Source == api.SourceDesktop {
+		// Spec 5.4.3: without the Detail the Desktop Summary, which names no
+		// day, is taken as of the Starting date.
+		r.note(fmt.Sprintf(noteDesktopNoDayF, r.req.Date))
 	}
 	for _, o := range items {
 		if o.unknown != "" {
 			unknownOpening(r, o)
 			continue
 		}
-		if o.hasPeriod || o.opening() != (openingStockOf{}) {
+		// Without the Inventory history there is no period to show.
+		if r.stock != nil && (o.hasPeriod || o.opening() != (openingStockOf{})) {
 			switch {
 			case o.inv != nil:
 				o.inv.detail = o.detail()
@@ -103,7 +134,35 @@ func planOpeningStock(r *run, products []*productRow, invRows []*inventoryRow) (
 			stocked = true
 		}
 	}
+	if r.stock == nil && stocked {
+		r.note(fmt.Sprintf(noteNoDetailF, r.req.Date))
+	}
 	return "", stocked
+}
+
+// refuseOpeningStock applies the opening balance entry in Books (cutover rule
+// 104, spec 10.5.6): Books posted the opening stock of its products against
+// Opening Balance Equity, and the entry holds the inventory amount already.
+// An Inventory value row of a product in Books is Skipped as existing, so the
+// inventory does not count twice, and every other row is an Error. A new item
+// whose opening is not 0 and 0, or not known, is not created: created without
+// it, it would stay without it.
+func refuseOpeningStock(r *run, items []*itemOpening, invRows []*inventoryRow) {
+	for _, inv := range invRows {
+		if inventoryInBooks(r, inv) {
+			inv.status, inv.reason = api.StatusSkipped, reasonExists
+			continue
+		}
+		inv.status, inv.reason = api.StatusError, msgOpeningStockRefused
+	}
+	for _, o := range items {
+		switch {
+		case o.unknown != "":
+			refuseNewItem(r, o, o.unknown)
+		case o.opening() != (openingStockOf{}):
+			refuseNewItem(r, o, msgNewItemAfterOpening)
+		}
+	}
 }
 
 // deriveOpenings computes the opening of each Inventory item of the products
@@ -152,6 +211,9 @@ func deriveOpenings(r *run, products []*productRow, invRows []*inventoryRow) []*
 		default:
 			item(ref.id, inv.name).setSummary(inv)
 		}
+	}
+	if r.stock == nil {
+		return order
 	}
 	for _, rows := range r.stock.items {
 		id := rows[0].item
@@ -208,15 +270,23 @@ func unknownOpening(r *run, o *itemOpening) {
 	if r.balancesProblem == "" {
 		r.balancesProblem = o.name + ": " + o.unknown
 	}
+	refuseNewItem(r, o, o.unknown)
+}
+
+// refuseNewItem makes the products row of a new item the Error reason and
+// takes the product out, and gives each row of the item in the period that
+// has no Error of its own the same Error: no adjustment names a product that
+// no write creates. A product in Books keeps its row.
+func refuseNewItem(r *run, o *itemOpening, reason string) {
 	p := o.product
 	if p == nil || p.status != api.StatusReady {
 		return
 	}
-	p.status, p.reason = api.StatusError, o.unknown
+	p.status, p.reason = api.StatusError, reason
 	r.unfileProduct(p)
 	for _, st := range o.rows {
 		if r.inPeriod(st.day) {
-			st.fail(o.unknown)
+			st.fail(reason)
 		}
 	}
 }

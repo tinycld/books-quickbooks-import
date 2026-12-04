@@ -3,6 +3,7 @@ package qbo
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
@@ -478,5 +479,264 @@ func TestOpeningStock_OpeningEntryIsLess(t *testing.T) {
 	}
 	if note := fmt.Sprintf(noteInventoryDiffF, "QBO case Stock asset", "500.00", "200.00", "300.00"); testHasNote(resp, note) != 1 {
 		t.Errorf("notes %q, want %q", resp.Notes, note)
+	}
+}
+
+// testNoOpeningFields fails when a products create has opening fields.
+func testNoOpeningFields(t *testing.T, resp api.PlanResponse) {
+	t.Helper()
+	for _, w := range testWrites(resp, api.KindProducts) {
+		b := testBody(t, w)
+		for _, key := range []string{"opening_quantity", "opening_value", "opening_date"} {
+			if _, has := b[key]; has {
+				t.Errorf("%s: the product has %s", w.Name, key)
+			}
+		}
+	}
+}
+
+// testInventoryHistoryNotes is the number of notes that name the Inventory
+// Valuation Detail report as missing in the words before rule 8.
+func testInventoryHistoryNotes(resp api.PlanResponse) int {
+	n := 0
+	for _, note := range resp.Notes {
+		if strings.Contains(note, "add the Inventory Valuation Detail report") {
+			n++
+		}
+	}
+	return n
+}
+
+// testDesktopSummaryCase is the case lists file and Inventory Valuation
+// Summary of a Desktop cutover.
+func testDesktopSummaryCase(t *testing.T) []File {
+	t.Helper()
+	return []File{
+		testListsFile(testCutoverLists, fileBytes(t, testDesktopCasesDir, testCutoverLists)),
+		testCutoverFile(t, api.KindInventory, testCutoverInventory),
+	}
+}
+
+func TestOpeningStock_NoDetailFile(t *testing.T) {
+	_, journal := testDerivedStock(t)
+	products := testProductsFile(t, testInventoryItem(testBolt))
+	summary := testSummaryFile(t, [3]string{testBolt, "12", "240.00"})
+	resp := testPlanStock(t, testOpeningStockSnapshot(), journal, products, summary)
+	if got, want := testOpeningFields(t, resp, 2), []any{float64(12), float64(24000), testStockOpening}; !reflect.DeepEqual(got, want) {
+		t.Errorf("opening fields %v, want %v", got, want)
+	}
+	noDetail := "No Inventory Valuation Detail: the stock of 2026-11-30 comes in at the history start, and the stock changes of the period are not brought."
+	if testHasNote(resp, noDetail) != 1 {
+		t.Errorf("notes %q, want %q once", resp.Notes, noDetail)
+	}
+	if n := testInventoryHistoryNotes(resp); n != 0 {
+		t.Errorf("notes %q: %d of the missing Inventory history, want 0", resp.Notes, n)
+	}
+
+	t.Run("Desktop", func(t *testing.T) {
+		journal := testDesktopJournal(t, [][9]string{
+			{"301", "Check", "04/01/2026", "9", "", "", "1010 · Operating Cash", "", "10.00"},
+			{"", "", "", "", "", "", "2000 · Accounts Payable", "10.00", ""},
+		})
+		resp := testPlanStock(t, api.Snapshot{}, append(testDesktopSummaryCase(t), journal)...)
+		for _, c := range []struct {
+			line            int
+			quantity, value float64
+		}{{testCutLinePoly, 10, 12500}, {testCutLinePadsLarge, 3, 600}, {testCutLineMatsLarge, 5, 2000}} {
+			if q, v, d := testOpening(t, resp, c.line); q != c.quantity || v != c.value || d != testStockOpening {
+				t.Errorf("line %d: opening %v at %v on %v; want %v at %v on %s", c.line, q, v, d, c.quantity, c.value, testStockOpening)
+			}
+		}
+		noDay := "The Inventory Valuation Summary of QuickBooks Desktop names no day: the import takes it as of 2026-11-30."
+		for _, note := range []string{noDetail, noDay} {
+			if testHasNote(resp, note) != 1 {
+				t.Errorf("notes %q, want %q once", resp.Notes, note)
+			}
+		}
+
+		// With a Desktop Detail the Summary is as of the day of the Detail.
+		resp = testPlanStock(t, api.Snapshot{}, append(testDesktopSummaryCase(t), journal, testDesktopStockFile(t))...)
+		for _, note := range []string{noDetail, noDay} {
+			if testHasNote(resp, note) != 0 {
+				t.Errorf("with the Detail, notes %q, want no %q", resp.Notes, note)
+			}
+		}
+	})
+}
+
+// Task 20 replaces this test by _NoSummaryFile.
+func TestOpeningStock_NoSummaryFileYet(t *testing.T) {
+	stock, journal := testDerivedStock(t)
+	products := testProductsFile(t, testInventoryItem(testBolt))
+	resp := testPlanStock(t, testOpeningStockSnapshot(), journal, stock, products)
+	if got := testOpeningFields(t, resp, 2); got != nil {
+		t.Errorf("opening fields %v, want none", got)
+	}
+	resp = testPlanStock(t, testOpeningStockSnapshot(), journal, products)
+	if got := testOpeningFields(t, resp, 2); got != nil {
+		t.Errorf("no inventory file: opening fields %v, want none", got)
+	}
+	// Neither inventory file: no note of the stock.
+	for _, note := range resp.Notes {
+		if strings.Contains(note, "Inventory") {
+			t.Errorf("no inventory file: note %q", note)
+		}
+	}
+}
+
+func TestOpeningStock_CloseDate(t *testing.T) {
+	stock, journal := testDerivedStock(t)
+	products := testProductsFile(t, testInventoryItem(testBolt))
+	summary := testSummaryFile(t, [3]string{testBolt, "12", "240.00"})
+	snap := testOpeningStockSnapshot()
+	snap.CloseDate = testStockOpening
+	var opening map[string]openingStockOf
+	testProbe(t, func(r *run) { opening = r.stock.opening })
+	resp := testPlanStock(t, snap, journal, stock, products, summary)
+	testEveryRow(t, testKind(t, resp, api.KindInventory), api.StatusError, "The books are closed through 2026-02-28.")
+	testNoOpeningFields(t, resp)
+	p := testKind(t, resp, api.KindProducts)
+	testStatus(t, p, 2, api.StatusReady, "")
+	if got, want := testRow(t, p, 2).Detail, "No opening stock: the books are closed through 2026-02-28."; got != want {
+		t.Errorf("products row 2: detail %q, want %q", got, want)
+	}
+	// The opening is still derived (Task 20 reads it).
+	w, _ := testWriteOf(t, resp, api.KindProducts, 2)
+	if got, want := opening[w.ID], (openingStockOf{hundredths: 1000, value: 20000}); got != want {
+		t.Errorf("historyStock.opening[%s] = %+v, want %+v", w.ID, got, want)
+	}
+
+	snap.CloseDate = "2026-02-27"
+	resp = testPlanStock(t, snap, journal, stock, products, summary)
+	if got, want := testOpeningFields(t, resp, 2), []any{float64(10), float64(20000), testStockOpening}; !reflect.DeepEqual(got, want) {
+		t.Errorf("closed through 2026-02-27: opening fields %v, want %v", got, want)
+	}
+
+	other := testFile(t, api.KindInventory, "case-inventory.csv", testCSV(t,
+		[]string{"QBO case Pool Company", "", "", "", ""},
+		[]string{"Inventory Valuation Summary", "", "", "", ""},
+		[]string{"As of Nov 29, 2026", "", "", "", ""},
+		[]string{"", "SKU", "Qty", "Asset Value", "Calc. Avg"},
+		[]string{testBolt, "", "12", "240.00", ""},
+	), nil)
+	resp = testPlanStock(t, testOpeningStockSnapshot(), journal, stock, products, other)
+	testEveryRow(t, testKind(t, resp, api.KindInventory), api.StatusError, "The file is as of 2026-11-29; the starting date is 2026-11-30.")
+	testNoOpeningFields(t, resp)
+	if got, want := testRow(t, testKind(t, resp, api.KindProducts), 2).Detail, "No opening stock: the inventory file has errors."; got != want {
+		t.Errorf("another day: products row 2: detail %q, want %q", got, want)
+	}
+}
+
+// testOwnOpeningEntry is the import's own posted opening balance entry of the
+// history start in Books.
+func testOwnOpeningEntry(snap *api.Snapshot) {
+	snap.OpeningBalanceID = "snapopening0001"
+	snap.OpeningBalanceMemo = memoOpening
+	snap.OpeningBalanceDate = testStockOpening
+	snap.OpeningBalanceStatus = "posted"
+}
+
+func TestOpeningStock_BooksHasOpeningEntry(t *testing.T) {
+	const nut = "snapnut00000001"
+	snap := testOpeningStockSnapshot()
+	testOwnOpeningEntry(&snap)
+	snap.Products = append(snap.Products, api.SnapshotProduct{ID: nut, Name: testNut, Type: "inventory"})
+	// The Summary of Bolt is its period: its derived opening is 0 and 0.
+	stock := testStockFile(t,
+		[9]string{testBolt, "04/01/2026", "Check", "2", "", "5", "100.00", "5", "100.00"}, // row 6
+		[9]string{testBolt, "06/01/2026", "Check", "", "", "-3", "-60.00", "2", "40.00"},  // row 7
+	)
+	journal := testJournal(t, testBlocks(
+		testStockBlock("2", "04/01/2026", "Check", "2", "100.00"),
+		testMoveBlock("3", "06/01/2026", "Check", "QBO case Checking", "QBO case Stock asset", "60.00"),
+	)...)
+	products := testProductsFile(t, testInventoryItem(testBolt))
+	summary := testSummaryFile(t, [3]string{testBolt, "2", "40.00"}, [3]string{testNut, "1", "10.00"})
+	resp := testPlanStock(t, snap, journal, stock, products, summary)
+	testNoOpeningFields(t, resp)
+	inv := testKind(t, resp, api.KindInventory)
+	testStatus(t, inv, 5, api.StatusError, msgOpeningStockRefused)
+	testStatus(t, inv, 6, api.StatusSkipped, reasonExists)
+	p := testKind(t, resp, api.KindProducts)
+	testStatus(t, p, 2, api.StatusReady, "")
+	if got := testRow(t, p, 2).Detail; got != msgOpeningStockRefused {
+		t.Errorf("products row 2: detail %q, want %q", got, msgOpeningStockRefused)
+	}
+}
+
+func TestOpeningStock_NewItemAfterOpeningEntry(t *testing.T) {
+	const bolt = "snapbolt0000001"
+	// Bolt (A) opens at 3 / 150.00; Nut (X) at 1 / 50.00: its Summary 2 /
+	// 70.00 less the period's 1 / 20.00.
+	stock := testStockFile(t,
+		[9]string{testNut, "01/10/2026", "Check", "1", "", "1", "50.00", "1", "50.00"}, // row 6
+		[9]string{testNut, "04/01/2026", "Check", "2", "", "1", "20.00", "2", "70.00"}, // row 7
+	)
+	journal := testJournal(t, testBlocks(
+		testStockBlock("1", "01/10/2026", "Check", "1", "50.00"),
+		testStockBlock("2", "04/01/2026", "Check", "2", "20.00"),
+	)...)
+	summary := testSummaryFile(t, [3]string{testBolt, "3", "150.00"}, [3]string{testNut, "2", "70.00"})
+	balances := testBalancesFile(t, "November 30, 2026",
+		[3]string{"QBO case Stock asset", "320.00", ""}, // row 6
+		[3]string{"QBO case Checking", "", "320.00"},    // row 7
+	)
+	nut := testInventoryItem(testNut)
+
+	// Run 1: Nut has no income account.
+	noIncome := nut
+	noIncome.income = ""
+	resp := testPlanStock(t, testOpeningStockSnapshot(), journal, stock, testProductsFile(t, testInventoryItem(testBolt), noIncome), summary, balances)
+	if got, want := testOpeningFields(t, resp, 2), []any{float64(3), float64(15000), testStockOpening}; !reflect.DeepEqual(got, want) {
+		t.Errorf("run 1: Bolt opening fields %v, want %v", got, want)
+	}
+	testStatus(t, testKind(t, resp, api.KindProducts), 3, api.StatusError, msgIncomeRequired)
+	// Stock asset: 320.00 less the period's 20.00 less Bolt's 150.00; Nut's
+	// 50.00 stays in it.
+	want := map[string]int64{testStockAsset: 15000, "snapbank0000001": -30000, testOBE: 15000}
+	if got := testOpeningNetsOn(t, resp, testStockOpening); !reflect.DeepEqual(got, want) {
+		t.Errorf("run 1: opening lines %v, want %v", got, want)
+	}
+
+	// Run 2: Bolt is in Books with its opening value, and the opening entry
+	// of run 1 is posted; Nut is corrected.
+	snap := testOpeningStockSnapshot()
+	snap.Products = append(snap.Products, api.SnapshotProduct{ID: bolt, Name: testBolt, Type: "inventory", OpeningValue: 15000, AssetAccount: testStockAsset})
+	testOwnOpeningEntry(&snap)
+	files := []File{journal, stock, testProductsFile(t, testInventoryItem(testBolt), nut), summary, balances}
+	resp = testPlanStock(t, snap, files...)
+	p := testKind(t, resp, api.KindProducts)
+	testStatus(t, p, 3, api.StatusError, msgNewItemAfterOpening)
+	if got := testWrites(resp, api.KindProducts); len(got) != 0 {
+		t.Errorf("run 2: %d products writes, want 0", len(got))
+	}
+	testStatus(t, testKind(t, resp, api.KindInventoryHistory), 7, api.StatusError, msgNewItemAfterOpening)
+	for _, row := range testKind(t, resp, api.KindBalances).Rows {
+		if row.Status == api.StatusError {
+			t.Errorf("run 2: balances row %d is the Error %q", row.Row, row.Reason)
+		}
+	}
+
+	// Run 3: the opening entry is voided.
+	snap.OpeningBalanceID, snap.OpeningBalanceMemo, snap.OpeningBalanceDate, snap.OpeningBalanceStatus = "", "", "", ""
+	resp = testPlanStock(t, snap, files...)
+	testStatus(t, testKind(t, resp, api.KindProducts), 3, api.StatusReady, "")
+	if got, want := testOpeningFields(t, resp, 3), []any{float64(1), float64(5000), testStockOpening}; !reflect.DeepEqual(got, want) {
+		t.Errorf("run 3: Nut opening fields %v, want %v", got, want)
+	}
+	want = map[string]int64{testStockAsset: 10000, "snapbank0000001": -30000, testOBE: 20000}
+	if got := testOpeningNetsOn(t, resp, testStockOpening); !reflect.DeepEqual(got, want) {
+		t.Errorf("run 3: opening lines %v, want %v", got, want)
+	}
+}
+
+func TestOpeningStock_NoJournal(t *testing.T) {
+	products := testProductsFile(t, testInventoryItem(testBolt))
+	summary := testSummaryFile(t, [3]string{testBolt, "12", "240.00"})
+	resp := testPlanStock(t, testOpeningStockSnapshot(), products, summary)
+	testEveryRow(t, testKind(t, resp, api.KindInventory), api.StatusError, "The Journal file is missing.")
+	testNoOpeningFields(t, resp)
+	if got := testRow(t, testKind(t, resp, api.KindProducts), 2).Detail; got != detailNoJournalStock {
+		t.Errorf("products row 2: detail %q, want %q", got, detailNoJournalStock)
 	}
 }

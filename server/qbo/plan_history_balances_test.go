@@ -1,6 +1,7 @@
 package qbo
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -59,12 +60,16 @@ func TestPlanHistoryBalances_TheRealSetWritesNoEntry(t *testing.T) {
 	}
 }
 
-func TestPlanHistoryBalances_NoOpeningStock(t *testing.T) {
+func TestPlanHistoryBalances_OpeningStock(t *testing.T) {
+	var openingDay string
+	testProbe(t, func(r *run) { openingDay = r.openingDay })
 	resp := testRealPlanHistory(t, api.Snapshot{}, testHistorySet(t)...)
 	inv := testKind(t, resp, "inventory")
-	if counts := testCounts(inv); counts["skipped: "+reasonHistoryStock] != len(inv.Rows) || len(inv.Rows) == 0 {
-		t.Errorf("inventory rows: %v, want every row Skipped", counts)
+	if counts := testCounts(inv); counts["ready: "] != len(inv.Rows) || len(inv.Rows) == 0 {
+		t.Errorf("inventory rows: %v, want every row Ready", counts)
 	}
+	// Without the Inventory history file the Summary is the opening stock at
+	// the history start (spec 10.5.5).
 	stocked := 0
 	for _, w := range testWrites(resp, "products") {
 		b := testBody(t, w)
@@ -72,37 +77,24 @@ func TestPlanHistoryBalances_NoOpeningStock(t *testing.T) {
 			continue
 		}
 		stocked++
-		for _, key := range []string{"opening_quantity", "opening_value", "opening_date"} {
-			if _, has := b[key]; has {
-				t.Errorf("%s: the product has %s", w.Name, key)
-			}
+		if b["opening_date"] != openingDay {
+			t.Errorf("%s: opening date %v, want %s", w.Name, b["opening_date"], openingDay)
 		}
 	}
-	if stocked == 0 {
-		t.Fatal("the real set has no Inventory item")
+	if stocked == 0 || stocked != len(inv.Rows) {
+		t.Fatalf("%d Inventory items and %d Inventory value rows, want one row for each item", stocked, len(inv.Rows))
 	}
-	if testHasNote(resp, noteNoStockHistory) != 1 {
-		t.Errorf("notes = %q, want the note of the missing Inventory history", resp.Notes)
-	}
-	// Without the Inventory history file no stock comes in: the detail says so.
-	if told := testDetailCount(t, resp, detailHistoryStock); told != 0 {
-		t.Errorf("%d product rows say that the history brings the stock, want 0", told)
-	}
-	if told := testDetailCount(t, resp, detailNoStockHistory); told != stocked {
-		t.Errorf("%d product rows say that the item comes in without stock, want %d", told, stocked)
+	noDetail := fmt.Sprintf(noteNoDetailF, testDate)
+	if testHasNote(resp, noDetail) != 1 {
+		t.Errorf("notes = %q, want %q", resp.Notes, noDetail)
 	}
 	with := testRealPlanHistory(t, api.Snapshot{}, append(testHistorySet(t), testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"))...)
-	if testHasNote(with, noteNoStockHistory) != 0 {
+	if testHasNote(with, noDetail) != 0 {
 		t.Error("the note of the missing Inventory history, with the file")
 	}
 	// With both inventory files the Summary less the period is the opening
 	// stock: the real set is All Dates, so every opening is 0 and 0, and each
 	// Inventory value row is Ready with its derivation.
-	for _, text := range []string{detailHistoryStock, detailNoStockHistory} {
-		if told := testDetailCount(t, with, text); told != 0 {
-			t.Errorf("with the file, %d product rows say %q, want 0", told, text)
-		}
-	}
 	inv = testKind(t, with, "inventory")
 	if counts := testCounts(inv); counts["ready: "] != len(inv.Rows) || len(inv.Rows) != stocked {
 		t.Errorf("with the file, inventory rows: %v, want %d Ready", counts, stocked)
@@ -140,8 +132,10 @@ func TestPlanHistoryBalances_NoStockNoteWithoutTheJournal(t *testing.T) {
 	if testHasNote(resp, noteNoJournal) != 1 {
 		t.Errorf("notes = %q, want the note of the missing Journal once", resp.Notes)
 	}
-	if testHasNote(resp, noteNoStockHistory) != 0 {
-		t.Errorf("notes = %q, want no note of the missing Inventory history", resp.Notes)
+	for _, note := range resp.Notes {
+		if strings.HasPrefix(note, formatStart(noteNoDetailF)) {
+			t.Errorf("note %q, want no note of the missing Inventory history", note)
+		}
 	}
 	// No history comes in, so the Summary rows have the Error of the Trial
 	// Balance rows: the one Error note of the missing Journal holds.
@@ -165,11 +159,7 @@ func TestPlanHistoryBalances_NoStockNoteWithoutTheJournal(t *testing.T) {
 	if stocked == 0 {
 		t.Fatal("the real set has no Inventory item")
 	}
-	// The detail does not claim a stock that no history brings: it names the
-	// missing Journal, as the Error note does.
-	if told := testDetailCount(t, resp, detailHistoryStock); told != 0 {
-		t.Errorf("%d product rows say that the history brings the stock, want 0", told)
-	}
+	// The detail names the missing Journal, as the Error note does.
 	if told := testDetailCount(t, resp, detailNoJournalStock); told != stocked {
 		t.Errorf("%d product rows say that the Journal is missing, want %d", told, stocked)
 	}
