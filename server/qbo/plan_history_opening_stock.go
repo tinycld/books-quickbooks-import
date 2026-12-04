@@ -3,6 +3,7 @@ package qbo
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
@@ -46,8 +47,10 @@ type itemOpening struct {
 	hasPeriod bool
 	// unknown is the reason when the opening is not known, else "".
 	unknown string
-	// differs is the Error of the Inventory value row when the Summary is
-	// not the item's last stock row on or before the Starting date (rule 15).
+	// differs is the difference when the Summary (0 and 0 without an
+	// Inventory value row) is not the item's last stock row on or before the
+	// Starting date (rule 15): the Error of the Inventory value row, or of
+	// the products row when the item has no Inventory value row.
 	differs string
 	// fromDetail is true without the Summary: detailOpening is the opening.
 	fromDetail    bool
@@ -106,6 +109,9 @@ func openingStockCases(r *run, products []*productRow, invRows []*inventoryRow) 
 	if hasSummary || r.stock != nil {
 		items = deriveOpenings(r, products, invRows)
 	}
+	if !hasSummary && slices.ContainsFunc(items, func(o *itemOpening) bool { return len(o.rows) > 0 }) {
+		r.note(noteStockFromDetail)
+	}
 	if problem := r.dateProblem(asOf); problem != "" {
 		for _, inv := range invRows {
 			inv.status, inv.reason = api.StatusError, problem
@@ -125,9 +131,6 @@ func openingStockCases(r *run, products []*productRow, invRows []*inventoryRow) 
 		r.note(fmt.Sprintf(noteDesktopNoDayF, r.req.Date))
 	}
 	for _, o := range items {
-		if !hasSummary && len(o.rows) > 0 {
-			r.note(noteStockFromDetail)
-		}
 		if o.unknown != "" {
 			unknownOpening(r, o)
 			continue
@@ -177,7 +180,7 @@ func (h *historyStock) hold(r *run, items []*itemOpening) {
 	}
 	for _, o := range items {
 		if o.unknown != "" {
-			h.unknown[o.id] = o.unknown
+			h.unknown[o.id] = o.rowReason()
 			continue
 		}
 		open, known := h.opening[o.id]
@@ -198,9 +201,22 @@ func (h *historyStock) hold(r *run, items []*itemOpening) {
 	}
 }
 
-// summaryDiffers is the Error of an item's Inventory value row when its last
-// stock row on or before the Starting date has a Qty on hand or an Asset
-// value that is not the Summary's (spec 5.4.3), else "".
+// rowReason is the Error of the period rows of an item whose opening is not
+// known. A difference of the Summary names the Inventory value row only when
+// that row is an Error; else (no such row, or a row Skipped as existing) the
+// rows give the difference itself.
+func (o *itemOpening) rowReason() string {
+	if o.differs != "" && (o.inv == nil || o.inv.status != api.StatusError) {
+		return o.differs
+	}
+	return o.unknown
+}
+
+// summaryDiffers is the difference when an item's last stock row on or
+// before the Starting date has a Qty on hand or an Asset value that is not
+// the Summary's (spec 5.4.3), else "". An item with no Inventory value row
+// has the Summary 0 and 0. The quantity is compared in hundredths, as the
+// Summary is kept; only a cell that is not read is a difference of itself.
 func summaryDiffers(r *run, o *itemOpening) string {
 	var last *stockRow
 	for _, st := range o.rows {
@@ -213,7 +229,7 @@ func summaryDiffers(r *run, o *itemOpening) string {
 	}
 	s := r.sheets[api.KindInventoryHistory]
 	if text := strings.TrimSpace(s.cell(last.row, "quantity_after")); text != "" {
-		if hundredths, problem := stockHundredths(text); problem != "" || hundredths != o.summary.hundredths {
+		if quantity, _, ok := ParseQuantity(text); !ok || int64(math.Round(quantity*100)) != o.summary.hundredths {
 			return fmt.Sprintf(msgSummaryDiffersF, labelQuantityAfter, quantityText(o.summary.hundredths), text)
 		}
 	}
@@ -329,13 +345,19 @@ func deriveOpenings(r *run, products []*productRow, invRows []*inventoryRow) []*
 		}
 		// The Summary of a Desktop file names no day, so this is its only
 		// as-of check. A difference makes the opening not known: created
-		// from the wrong Summary, the product would keep that opening.
-		if o.unknown == "" && o.inv != nil {
+		// from the wrong Summary, the product would keep that opening. An
+		// item with no Inventory value row has no row to point at: its
+		// products row gives the difference itself.
+		_, hasSummary := r.sheets[api.KindInventory]
+		if o.unknown == "" && hasSummary {
 			if o.differs = summaryDiffers(r, o); o.differs != "" {
-				o.unknown = fmt.Sprintf(msgInvRowErrorF, o.inv.row.Number)
+				o.unknown = o.differs
+				if o.inv != nil {
+					o.unknown = fmt.Sprintf(msgInvRowErrorF, o.inv.row.Number)
+				}
 			}
 		}
-		if _, hasSummary := r.sheets[api.KindInventory]; !hasSummary && o.unknown == "" {
+		if !hasSummary && o.unknown == "" {
 			o.fromDetail = true
 			o.detailOpening, o.unknown = openingFromDetail(r, rows)
 		}
@@ -424,7 +446,9 @@ func stockRowUnknown(r *run, st *stockRow) bool {
 func unknownOpening(r *run, o *itemOpening) {
 	problem := o.unknown
 	if o.differs != "" {
-		o.inv.status, o.inv.reason = api.StatusError, o.differs
+		if o.inv != nil {
+			o.inv.status, o.inv.reason = api.StatusError, o.differs
+		}
 		problem = o.differs
 	}
 	if r.balancesProblem == "" {

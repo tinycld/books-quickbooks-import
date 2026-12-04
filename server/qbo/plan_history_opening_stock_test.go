@@ -655,6 +655,9 @@ func TestOpeningStock_NoSummaryFile(t *testing.T) {
 		if n := len(testWrites(resp, api.KindProducts)); n != 0 {
 			t.Errorf("%d products writes, want 0", n)
 		}
+		if testHasNote(resp, fromDetail) != 1 {
+			t.Errorf("notes %q, want %q once", resp.Notes, fromDetail)
+		}
 	})
 
 	t.Run("the books closed", func(t *testing.T) {
@@ -668,6 +671,9 @@ func TestOpeningStock_NoSummaryFile(t *testing.T) {
 			t.Errorf("products row 2: detail %q, want %q", got, want)
 		}
 		testStatus(t, testKind(t, resp, api.KindInventoryHistory), 6, api.StatusError, testStockOpeningText("10 at 200.00"))
+		if testHasNote(resp, fromDetail) != 1 {
+			t.Errorf("notes %q, want %q once", resp.Notes, fromDetail)
+		}
 	})
 
 	t.Run("neither inventory file", func(t *testing.T) {
@@ -952,10 +958,16 @@ func TestOpeningStock_SummaryDisagrees(t *testing.T) {
 			{"Bill", "04/01/2026", "Vend A", "2", "5", "15", "300.00"},
 			{"Sales Receipt", "06/01/2026", "Cust A", "3", "-3", "12", "240.00"},
 		}})
-		journal := testDesktopJournal(t, [][9]string{
-			{"301", "Check", "04/01/2026", "9", "", "", "QBO case Checking", "", "10.00"},
-			{"", "", "", "", "", "", "Payables", "10.00", ""},
-		})
+		// The Journal transactions of the two rows of the period.
+		journal := testDesktopJournal(t,
+			[][9]string{
+				{"301", "Bill", "04/01/2026", "2", "Vend A", "", "Payables", "", "100.00"},
+				{"", "", "", "", "Vend A", "", "QBO case Stock asset", "100.00", ""},
+			},
+			[][9]string{
+				{"302", "Sales Receipt", "06/01/2026", "3", "Cust A", "", "QBO case Checking", "60.00", ""},
+				{"", "", "", "", "Cust A", "", "QBO case Stock asset", "", "60.00"},
+			})
 		resp := testPlanStock(t, testDesktopStockSnapshot(), testDesktopGizmo(), journal, desktop, testDesktopSummary(t, "12", "260.00"))
 		testStatus(t, testKind(t, resp, api.KindInventory), 3, api.StatusError, testSummaryDiffers("Asset value", "260.00", "240.00"))
 		testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusError, "Row 3 of the Inventory value file has an error.")
@@ -963,6 +975,44 @@ func TestOpeningStock_SummaryDisagrees(t *testing.T) {
 		resp = testPlanStock(t, testDesktopStockSnapshot(), testDesktopGizmo(), journal, desktop, testDesktopSummary(t, "12", "240.00"))
 		testStatus(t, testKind(t, resp, api.KindInventory), 3, api.StatusReady, "")
 		testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusReady, "")
+		k := testKind(t, resp, api.KindInventoryHistory)
+		testStatus(t, k, 5, api.StatusReady, "")
+		testStatus(t, k, 6, api.StatusReady, "")
+		testNoErrorRows(t, resp)
+		if n := len(testAdjustments(t, resp)); n != 2 {
+			t.Errorf("%d adjustments, want 2", n)
+		}
+	})
+
+	// Rule 15 compares the numbers rounded to hundredths, as the Summary is
+	// kept: the two reports agree on 12.375.
+	t.Run("a quantity of 3 decimals in both", func(t *testing.T) {
+		stock := testStockFile(t, [9]string{testBolt, "01/10/2026", "Check", "1", "", "12.375", "120.00", "12.375", "120.00"}) // row 6
+		journal := testJournal(t, testStockBlock("1", "01/10/2026", "Check", "1", "120.00")...)
+		summary := testSummaryFile(t, [3]string{testBolt, "12.375", "120.00"})
+		var problem string
+		testProbe(t, func(r *run) { problem = r.balancesProblem })
+		resp := testPlanStock(t, testOpeningStockSnapshot(), journal, stock, products, summary)
+		testStatus(t, testKind(t, resp, api.KindInventory), 5, api.StatusReady, "")
+		testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusReady, "")
+		if problem != "" {
+			t.Errorf("balancesProblem %q, want none", problem)
+		}
+	})
+
+	// A product in Books, with the opening balance entry in Books: its
+	// Inventory value row is Skipped, so its period rows name the difference.
+	t.Run("a product in Books with the opening entry", func(t *testing.T) {
+		snap := testOpeningStockSnapshot()
+		testOwnOpeningEntry(&snap)
+		snap.Products = append(snap.Products, api.SnapshotProduct{ID: "snapbolt0000001", Name: testBolt, Type: "inventory", OpeningValue: 20000, AssetAccount: testStockAsset})
+		summary := testSummaryFile(t, [3]string{testBolt, "13", "240.00"})
+		resp := testPlanStock(t, snap, journal, stock, summary)
+		testStatus(t, testKind(t, resp, api.KindInventory), 5, api.StatusSkipped, reasonExists)
+		k := testKind(t, resp, api.KindInventoryHistory)
+		differs := testSummaryDiffers("Qty on hand", "13", "12")
+		testStatus(t, k, 7, api.StatusError, differs)
+		testStatus(t, k, 8, api.StatusError, differs)
 	})
 
 	t.Run("a Detail that does not agree with itself", func(t *testing.T) {
@@ -976,6 +1026,64 @@ func TestOpeningStock_SummaryDisagrees(t *testing.T) {
 		k := testKind(t, resp, api.KindInventoryHistory)
 		testStatus(t, k, 7, api.StatusError, "Qty on hand is 16 in this row, and the Inventory Valuation Summary less the later rows gives 15. Export the Inventory Valuation Summary as of the starting date, and the Inventory Valuation Detail with all dates.")
 		testStatus(t, k, 8, api.StatusError, "Row 7 of the same item has an error.")
+	})
+}
+
+// An item with stock rows and no Inventory value row has the Summary 0 and 0
+// (rule 4): its last row on or before the Starting date is compared with it.
+func TestOpeningStock_NoSummaryRow(t *testing.T) {
+	products := testProductsFile(t, testInventoryItem(testBolt), testInventoryItem(testNut))
+	summary := testSummaryFile(t, [3]string{testNut, "3", "30.00"})
+	balances := testBalancesFile(t, "November 30, 2026",
+		[3]string{"QBO case Stock asset", "110.00", ""}, // row 6
+		[3]string{"QBO case Checking", "", "110.00"},    // row 7
+	)
+	stock := testStockFile(t, [9]string{testBolt, "01/10/2026", "Check", "1", "", "4", "80.00", "4", "80.00"}) // row 6
+	journal := testJournal(t, testStockBlock("1", "01/10/2026", "Check", "1", "80.00")...)
+	var problem string
+	testProbe(t, func(r *run) { problem = r.balancesProblem })
+	resp := testPlanStock(t, testOpeningStockSnapshot(), journal, stock, products, summary, balances)
+	differs := testSummaryDiffers("Qty on hand", "0", "4")
+	testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusError, differs)
+	testStatus(t, testKind(t, resp, api.KindInventoryHistory), 6, api.StatusSkipped, reasonBeforeStart)
+	if want := testBolt + ": " + differs; problem != want {
+		t.Errorf("balancesProblem %q, want %q", problem, want)
+	}
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, testBolt+": "+differs)
+	for _, w := range testWrites(resp, api.KindProducts) {
+		if w.Name == testBolt {
+			t.Errorf("a products write of %s", testBolt)
+		}
+	}
+
+	// A period row of the item gets the same Error.
+	t.Run("with a row of the period", func(t *testing.T) {
+		stock := testStockFile(t,
+			[9]string{testBolt, "01/10/2026", "Check", "1", "", "4", "80.00", "4", "80.00"},  // row 6
+			[9]string{testBolt, "04/01/2026", "Check", "2", "", "1", "20.00", "5", "100.00"}, // row 7
+		)
+		journal := testJournal(t, testBlocks(
+			testStockBlock("1", "01/10/2026", "Check", "1", "80.00"),
+			testStockBlock("2", "04/01/2026", "Check", "2", "20.00"),
+		)...)
+		resp := testPlanStock(t, testOpeningStockSnapshot(), journal, stock, products, summary)
+		differs := testSummaryDiffers("Qty on hand", "0", "5")
+		testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusError, differs)
+		testStatus(t, testKind(t, resp, api.KindInventoryHistory), 7, api.StatusError, differs)
+	})
+
+	t.Run("the last row at 0 and 0", func(t *testing.T) {
+		stock := testStockFile(t,
+			[9]string{testBolt, "01/10/2026", "Check", "1", "", "4", "80.00", "4", "80.00"}, // row 6
+			[9]string{testBolt, "02/10/2026", "Check", "", "", "-4", "-80.00", "0", "0.00"}, // row 7
+		)
+		journal := testJournal(t, testBlocks(
+			testStockBlock("1", "01/10/2026", "Check", "1", "80.00"),
+			testMoveBlock("2", "02/10/2026", "Check", "QBO case Checking", "QBO case Stock asset", "80.00"),
+		)...)
+		resp := testPlanStock(t, testOpeningStockSnapshot(), journal, stock, products, summary)
+		testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusReady, "")
+		testNoErrorRows(t, resp)
 	})
 }
 
@@ -1030,10 +1138,35 @@ func TestOpeningStock_NoPeriodRows(t *testing.T) {
 		if got, want := testOpeningFields(t, resp, 2), []any{float64(4), float64(8000), testStockOpening}; !reflect.DeepEqual(got, want) {
 			t.Errorf("opening fields %v, want %v", got, want)
 		}
-		resp = testPlanStock(t, testDesktopStockSnapshot(), testDesktopGizmo(), journal, desktop, testDesktopSummary(t, "5", "80.00"))
-		testStatus(t, testKind(t, resp, api.KindInventory), 3, api.StatusError, testSummaryDiffers("Qty on hand", "5", "4"))
+		balances := testFile(t, api.KindBalances, "case-desktop-trial-balance.csv", testCSV(t,
+			[]string{"", "Nov 30, 26"},
+			[]string{"", "Debit", "Credit"},
+			[]string{"QBO case Stock asset", "80.00", ""},
+			[]string{"QBO case Checking", "", "80.00"},
+			[]string{"TOTAL", "80.00", "80.00"},
+		), nil)
+		snap := testDesktopStockSnapshot()
+		snap.Accounts = append(snap.Accounts, api.SnapshotAccount{ID: testOBE, FullName: "QBO case Opening Balance Equity", Type: "equity", DetailType: "opening_balance_equity"})
+		resp = testPlanStock(t, snap, testDesktopGizmo(), journal, desktop, testDesktopSummary(t, "5", "80.00"), balances)
+		differs := testSummaryDiffers("Qty on hand", "5", "4")
+		testStatus(t, testKind(t, resp, api.KindInventory), 3, api.StatusError, differs)
 		testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusError, "Row 3 of the Inventory value file has an error.")
 		testStatus(t, testKind(t, resp, api.KindInventoryHistory), 4, api.StatusSkipped, reasonBeforeStart)
+		testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, "Gizmo: "+differs)
+		testNoOpeningEntry(t, resp)
+
+		// The second run, with the Summary corrected.
+		resp = testPlanStock(t, snap, testDesktopGizmo(), journal, desktop, testDesktopSummary(t, "4", "80.00"), balances)
+		testNoErrorRows(t, resp)
+		if got, want := testOpeningFields(t, resp, 2), []any{float64(4), float64(8000), testStockOpening}; !reflect.DeepEqual(got, want) {
+			t.Errorf("second run: opening fields %v, want %v", got, want)
+		}
+		// Stock asset: 80.00 less the item's 80.00; Checking and Payables less
+		// the Check of the period.
+		want := map[string]int64{"snapbank0000001": -7000, testDesktopPayable: -1000, testOBE: 8000}
+		if got := testOpeningNetsOn(t, resp, testStockOpening); !reflect.DeepEqual(got, want) {
+			t.Errorf("second run: opening lines %v, want %v", got, want)
+		}
 	})
 }
 
@@ -1123,16 +1256,29 @@ func TestOpeningStock_BooksOpeningDiffers(t *testing.T) {
 	if got, want := testOpeningFields(t, first, 2), []any{float64(12), float64(24000), testStockOpening}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("first run: opening fields %v, want %v", got, want)
 	}
-	// Books holds the product of the first run; the second run brings the
-	// Detail.
+	// The second run brings the Detail, on Books after the first run: no
+	// adjustment brings the stock a second time.
+	resp := testPlanStock(t, testBooksAfter(t, first), journal, stock, products, summary)
+	testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusSkipped, reasonExists)
+	k := testKind(t, resp, api.KindInventoryHistory)
+	for _, row := range []int{7, 8} {
+		if got := testRow(t, k, row); got.Status != api.StatusError {
+			t.Errorf("second run: row %d: %+v, want an Error", row, got)
+		}
+	}
+	if n := len(testAdjustments(t, resp)); n != 0 {
+		t.Errorf("second run: %d adjustments, want 0", n)
+	}
+
+	// Books with only the product of the first run.
 	snap := testOpeningStockSnapshot()
 	snap.Products = testBooksAfter(t, first).Products
 	if len(snap.Products) != 1 || snap.Products[0].OpeningValue != 24000 {
 		t.Fatalf("Books products %+v, want Bolt at 24000", snap.Products)
 	}
-	resp := testPlanStock(t, snap, journal, stock, products, summary)
+	resp = testPlanStock(t, snap, journal, stock, products, summary)
 	testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusSkipped, reasonExists)
-	k := testKind(t, resp, api.KindInventoryHistory)
+	k = testKind(t, resp, api.KindInventoryHistory)
 	testStatus(t, k, 7, api.StatusError, testStockOpeningText("10 at 200.00"))
 	testStatus(t, k, 8, api.StatusError, testStockOpeningText("10 at 200.00"))
 	if n := len(testAdjustments(t, resp)); n != 0 {
