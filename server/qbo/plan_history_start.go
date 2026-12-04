@@ -32,11 +32,11 @@ const (
 	// detailEarlyDocsF is the detail of a clearing line of spec 10.4.4 in
 	// the income and expenses entry: the count of the documents and FY1.
 	detailEarlyDocsF = "%d invoices and bills dated before %s, the first day of the fiscal year."
-	// msgEarlyDocsHeldF holds the income and expenses entry while a document
-	// before the history start dated before FY1 is an Error: written now, it
-	// would never get that document's clearing line (controller ruling,
-	// Task 16 fix round 1).
-	msgEarlyDocsHeldF = "An invoice or bill dated before %s has an error, so the income and expenses entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again."
+	// msgEarlyDocsOpeningHeldF holds the opening balance entry, and with it the
+	// income and expenses entry, while a document row dated before FY1 is an
+	// Error (earlyDocsFailed), in each fiscal case (controller rulings, Task
+	// 16 fix round 1 and Task 22 fix round 2). %s is FY1.
+	msgEarlyDocsOpeningHeldF = "An invoice or bill dated before %s has an error, so the opening balance entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again."
 )
 
 // historyStartOf is the history start of a request: "" with Include history
@@ -188,6 +188,11 @@ func planHistoryOpening(r *run) {
 			return
 		}
 	}
+	// planHistoryOpening runs after the open rows are final.
+	fy1 := r.fiscalYearOne()
+	if r.balancesProblem == "" && r.earlyDocsFailed(fy1) {
+		r.balancesProblem = fmt.Sprintf(msgEarlyDocsOpeningHeldF, fy1)
+	}
 	if r.balancesProblem != "" {
 		r.failBalances(rows)
 		return
@@ -198,18 +203,12 @@ func planHistoryOpening(r *run) {
 	}
 	fiscal := r.fiscalCase()
 	rows = append(append([]*balanceRow{}, rows...), r.deriveOpening(rows, fiscal)...)
-	held := ""
 	if fiscal == incomeAfterFiscalStart {
-		// planHistoryOpening runs after the open rows are final, so the lines
-		// go in with the other rows and no entry is built twice.
-		fy1 := r.fiscalYearOne()
+		// The lines go in with the other rows, so no entry is built twice.
 		rows = append(rows, r.earlyDocRows(fy1)...)
-		if r.earlyDocsFailed(fy1) {
-			held = fmt.Sprintf(msgEarlyDocsHeldF, fy1)
-		}
 	}
 	// Only in case b does the history bring an income and expenses entry.
-	income := r.planOpeningEntries(rows, r.openingDay, fiscal == incomeAfterFiscalStart, held)
+	income := r.planOpeningEntries(rows, r.openingDay, fiscal == incomeAfterFiscalStart)
 	if fiscal == incomeAfterFiscalStart {
 		r.incomePart = income
 	}
@@ -258,8 +257,8 @@ func (r *run) fiscalCase() int {
 func (r *run) deriveOpening(rows []*balanceRow, fiscal int) []*balanceRow {
 	sums := r.periodSums()
 	// In case c the history brings income before FY1 that QuickBooks holds in
-	// Retained earnings, and in each case the documents before the history
-	// start dated before FY1 do: that account's opening is less by both.
+	// Retained earnings, and in case b the documents before the history start
+	// dated before FY1 do: that account's opening is less by it.
 	fy1 := r.fiscalYearOne()
 	before, early := r.retainedLess(fiscal)
 	// retained is true once a Retained earnings row has N; retainedInFile is
@@ -382,8 +381,9 @@ func (r *run) earlyDocs(side *openSide, fy1 string) (sum int64, count int) {
 // bill's a debit on the unpaid bills one. Books' balance sheet adds the
 // income of the years before the as-of day's fiscal year to Retained
 // earnings (../books/server/report_balance_sheet.go balanceSheetSpec), and
-// the Trial Balance's Retained earnings holds it already, so the opening line
-// of that account is less by it.
+// the Trial Balance's Retained earnings holds it already, so in case b, where
+// the party entries are in FY1, the opening line of that account is less by
+// it (retainedLess).
 func (r *run) earlyIncome(fy1 string) int64 {
 	var n int64
 	for _, side := range openSides {
@@ -395,13 +395,19 @@ func (r *run) earlyIncome(fy1 string) int64 {
 }
 
 // retainedLess is what the opening line of the Retained earnings account is
-// less by: N of spec 10.3 case c (before) and earlyIncome (early).
+// less by: N of spec 10.3 case c (before) and, in case b, earlyIncome
+// (early). In cases a and c the opening day is before fy1: the party entries,
+// dated that day, take the documents' clearing amounts back out in the same
+// years before fy1, so Books' Retained earnings gets none of their income.
 func (r *run) retainedLess(fiscal int) (before, early int64) {
 	fy1 := r.fiscalYearOne()
-	if fiscal == incomeBeforeFiscalStart {
+	switch fiscal {
+	case incomeBeforeFiscalStart:
 		before = r.incomeBefore(fy1)
+	case incomeAfterFiscalStart:
+		early = r.earlyIncome(fy1)
 	}
-	return before, r.earlyIncome(fy1)
+	return before, early
 }
 
 // earlyDocsFailed is true while a document row dated before fy1, or whose
@@ -410,7 +416,12 @@ func (r *run) retainedLess(fiscal int) (before, early int64) {
 // 10.4.4) whose clearing line is not in the income and expenses entry, and
 // once the user corrects the row the entry is in Books: the next run would
 // never write the line, and the fiscal year would keep a clearing balance
-// that QuickBooks does not show. So the entry waits for the correction.
+// that QuickBooks does not show. In each case the opening balance entry
+// would hold the document's balance in Accounts receivable or payable, so the
+// corrected row's party entry would be refused (msgPartyAfterOpening), and
+// in case b its Retained earnings line would hold the document's income,
+// which Books counts again from the document. So both entries wait for the
+// correction.
 func (r *run) earlyDocsFailed(fy1 string) bool {
 	for _, side := range openSides {
 		for _, o := range r.openRowsOf(side) {

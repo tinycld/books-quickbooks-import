@@ -1168,8 +1168,11 @@ func TestHistoryOpening_ExpenseBeforeFiscalStart(t *testing.T) {
 
 // An invoice before the history start dated before FY1 is income of an
 // earlier year in Books, which its balance sheet adds to Retained earnings;
-// the Trial Balance's Retained earnings holds it too. So the opening line of
-// Retained earnings is less by it (spec 10.4.4), in each fiscal case.
+// the Trial Balance's Retained earnings holds it too. In case b the party
+// entry, dated the opening day, is in FY1, so the opening line of Retained
+// earnings is less by the invoice (spec 10.4.4). In case c the party entry is
+// dated before FY1 too and takes the income back out: the line is not less
+// by it.
 func TestHistoryOpening_EarlyInvoiceLessRetained(t *testing.T) {
 	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
 	balances := testBalancesFile(t, testOpeningAsOf,
@@ -1194,9 +1197,9 @@ func TestHistoryOpening_EarlyInvoiceLessRetained(t *testing.T) {
 		// Case b, FY1 2026-01-01: invoice 901 only.
 		{"case b", 1, map[string]int64{testRetained: -170000, testOBE: 170000},
 			derived + " Less 300.00, the income of the invoices and bills dated before 2026-01-01, which the import brings."},
-		// Case c, FY1 2026-07-01: both invoices, and N of the deposit.
-		{"case c", 7, map[string]int64{testRetained: -135000, testOBE: 135000},
-			derived + " Less 300.00, the income of the period before 2026-07-01, which the history brings. Less 350.00, the income of the invoices and bills dated before 2026-07-01, which the import brings."},
+		// Case c, FY1 2026-07-01: N of the deposit only.
+		{"case c", 7, map[string]int64{testRetained: -170000, testOBE: 170000},
+			derived + " Less 300.00, the income of the period before 2026-07-01, which the history brings."},
 	} {
 		resp := testPlanFiscal(t, "2026-03-01", c.month, true, snap, journal, balances, invoices)
 		if got := testOpeningNetsOn(t, resp, "2026-02-28"); !reflect.DeepEqual(got, c.lines) {
@@ -1206,6 +1209,87 @@ func TestHistoryOpening_EarlyInvoiceLessRetained(t *testing.T) {
 		testStatus(t, k, 7, api.StatusReady, "")
 		if got := testRow(t, k, 7).Detail; got != c.detail {
 			t.Errorf("%s: row 7 detail %q, want %q", c.label, got, c.detail)
+		}
+	}
+}
+
+// An invoice before the history start dated before FY1 whose row is an Error
+// holds the opening balance entry, in each fiscal case. Written now, its
+// Accounts receivable line would hold the invoice's balance, so the corrected
+// row's party entry would be refused, and in case b its Retained earnings line
+// would hold the invoice's income, which Books counts again from the invoice.
+// The run after the correction writes the invoice, its party entry and the
+// opening entry, and Books' equity is the Trial Balance's.
+func TestHistoryOpening_EarlyDocErrorHoldsOpening(t *testing.T) {
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
+	// QuickBooks closes the income of the years before FY1 into Retained
+	// earnings: invoice 901's, and in case c (FY1 2026-07-01) the deposit's.
+	balances := func(retained string, sales ...[3]string) File {
+		rows := append([][3]string{
+			{"QBO case Checking", "1,000.00", ""},        // row 6
+			{"QBO case Receivable", "300.00", ""},        // row 7: the A/R Aging Detail's sum
+			{"QBO case Loan", "", "700.00"},              // row 8
+			{"QBO case Retained Earnings", "", retained}, // row 9
+		}, sales...)
+		return testBalancesFile(t, testOpeningAsOf, rows...)
+	}
+	sales := [3]string{"QBO case Sales", "", "300.00"} // row 10
+	invoices := func(party string) File {
+		return testOpenInvoices(t, testOpeningAsOf, [8]string{"", "12/15/2025", "Invoice", "901", party, "", "", "300.00"}) // row 6
+	}
+	base := testFiscalSnapshot()
+	base.Customers = append(base.Customers, api.SnapshotCustomer{ID: testPartyB, DisplayName: "B"})
+	for _, c := range []struct {
+		label, start, fy1 string
+		month             int
+		balances          File
+		retained          int64
+	}{
+		{"case a", "2026-01-01", "2026-01-01", 1, balances("300.00", sales), 30000},
+		{"case b", "2026-03-01", "2026-01-01", 1, balances("300.00", sales), 30000},
+		{"case c", "2026-03-01", "2026-07-01", 7, balances("600.00"), 60000},
+	} {
+		balances := c.balances
+		first := testPlanFiscal(t, c.start, c.month, true, base, journal, balances, invoices("Bee"))
+		testStatus(t, testKind(t, first, api.KindOpenInvoices), 6, api.StatusError, fmt.Sprintf(msgNoCustomerF, "Bee"))
+		testEveryRow(t, testKind(t, first, api.KindBalances), api.StatusError, fmt.Sprintf(msgEarlyDocsOpeningHeldF, c.fy1))
+		testNoOpeningEntry(t, first)
+		if n := testGroupsOf(first, api.KindIncomeExpenses); n != 0 {
+			t.Errorf("%s: %d groups of the kind income-expenses, want 0", c.label, n)
+		}
+
+		// The second run, with the row corrected, on the Books of the first.
+		snap := testEarlySnapshotAfter(t, base, first)
+		snap.FiscalYearStartMonth = c.month
+		n := 0
+		newID := func() string {
+			n++
+			return fmt.Sprintf("nx%013d", n)
+		}
+		second := testPlanFiscalIDs(t, newID, c.start, c.month, true, snap, journal, balances, invoices("B"))
+		for _, k := range second.Kinds {
+			if k.Errors != 0 {
+				t.Errorf("%s: the second run: %s has %d Error rows: %v", c.label, k.Kind, k.Errors, testCounts(k))
+			}
+		}
+		dated := 0
+		for _, inv := range testInvoices(t, second) {
+			if inv.body["date"] == "2025-12-15" {
+				dated++
+			}
+		}
+		if dated != 1 {
+			t.Errorf("%s: the second run: %d invoices dated 2025-12-15, want 1", c.label, dated)
+		}
+		if _, ok := testPartyEntries(t, second)["ar-"+testPartyB]; !ok {
+			t.Errorf("%s: the second run: no party entry of B", c.label)
+		}
+		if got := testGroupsOf(second, api.KindBalances); got == 0 {
+			t.Errorf("%s: the second run: no opening balance entry", c.label)
+		}
+		retained, obe := testBooksEquity(t, c.fy1, base, first, second)
+		if retained != c.retained || obe != 0 {
+			t.Errorf("%s: Books' Retained earnings %d, Opening Balance Equity %d (credit, cents); want %d and 0", c.label, retained, obe, c.retained)
 		}
 	}
 }

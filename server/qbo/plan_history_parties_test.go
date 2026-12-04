@@ -804,23 +804,24 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	}
 
 	// (5) A third invoice of A whose Open balance is not an amount: A's entry
-	// and its rows are Errors, row 6 (before FY1) too, so the income and
-	// expenses entry is not written: written now, it would never get the
-	// clearing line of row 6 once the user corrects the file.
+	// and its rows are Errors, row 6 (before FY1) too, so neither the opening
+	// balance entry nor the income and expenses entry is written: written now,
+	// the opening entry's Retained earnings line would hold row 6's income,
+	// and the income entry would never get its clearing line, once the user
+	// corrects the file.
 	bad := [8]string{"", "01/20/2026", "Invoice", "903", "A", "", "", "abc"}
 	// The cell abc counts 0 in the report's sum.
 	first := plan(start, 1, true, testPartySnapshot(), "900.00", "350.00", bad)
 	if n := testGroupsOf(first, api.KindIncomeExpenses); n != 0 {
 		t.Errorf("(5) %d groups of the kind income-expenses, want 0", n)
 	}
-	held := fmt.Sprintf(msgEarlyDocsHeldF, fy1)
-	balanceRows := testKind(t, first, api.KindBalances)
-	testStatus(t, balanceRows, 7, api.StatusError, held)
-	if row := testRowZero(t, balanceRows, api.ClearingBillsName); row.Status != api.StatusError || row.Reason != held || row.Detail != detail {
-		t.Errorf("(5) the row 0 of %s: %+v, want the Error %q", api.ClearingBillsName, row, held)
-	}
-	if row, ok := rowZero(first, api.ClearingInvoicesName); ok {
-		t.Errorf("(5) a row 0 of the open invoices clearing account: %+v", row)
+	testNoOpeningEntry(t, first)
+	held := fmt.Sprintf(msgEarlyDocsOpeningHeldF, fy1)
+	testEveryRow(t, testKind(t, first, api.KindBalances), api.StatusError, held)
+	for _, name := range clearingNames {
+		if row, ok := rowZero(first, name); ok {
+			t.Errorf("(5) a row 0 of %s: %+v", name, row)
+		}
 	}
 	if _, ok := testPartyEntries(t, first)["ar-"+testPartyA]; ok {
 		t.Error("(5) the entry of A is written")
@@ -834,25 +835,33 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 			t.Errorf("(5) row %d: %q, want an Error", row, got)
 		}
 	}
-	// The second run, with the row corrected: the first run wrote the opening
-	// balance entry with A's balance in Accounts receivable, so A's entry is
-	// the Error of spec 10.4 and its rows follow it; the income and expenses
-	// entry stays held. The bill is Skipped `already exists`.
+	// The second run, with the row corrected: the first run wrote no opening
+	// balance entry, so A's entry, its invoices, the opening balance entry
+	// and the income and expenses entry come in. The bill and V's entry are
+	// Skipped `already exists`.
 	fixed := bad
 	fixed[7] = "40.00"
 	second := planAfter(first, "390.00", fixed)
-	testWantRow(t, second, rowPartyOpening+" · A", api.StatusError, msgPartyAfterOpening)
-	if _, ok := testPartyEntries(t, second)["ar-"+testPartyA]; ok {
-		t.Error("(5) the second run: the entry of A is written")
+	if _, ok := testPartyEntries(t, second)["ar-"+testPartyA]; !ok {
+		t.Error("(5) the second run: the entry of A is not written")
 	}
+	testWantRow(t, second, rowPartyOpening+" · V", api.StatusSkipped, reasonExists)
 	k = testKind(t, second, api.KindOpenInvoices)
 	for _, row := range []int{6, 7, 8} {
-		testStatus(t, k, row, api.StatusError, fmt.Sprintf(msgStockBlockF, rowPartyOpening+" · A", msgPartyAfterOpening))
+		testStatus(t, k, row, api.StatusReady, "")
 	}
-	if n := testGroupsOf(second, api.KindIncomeExpenses); n != 0 {
-		t.Errorf("(5) the second run: %d groups of the kind income-expenses, want 0", n)
+	// The opening balance entry has no line: Checking opens at 0, and the
+	// party entries hold Accounts receivable and payable.
+	if k := testKind(t, second, api.KindBalances); k.Errors != 0 {
+		t.Errorf("(5) the second run: %d Error rows of the Trial Balance", k.Errors)
 	}
-	testStatus(t, testKind(t, second, api.KindBalances), 7, api.StatusError, held)
+	// The first run made the unpaid bills clearing account, the second the
+	// open invoices one.
+	secondInv, firstBill := testClearingID(t, second, api.ClearingInvoicesName), testClearingID(t, first, api.ClearingBillsName)
+	if got, want := testIncomeNets(t, second), map[string]int64{"snapsales000001": -60000, secondInv: -30000, firstBill: 12000, testOBE: 78000}; !reflect.DeepEqual(got, want) {
+		t.Errorf("(5) the second run: income lines %v, want %v", got, want)
+	}
+	wantRowsZero("(5) the second run", second, api.StatusReady, "")
 	testStatus(t, testKind(t, second, api.KindUnpaidBills), 6, api.StatusSkipped, reasonExists)
 
 	// (6) The run after a run that wrote the entry writes nothing again.
@@ -876,7 +885,8 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 
 	// (8) An invoice row that is an Error and is no row before the history
 	// start yet: once the user corrects it, it is one. Its party is not found
-	// and it is dated before FY1, or its date is not read: the entry is held.
+	// and it is dated before FY1, or its date is not read: both entries are
+	// held.
 	for _, c := range []struct {
 		label      string
 		row        [8]string
@@ -891,10 +901,8 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 		if n := testGroupsOf(resp, api.KindIncomeExpenses); n != 0 {
 			t.Errorf("(8) %s: %d groups of the kind income-expenses, want 0", c.label, n)
 		}
-		testStatus(t, testKind(t, resp, api.KindBalances), 7, api.StatusError, held)
-		if row := testRowZero(t, testKind(t, resp, api.KindBalances), api.ClearingBillsName); row.Status != api.StatusError || row.Reason != held {
-			t.Errorf("(8) %s: the row 0 of %s: %+v, want the Error %q", c.label, api.ClearingBillsName, row, held)
-		}
+		testNoOpeningEntry(t, resp)
+		testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, held)
 	}
 }
 

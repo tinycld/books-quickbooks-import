@@ -621,7 +621,7 @@ func TestDesktopHistory_CaseGolden(t *testing.T) {
 	// Books' equity after the run agrees with the Trial Balance's
 	// (case-dh-trial-balance.csv lines 8 and 9): the early invoice's income
 	// is in Books' Retained earnings once, as in QuickBooks.
-	retained, obe := testBooksEquity(t, resp, "2026-01-01")
+	retained, obe := testBooksEquity(t, "2026-01-01", api.Snapshot{}, resp)
 	if retained != 12000 || obe != 12500 {
 		t.Errorf("Books' Retained earnings %d, Opening Balance Equity %d (credit, cents); want 12000 and 12500", retained, obe)
 	}
@@ -630,30 +630,36 @@ func TestDesktopHistory_CaseGolden(t *testing.T) {
 
 // testBooksEquity is Retained earnings and Opening Balance Equity, credit
 // less debit in cents, as Books' balance sheet shows them on a day from fy1
-// on once the plan's writes are posted (books/server/report_balance_sheet.go
-// balanceSheetSpec): Retained earnings is the lines on its account plus the
-// income and expenses dated before fy1; Opening Balance Equity holds the
-// items' opening stock too (books/server/product_opening_stock.go).
-func testBooksEquity(t *testing.T, resp api.PlanResponse, fy1 string) (retained, obe int64) {
+// on once the writes of the plans (in run order) are posted on a book of
+// snap's accounts (books/server/report_balance_sheet.go balanceSheetSpec):
+// Retained earnings is the lines on its account plus the income and expenses
+// dated before fy1; Opening Balance Equity holds the items' opening stock too
+// (books/server/product_opening_stock.go).
+func testBooksEquity(t *testing.T, fy1 string, snap api.Snapshot, resps ...api.PlanResponse) (retained, obe int64) {
 	t.Helper()
 	var creates []map[string]any
 	collections := []string{}
 	accounts, products, dates, offsets := map[string]map[string]any{}, map[string]map[string]any{}, map[string]string{}, map[string]string{}
-	for _, g := range resp.Writes {
-		for _, w := range g.Writes {
-			if w.Op != api.OpCreate {
-				continue
-			}
-			b := testBody(t, w)
-			creates, collections = append(creates, b), append(collections, w.Collection)
-			switch w.Collection {
-			case "books_accounts":
-				accounts[w.ID] = b
-			case "books_products":
-				products[w.ID] = b
-			case "books_journal_entries", "books_invoices", "books_bills", "books_inventory_adjustments":
-				dates[w.ID] = testText(b["date"])
-				offsets[w.ID] = testText(b["account"])
+	for _, a := range snap.Accounts {
+		accounts[a.ID] = map[string]any{"type": a.Type, "detail_type": a.DetailType}
+	}
+	for _, resp := range resps {
+		for _, g := range resp.Writes {
+			for _, w := range g.Writes {
+				if w.Op != api.OpCreate {
+					continue
+				}
+				b := testBody(t, w)
+				creates, collections = append(creates, b), append(collections, w.Collection)
+				switch w.Collection {
+				case "books_accounts":
+					accounts[w.ID] = b
+				case "books_products":
+					products[w.ID] = b
+				case "books_journal_entries", "books_invoices", "books_bills", "books_inventory_adjustments":
+					dates[w.ID] = testText(b["date"])
+					offsets[w.ID] = testText(b["account"])
+				}
 			}
 		}
 	}

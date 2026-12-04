@@ -71,9 +71,6 @@ type entryPart struct {
 	// skip is the reason of every row of the part when the entry is not
 	// written.
 	skip string
-	// held is the Error of every Ready row when the entry is held back, not
-	// written or posted.
-	held string
 	rows []*balanceRow
 	// entryID is the id of the entry that planEntry wrote, "" before or
 	// when it wrote none.
@@ -97,7 +94,7 @@ func planBalances(r *run) {
 		setRows(rows, api.StatusError, problem, "")
 		return
 	}
-	r.planOpeningEntries(rows, r.req.Date, true, "")
+	r.planOpeningEntries(rows, r.req.Date, true)
 }
 
 // isOwnOpening is true when the opening balance entry of Books is the
@@ -114,10 +111,8 @@ func (r *run) isOwnOpening(day string) bool {
 // amounts are set, dated day: the opening balance entry and, with income,
 // the income and expenses entry, whose part it answers (nil without income).
 // It sets the status of each row that an entry holds, and of each row that
-// names no account. With incomeHeld not "", the income and expenses entry
-// that the run would write or post is not: each of its Ready rows is that
-// Error.
-func (r *run) planOpeningEntries(rows []*balanceRow, day string, withIncome bool, incomeHeld string) *entryPart {
+// names no account.
+func (r *run) planOpeningEntries(rows []*balanceRow, day string, withIncome bool) *entryPart {
 	snap := r.req.Snapshot
 	ownOpening := r.isOwnOpening(day)
 	openingDraft := ownOpening && snap.OpeningBalanceStatus == "draft"
@@ -167,16 +162,10 @@ func (r *run) planOpeningEntries(rows []*balanceRow, day string, withIncome bool
 		// expenses too; only after the import's own entry are they planned.
 		income.skip = reasonOpeningExists
 	}
-	if incomeHeld != "" && income.skip == "" {
-		income.held, income.existingDraft = incomeHeld, ""
-	}
 
 	planned := []*entryPart{}
 	for _, part := range parts {
 		switch {
-		case part.held != "":
-			// A row that is Skipped or an Error for itself keeps its reason.
-			setRows(readyRows(part.rows), api.StatusError, part.held, "")
 		case part.skip != "":
 			// A row that is Skipped for itself (no balance) keeps its reason:
 			// the entry would not hold it either.
