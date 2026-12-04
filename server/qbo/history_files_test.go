@@ -67,6 +67,11 @@ func TestJoinJournals(t *testing.T) {
 			testJournalRange("none.csv", ""),
 			y2026, y2025,
 		}, []string{"2025.csv", "2026.csv", "none.csv"}, ""},
+		{"(g2) a file with no date beside two files that do not overlap", []journalFile{
+			y2025,
+			testJournalRange("none.csv", ""),
+			y2026,
+		}, []string{"2025.csv", "2026.csv", "none.csv"}, ""},
 		{"(h) the same first day", []journalFile{
 			testJournalRange("a.csv", "2025-01-05", "2025-03-01"),
 			testJournalRange("b.csv", "2025-01-05", "2025-02-01"),
@@ -91,6 +96,18 @@ func TestJoinJournals(t *testing.T) {
 	if want := "a.csv and b.csv both hold transactions of 2025-12-31. Export the Journal in ranges of dates that do not overlap."; testOverlapText("a.csv", "b.csv", "2025-12-31") != want {
 		t.Errorf("the overlap text = %q, want %q", testOverlapText("a.csv", "b.csv", "2025-12-31"), want)
 	}
+}
+
+func TestAddDays(t *testing.T) {
+	if got := addDays("2025-12-31", 1); got != "2026-01-01" {
+		t.Errorf("addDays = %q, want 2026-01-01", got)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("addDays of a day that cannot be parsed did not panic")
+		}
+	}()
+	addDays("not-a-day", 1)
 }
 
 func testGapText(from, to string) string {

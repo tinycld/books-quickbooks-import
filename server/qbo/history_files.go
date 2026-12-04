@@ -33,17 +33,7 @@ func newJournalFile(s sheet) journalFile {
 	for i := range f.blocks {
 		f.blocks[i].File = s.file.Name
 	}
-	for _, b := range f.blocks {
-		if b.Day == "" {
-			continue
-		}
-		if f.first == "" || b.Day < f.first {
-			f.first = b.Day
-		}
-		if b.Day > f.last {
-			f.last = b.Day
-		}
-	}
+	f.first, f.last = f.rangeIn("", "9999-12-31")
 	return f
 }
 
@@ -129,11 +119,12 @@ func quietBetween(earlier, later string) bool {
 	return later > addDays(earlier, journalGapDays)
 }
 
-// addDays is the day n days after a YYYY-MM-DD day.
+// addDays is the day n days after a YYYY-MM-DD day. Every caller passes a
+// day that the reader already validated, so a bad one is a bug and panics.
 func addDays(day string, n int) string {
 	t, err := time.Parse(time.DateOnly, day)
 	if err != nil {
-		return day
+		panic(fmt.Sprintf("addDays: %q is not a YYYY-MM-DD day", day))
 	}
 	return t.AddDate(0, 0, n).Format(time.DateOnly)
 }
