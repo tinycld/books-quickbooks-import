@@ -44,7 +44,7 @@ var cutoverInputSchema = map[string]any{
 			"additionalProperties": map[string]any{"enum": api.DateFormats},
 		},
 		"income_and_expenses": map[string]any{"type": "boolean", "description": "import the income and expenses of the trial balance as one entry; true when not named"},
-		"history":             map[string]any{"type": "boolean", "description": "the mode full-history: import each QuickBooks transaction dated on or before the starting date as a posted journal entry, the stock moves as inventory adjustments, and each open invoice and unpaid bill as a document. It needs the file of the kind history (the Journal report, All Dates). The plan then writes no opening balance entry and no income and expenses entry. False when not named"},
+		"history":             map[string]any{"type": "boolean", "description": "the mode full-history: import each QuickBooks transaction dated on or before the starting date as a posted journal entry, the stock moves as inventory adjustments, and each open invoice and unpaid bill as a document. It needs the file of the kind history (the Journal report, All Dates). The plan then writes an opening balance entry dated the day before the history starts: the trial balance less the transactions of the history. False when not named"},
 	},
 	"required": []string{"date", "files"},
 }

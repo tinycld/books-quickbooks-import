@@ -183,8 +183,34 @@ describe('help/import-from-quickbooks.md', () => {
         expect(plainText(/^History$/)).toMatch(/required/)
     })
 
+    // planHistoryOpening writes the history's own opening balance entry, dated the opening
+    // day: the Trial Balance less the period (deriveRow). judgeIncome checks the income and
+    // expense rows in case a only; case b writes the income and expenses entry of the same
+    // day; in case c the history brings them. foreignOpening refuses other opening balances.
     it('says what the Trial Balance and the Inventory value file do with the history on', () => {
-        expect(plainText(/^Opening balances$/)).toMatch(/check only/)
+        const balances = plainText(/^Opening balances$/)
+        expect(balances).not.toMatch(/check only/)
+        expect(balances).not.toMatch(/writes no opening balance/)
+        expect(balances).toMatch(
+            /With Include history on, the import writes an opening balance entry, dated the day before the history starts\./
+        )
+        expect(balances).toMatch(/Trial Balance less the transactions of the history/)
+        expect(balances).toMatch(/balance sheet accounts are not checked against the Journal/)
+        expect(balances).toMatch(
+            /income and expense accounts are checked only when the history starts on the first day of the fiscal year/
+        )
+        expect(balances).toMatch(
+            /When the history starts later in the fiscal year, the income and expenses before the history start become one journal entry/
+        )
+        expect(balances).toMatch(
+            /When the history starts before the fiscal year, the history brings the income and expenses/
+        )
+        expect(balances).toMatch(
+            /opening balance entry that an earlier import with Include history on wrote .*does not count/
+        )
+        expect(balances).toContain(
+            'Books has opening balances already. A history import needs a book with no opening balances.'
+        )
         const value = plainText(/^Inventory value$/)
         expect(value).toMatch(
             /less the stock changes of the period in the Inventory Valuation Detail/

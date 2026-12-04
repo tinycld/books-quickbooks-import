@@ -165,7 +165,26 @@ describe('help/command-line.md', () => {
         expect(body).toContain(
             'For A/R Aging Detail and A/P Aging Detail: Set the report date to the starting date.'
         )
-        expect(body).toMatch(/Trial Balance file \(`balances`\) is a check only/)
+        // planHistoryOpening writes the history's own opening balance entry (see the
+        // import-from-quickbooks pins); the topic must not say it writes none.
+        expect(body).not.toMatch(/check only/)
+        expect(body).not.toMatch(/writes no opening balance/)
+        expect(body).toMatch(
+            /With `history`, the import writes an opening balance entry from the Trial Balance file \(`balances`\), dated the day before the history starts\./
+        )
+        expect(body).toMatch(/Trial Balance less the transactions of the history/)
+        expect(body).toMatch(
+            /income and expense accounts are checked only when the history starts on the first day of the fiscal year/
+        )
+        expect(body).toMatch(
+            /When the history starts later in the fiscal year, the income and expenses before the history start become one journal entry/
+        )
+        expect(body).toMatch(
+            /opening balance entry that an earlier run with `history` wrote .*does not count/
+        )
+        expect(body).toContain(
+            'Books has opening balances already. A history import needs a book with no opening balances.'
+        )
         expect(body).not.toMatch(/Each row of an `inventory` file is skipped/)
         expect(body).toMatch(
             /opening stock of each Inventory item is the stock of the Inventory Valuation Summary \(the `inventory` file\) at the history start, less the stock changes of the period in the Inventory Valuation Detail/
