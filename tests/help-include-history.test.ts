@@ -121,10 +121,35 @@ describe('help/include-history.md', () => {
             said.match(
                 /^## When Books has opening balances that differ from the files$([\s\S]*?)^## /m
             )?.[1] ?? ''
+        const guardText = goConstText('server/qbo/messages.go', 'msgOpeningLinesDiffer')
+        const paragraph = section.split('\n\n').find(p => p.includes('This check runs only')) ?? ''
+        expect(paragraph).toContain(guardText)
+        expect(section).toContain(guardText)
         expect(section).toMatch(/check runs only when the balance rows have no other error/)
         expect(section).toMatch(
             /After you correct the other errors, the next import can show this error[\s\S]*one more import/
         )
+    })
+
+    // incomeInRun: the income rows exist only with the switch on, and with no foreign
+    // opening and no posted income and expenses entry of this import.
+    it('says the income and expenses hold needs the switch, no foreign opening and no posted entry', () => {
+        const paragraph =
+            said
+                .split('\n\n')
+                .find(p => p.includes('rows of the income and expenses entry show')) ?? ''
+        expect(paragraph).toMatch(/income and expenses switch is on/)
+        expect(paragraph).toMatch(/no opening balances that are not the history's own/)
+        expect(paragraph).toMatch(/no posted income and expenses entry of this import/)
+    })
+
+    // earlyDocsFailed: a row whose date is not read is held too.
+    it('says the hold also fires for an invoice or bill whose date is not read', () => {
+        const section =
+            said.match(
+                /^## When an invoice or bill from before the fiscal year has an error$([\s\S]*)/m
+            )?.[1] ?? ''
+        expect(section).toMatch(/or whose date is not read/)
     })
 
     // planHistoryOpening writes the history's own opening balance entry, dated the opening

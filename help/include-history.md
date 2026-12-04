@@ -51,7 +51,7 @@ To import again with On after an earlier import, void the opening balance entry 
 
 The opening balances in Books do not agree with the files. Void the opening balance entry in Books, then import again.
 
-This check runs only when the balance rows have no other error. While a balance row has another error, for example one from a report that does not agree or from an invoice or bill before the fiscal year, the check does not run. After you correct the other errors, the next import can show this error: one more import can be necessary.
+This check runs only when the balance rows have no other error, so the error "The opening balances in Books do not agree with the files. Void the opening balance entry in Books, then import again." shows only then. While a balance row has another error, for example one from a report that does not agree or from an invoice or bill before the fiscal year, the check does not run. After you correct the other errors, the next import can show this error: one more import can be necessary.
 
 The error means that the opening balances that Books holds are not the ones that the files give now, for example because you changed a report or the Trial Balance after the first import. The import then holds back the opening balances and each transaction of the history that Books does not hold yet, so that nothing is counted two times. Transactions that Books holds already stay as they are. The "QuickBooks open balance at history start" entries of the customers and vendors are not held: they are not transactions of the history.
 
@@ -84,13 +84,13 @@ Only in this case does the line take this less. When the history starts on the f
 
 ## When an invoice or bill from before the fiscal year has an error
 
-While an invoice or bill that is dated before the fiscal year has an error in the A/R Aging Detail or A/P Aging Detail file, the opening balance entry and the income and expenses entry are not written. Thus no entry holds an amount that the correction of the document would change.
+While an invoice or bill that is dated before the fiscal year, or whose date is not read, has an error in the A/R Aging Detail or A/P Aging Detail file, the opening balance entry and the income and expenses entry are not written. Thus no entry holds an amount that the correction of the document would change.
 
 The Review step shows this error on the balance rows:
 
 An invoice or bill dated before … has an error, so the opening balance entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again.
 
-When the history start is after the first day of the fiscal year, the rows of the income and expenses entry show this error:
+When the history start is after the first day of the fiscal year and the income and expenses switch is on, the rows of the income and expenses entry show this error. They exist only when Books has no opening balances that are not the history's own and no posted income and expenses entry of this import:
 
 An invoice or bill dated before … has an error, so the income and expenses entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again.
 
