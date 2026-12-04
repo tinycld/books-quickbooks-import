@@ -166,7 +166,12 @@ describe('help/command-line.md', () => {
             'For A/R Aging Detail and A/P Aging Detail: Set the report date to the starting date.'
         )
         expect(body).toMatch(/Trial Balance file \(`balances`\) is a check only/)
-        expect(body).toMatch(/stock comes from the Inventory Valuation Detail report/)
+        expect(body).not.toMatch(/Each row of an `inventory` file is skipped/)
+        expect(body).toMatch(
+            /opening stock of each Inventory item is the stock of the Inventory Valuation Summary \(the `inventory` file\) at the history start, less the stock changes of the period in the Inventory Valuation Detail/
+        )
+        expect(body).toMatch(/`inventory` row is Ready, or Skipped as `already exists`/)
+        expect(body).toMatch(/Without an `inventory` file, no item gets opening stock/)
         expect(body).toMatch(/document for its open balance/)
         expect(body).toMatch(/part-paid invoice or bill comes in for its open balance only/)
     })

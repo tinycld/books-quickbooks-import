@@ -195,6 +195,12 @@ describe('help/import-from-quickbooks.md', () => {
         )
     })
 
+    it('says in the On summary that the stock is the opening stock, then the period changes', () => {
+        expect(plainText(/^Include history: on or off$/)).toMatch(
+            /the stock as the opening stock at the history start, then the stock changes of the period/
+        )
+    })
+
     it('says a new item with opening stock waits for the opening balance entry to be voided', () => {
         const said = plainText(/^What is not imported$/)
         expect(said).toMatch(/not created until you void that entry/)

@@ -20,7 +20,7 @@ Every file is optional. The import uses the files you give it. A row that needs 
 The Files step has the **Include history** switch. It is off at first.
 
 - **Off** starts Books on the starting date. The balances come from the Trial Balance, and Books has no transactions before that date.
-- **On** brings every QuickBooks transaction through the starting date as a posted journal entry, the stock with its history, and the open invoices and unpaid bills as documents. It needs the Journal report, and Books must have no opening balances yet.
+- **On** brings every QuickBooks transaction through the starting date as a posted journal entry, the stock as the opening stock at the history start, then the stock changes of the period, and the open invoices and unpaid bills as documents. It needs the Journal report, and Books must have no opening balances yet.
 
 The Files step shows the two choices side by side. For the full comparison, the rules of the history and the clearing accounts, see [Include history: on or off](help://books-quickbooks-import:include-history).
 

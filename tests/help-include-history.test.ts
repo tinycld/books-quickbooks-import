@@ -19,7 +19,6 @@ const SCREEN_POINTS = [
     'Books has no transactions before the starting date. Reports for earlier periods are empty.',
     'You export fewer files.',
     'Every QuickBooks transaction through the starting date comes in as a posted journal entry. The ledger and the reports for earlier periods match QuickBooks.',
-    "Stock comes in with its history, at QuickBooks' costs.",
     'Open invoices and unpaid bills come in as documents that you can collect and pay.',
     'You export four more reports: Journal, Inventory Valuation Detail, A/R Aging Detail, A/P Aging Detail.',
     'Books must have no opening balances yet.',
@@ -41,6 +40,13 @@ describe('help/include-history.md', () => {
         for (const point of SCREEN_POINTS) expect(said, point).toContain(point)
         expect(said).toMatch(/^## Off: start from the starting date$/m)
         expect(said).toMatch(/^## On: bring the full history$/m)
+    })
+
+    // Precise on purpose: the Files step line says only "with its history".
+    it('says the stock is the opening stock at the history start, then the period changes', () => {
+        expect(said).toContain(
+            "Stock comes in as the opening stock at the history start, then the stock changes of the period, at QuickBooks' costs."
+        )
     })
 
     it('says the Trial Balance is a check only and a difference is an error', () => {
