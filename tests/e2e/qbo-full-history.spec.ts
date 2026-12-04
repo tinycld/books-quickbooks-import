@@ -213,7 +213,8 @@ test.describe('qbo-full-history: the choice', () => {
         await chooseFiles(page, files)
         await expectFilesRead(page, files)
         // Every transaction of the Journal file is after this day, so each of its rows is
-        // Skipped with one reason, whatever Books holds.
+        // Skipped with one reason, whatever Books holds. The date is deliberately early, not
+        // the file's as-of day: the aging rows then become row Errors, which this test does not assert.
         await page.getByTestId('qbo-starting-date').fill('2001-01-01')
         await continueToReview(page)
         const historyTab = page.getByTestId('qbo-review-tab-history')
