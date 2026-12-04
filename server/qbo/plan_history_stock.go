@@ -370,7 +370,7 @@ const (
 	msgEntryStockKeyF     = "The Inventory history file has an error for this transaction: %s"
 	labelInventoryHistory = "Inventory history"
 	// noteClearingBalanceF takes the file name and the clearing account name; the
-	// Open invoices and Unpaid bills files use it too.
+	// A/R Aging Detail and A/P Aging Detail files use it too.
 	noteClearingBalanceF      = "The %s file has rows with an Error. Until they come in, the account %s can have a balance that is not 0."
 	detailStockEarlierRun     = "Written by an earlier run: the adjustment is posted now."
 	detailInventoryAsset      = "inventory"

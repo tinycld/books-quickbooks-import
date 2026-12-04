@@ -1,7 +1,7 @@
 ---
 title: Import from QuickBooks
 summary: Move a company from QuickBooks Online into Books in one run - the chart of accounts, customers, vendors, products and services, inventory, opening balances and open purchase orders, with or without the history before the starting date.
-tags: [quickbooks, import, cutover, full history, history, journal, opening balances, chart of accounts, customers, vendors, products, inventory, purchase orders, open invoices, unpaid bills]
+tags: [quickbooks, import, cutover, full history, history, journal, opening balances, chart of accounts, customers, vendors, products, inventory, purchase orders, open invoices, unpaid bills, "a/r aging detail", "a/p aging detail"]
 order: 1
 ---
 

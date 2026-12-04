@@ -162,6 +162,9 @@ describe('help/command-line.md', () => {
         ]) {
             expect(body, report).toContain(report)
         }
+        expect(body).toContain(
+            'For A/R Aging Detail and A/P Aging Detail: Set the report date to the starting date.'
+        )
         expect(body).toMatch(/Trial Balance file \(`balances`\) is a check only/)
         expect(body).toMatch(/stock comes from the Inventory Valuation Detail report/)
         expect(body).toMatch(/document for its open balance/)

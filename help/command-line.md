@@ -99,7 +99,7 @@ To bring every transaction before the starting date, set `history` to `true` and
 }
 ```
 
-The four reports are Journal, Inventory Valuation Detail, A/R Aging Detail and A/P Aging Detail. Set the report date of A/R Aging Detail and A/P Aging Detail to the starting date, and run the other two reports with All Dates. The commands are the same: `cutover plan` shows the plan, and `cutover run` imports.
+The four reports are Journal, Inventory Valuation Detail, A/R Aging Detail and A/P Aging Detail. For A/R Aging Detail and A/P Aging Detail: Set the report date to the starting date. Run the other two reports with All Dates. The commands are the same: `cutover plan` shows the plan, and `cutover run` imports.
 
 - With `history`, a Trial Balance file (`balances`) is a check only. The import writes no opening balances; a difference between the history and the Trial Balance is an error of that account in the plan.
 - The stock comes from the Inventory Valuation Detail report, at the quantities and the values of QuickBooks. Each row of an `inventory` file is skipped.

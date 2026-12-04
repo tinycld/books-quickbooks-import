@@ -1,7 +1,7 @@
 ---
 title: "Include history: on or off"
 summary: Choose between a clean start on the starting date and the full QuickBooks ledger before you import from QuickBooks Online.
-tags: [quickbooks, import, history, full history, cutover, journal, open invoices, unpaid bills, clearing accounts]
+tags: [quickbooks, import, history, full history, cutover, journal, open invoices, unpaid bills, "a/r aging detail", "a/p aging detail", clearing accounts]
 order: 2
 ---
 

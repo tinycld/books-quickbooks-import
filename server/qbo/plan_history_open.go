@@ -36,7 +36,7 @@ const (
 	typeService          = "service"
 )
 
-// openSide is what differs between the Open Invoices and the Unpaid Bills.
+// openSide is what differs between the A/R Aging Detail and the A/P Aging Detail.
 type openSide struct {
 	kind, fileName string
 	// typ is the Transaction type of a row that becomes a document.
@@ -98,7 +98,7 @@ func (side *openSide) amountOf(lines []historyEntryLine) int64 {
 	return total
 }
 
-// openRow is one row of the Open Invoices or the Unpaid Bills.
+// openRow is one row of the A/R Aging Detail or the A/P Aging Detail.
 type openRow struct {
 	side *openSide
 	row  Row
@@ -132,7 +132,7 @@ func (o *openRow) fail(reason string) bool {
 	return true
 }
 
-// historyOpen is the Open Invoices and the Unpaid Bills of a run.
+// historyOpen is the A/R Aging Detail and the A/P Aging Detail of a run.
 type historyOpen struct {
 	// rows are the rows of the invoices file, then those of the bills file.
 	rows []*openRow
@@ -143,7 +143,7 @@ type historyOpen struct {
 	productWrite *api.RecordWrite
 }
 
-// matchHistoryOpen reads the Open Invoices and the Unpaid Bills, matches each
+// matchHistoryOpen reads the A/R Aging Detail and the A/P Aging Detail, matches each
 // row to its Journal transaction, and splits the A/R (A/P) line of the
 // transaction. It runs before settleHistory, which reads the open flag of an
 // entry.
