@@ -203,7 +203,8 @@ func TestPartyOpening_Account(t *testing.T) {
 		[3]string{"AR Other", "100.00", ""}, [3]string{"QBO case Sales", "", "100.00"})...)
 	invoices := testOpenInvoices(t, testOpeningAsOf,
 		[8]string{"", "02/01/2026", "Journal Entry", "", "B", "", "", "50.00"}) // row 6
-	balances := testBalancesFile(t, testOpeningAsOf, [3]string{"AR Other", "150.00", ""})
+	// The A/R Aging Detail adds to 50.00 (spec 5.4.2).
+	balances := testBalancesFile(t, testOpeningAsOf, [3]string{"AR Other", "50.00", ""})
 
 	resp := testPlanParties(t, snapshot(false), journal, invoices, balances)
 	entries := testPartyEntries(t, resp)
@@ -644,12 +645,21 @@ func TestPartyOpening_EarlyRowWithoutEntry(t *testing.T) {
 func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	const start, fy1 = "2026-03-01", "2026-01-01"
 	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
-	balances := func(sales string) File {
+	// balances has Accounts receivable at the sum of the A/R Aging Detail with
+	// the extra rows (spec 5.4.2): 350.00 and each extra Open balance that is
+	// an amount.
+	balances := func(sales string, extra ...[8]string) File {
+		receivable := int64(35000)
+		for _, row := range extra {
+			if cents, ok := ParseCents(row[7]); ok {
+				receivable += cents
+			}
+		}
 		return testBalancesFile(t, testOpeningAsOf,
-			[3]string{"QBO case Checking", "300.00", ""},   // row 6
-			[3]string{"QBO case Sales", "", sales},         // row 7
-			[3]string{"QBO case Receivable", "350.00", ""}, // row 8
-			[3]string{"QBO case Payable", "", "120.00"},    // row 9
+			[3]string{"QBO case Checking", "300.00", ""},                // row 6
+			[3]string{"QBO case Sales", "", sales},                      // row 7
+			[3]string{"QBO case Receivable", centsText(receivable), ""}, // row 8
+			[3]string{"QBO case Payable", "", "120.00"},                 // row 9
 		)
 	}
 	invoices := func(extra ...[8]string) File {
@@ -663,7 +673,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 		[9]string{"", "11/01/2025", "Bill", "B-1", "V", "", "", "120.00", "120.00"}) // row 6: before FY1
 	plan := func(start string, month int, income bool, snap api.Snapshot, sales string, extra ...[8]string) api.PlanResponse {
 		t.Helper()
-		return testPlanFiscal(t, start, month, income, snap, journal, balances(sales), invoices(extra...), bills)
+		return testPlanFiscal(t, start, month, income, snap, journal, balances(sales, extra...), invoices(extra...), bills)
 	}
 	// planAfter plans with the switch on, on the Books of the plan first, with
 	// ids of its own.
@@ -675,7 +685,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 			return fmt.Sprintf("nx%013d", n)
 		}
 		snap := testEarlySnapshotAfter(t, testPartySnapshot(), first)
-		return testPlanFiscalIDs(t, newID, start, 1, true, snap, journal, balances("900.00"), invoices(extra...), bills)
+		return testPlanFiscalIDs(t, newID, start, 1, true, snap, journal, balances("900.00", extra...), invoices(extra...), bills)
 	}
 	detail := "1 invoices and bills dated before " + fy1 + ", the first day of the fiscal year."
 	clearingNames := []string{api.ClearingInvoicesName, api.ClearingBillsName}

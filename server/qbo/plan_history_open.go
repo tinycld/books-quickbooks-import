@@ -55,6 +55,8 @@ type openSide struct {
 	// tailPrefix starts the memo tail id of a party entry (spec 10.4.2), and
 	// noFileNote is the note of a run without the side's file (10.4.7).
 	tailPrefix, noFileNote string
+	// report is the name of the side's report in the sum Error (spec 5.4.2).
+	report string
 }
 
 var (
@@ -64,7 +66,7 @@ var (
 		clearing: clearingInvoices, clearingName: api.ClearingInvoicesName,
 		collection: "books_invoices", lineCollection: "books_invoice_lines", lineParent: "invoice",
 		noParty: msgOpenNoCustomer, noPartyF: msgNoCustomerF,
-		tailPrefix: "ar-", noFileNote: noteNoOpenInvoices,
+		tailPrefix: "ar-", noFileNote: noteNoOpenInvoices, report: "A/R Aging Detail",
 	}
 	unpaidBillsSide = &openSide{
 		kind: api.KindUnpaidBills, fileName: api.KindUnpaidBillsName, typ: "Bill",
@@ -72,7 +74,7 @@ var (
 		clearing: clearingBills, clearingName: api.ClearingBillsName,
 		collection: "books_bills", lineCollection: "books_bill_lines", lineParent: "bill",
 		noParty: msgOpenNoVendor, noPartyF: msgNoVendorF,
-		tailPrefix: "ap-", noFileNote: noteNoUnpaidBills,
+		tailPrefix: "ap-", noFileNote: noteNoUnpaidBills, report: "A/P Aging Detail",
 	}
 	openSides = []*openSide{openInvoicesSide, unpaidBillsSide}
 )
@@ -180,27 +182,45 @@ func matchHistoryOpen(r *run) *historyOpen {
 			continue
 		}
 		asOf := r.asOfProblem(s.table.AsOf)
+		sum := r.sumProblems[side.kind]
 		for _, o := range r.openRowsOf(side) {
 			h.rows = append(h.rows, o)
-			if asOf != "" {
+			switch {
+			case asOf != "":
 				o.status, o.reason = api.StatusError, asOf
-				continue
-			}
-			if !o.document || o.status == api.StatusSkipped || o.day == "" {
-				continue
-			}
-			if r.beforeStart(o) {
+			case sum != "":
+				// Spec 5.4.2 (ruling 12): every row is the side's Error, and the
+				// transaction of each row is held back (settle), not split.
+				if o.matchesBlock(r) {
+					o.takeEntry(byKey, used)
+				}
+				o.status, o.reason = api.StatusError, sum
+			case !o.document || o.status == api.StatusSkipped || o.day == "":
+			case r.beforeStart(o):
 				h.matchEarly(r, o)
-				continue
+			default:
+				o.takeEntry(byKey, used)
+				h.match(r, o)
 			}
-			o.entry = takeOpenEntry(byKey[historyKey(o.day, side.typ, o.number, o.party)], used, o)
-			if o.entry != nil {
-				o.tail = o.entry.Block.ID
-			}
-			h.match(r, o)
 		}
 	}
 	return h
+}
+
+// matchesBlock is true for a row whose transaction is a Journal transaction
+// of its key: a document row that is not Skipped, with a date, not before the
+// history start.
+func (o *openRow) matchesBlock(r *run) bool {
+	return o.document && o.status != api.StatusSkipped && o.day != "" && !r.beforeStart(o)
+}
+
+// takeEntry binds the row to its Journal transaction (takeOpenEntry), whose
+// Block.ID is the tail of its document.
+func (o *openRow) takeEntry(byKey map[string][]*historyEntry, used map[*historyEntry]bool) {
+	o.entry = takeOpenEntry(byKey[historyKey(o.day, o.side.typ, o.number, o.party)], used, o)
+	if o.entry != nil {
+		o.tail = o.entry.Block.ID
+	}
 }
 
 // openRowsOf answers the rows of the side's file, read once and kept on the
@@ -478,6 +498,12 @@ func (h *historyOpen) settle(r *run) {
 	}
 	closeDate := r.req.Snapshot.CloseDate
 	for _, o := range h.rows {
+		// The transaction of a row of a side with a sum problem is held back
+		// with the side's Error (spec 5.4.2). It runs after settleHistory, so
+		// a transaction that Books holds stays Skipped as existing.
+		if sum := r.sumProblems[o.side.kind]; sum != "" && o.entry != nil {
+			o.entry.failPending(sum)
+		}
 		if o.status != "" || o.entry == nil {
 			continue
 		}

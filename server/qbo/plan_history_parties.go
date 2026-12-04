@@ -68,7 +68,9 @@ func planPartyOpenings(r *run) {
 		if !ok {
 			continue
 		}
-		if r.asOfProblem(s.table.AsOf) != "" {
+		// A side whose report does not add to the Trial Balance has no party
+		// entries (spec 5.4.2): their sums would be wrong with no sign.
+		if r.asOfProblem(s.table.AsOf) != "" || r.sumProblems[side.kind] != "" {
 			continue
 		}
 		for _, p := range r.sideOpenings(side) {

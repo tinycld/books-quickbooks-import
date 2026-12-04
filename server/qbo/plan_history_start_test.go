@@ -584,6 +584,10 @@ func TestHistoryOpening_UnreadTransaction(t *testing.T) {
 		[8]string{testBucketTotal},
 	)
 	journal = testJournal(t, testBlocks(read, testOpenBlock("9", "03/06/2026", "Invoice", "1004", "QBO case Marina", "20.00"))...)
+	// Accounts receivable is the A/R Aging Detail's sum (spec 5.4.2).
+	balances = testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Checking", "1,000.00", ""}, // row 6
+		[3]string{"QBO case Receivable", "25.00", ""})  // row 7
 	resp = testPlanOpening(t, testOpeningSnapshot(), journal, balances, invoices)
 	if got := testRow(t, testKind(t, resp, api.KindHistory), 11); got.Status != api.StatusError {
 		t.Errorf("the invoice: %+v, want the Error of its open row", got)

@@ -230,6 +230,9 @@ type run struct {
 	// start of each party (spec 10.4), by side kind + "\x00" + party id.
 	openRows      map[string][]*openRow
 	partyOpenings map[string]*partyOpening
+	// sumProblems is the Error of each side whose report does not add to the
+	// Trial Balance (spec 5.4.2), by side kind (checkReportSums).
+	sumProblems map[string]string
 	// incomePart is the history's income and expenses entry of case b of
 	// spec 10.3 (history start after the first day of the fiscal year), nil
 	// in the other cases. A later planner adds rows to it and builds its lines
@@ -461,6 +464,7 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		clearing:          map[string]*clearingAccount{},
 		openRows:          map[string][]*openRow{},
 		partyOpenings:     map[string]*partyOpening{},
+		sumProblems:       map[string]string{},
 		created:           map[string][2]int{},
 		hidden:            map[string]*hiddenRecord{},
 		accountNumbers:    map[string]accountRef{},

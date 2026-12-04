@@ -202,6 +202,7 @@ func planFullHistory(r *run) {
 		return
 	}
 	planHistory(r)
+	checkReportSums(r)
 	r.checkUnread()
 	planPartyOpenings(r)
 	stock := matchHistoryStock(r)
