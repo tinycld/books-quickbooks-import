@@ -22,7 +22,10 @@ import {
 // in the Books reports, so they stay right after it. Then "a second import while the
 // opening lines differ ..." stores case-guard-*.csv (every name starts with "QBO guard")
 // with the history's own opening balance entry, and voids that entry through the Books
-// screens at its end. Then "imports the
+// screens at its end. The guard test's run 1 needs an Opening Balance Equity account
+// (plan_balances.go:183-191), which neither the e2e seed nor the guard accounts file
+// has: it exists only because the full-history test's opening Inventory Adjust made
+// Books create it, so the guard test must run after that test. Then "imports the
 // QuickBooks files, and a second run imports nothing" stores the real QuickBooks files
 // and a permanent opening balance entry. With an opening balance entry in Books every
 // history transaction is an Error, so the full history and the guard test must be
@@ -203,6 +206,15 @@ async function historyToReview(page: Page): Promise<void> {
 // - case-guard-journal-added.csv: debits 50000, credits 50000; Checking nets 10000 (the
 //   same two, and a deposit of 100.00 to Checking from Sales on 11/05).
 // So run 1 opens Checking at 700.00 debit, and run 2's files give 600.00: the guard.
+const GUARD_TB_CHECKING_CENTS = 70000
+const GUARD_TB_DEBIT_CENTS = 70000
+const GUARD_TB_CREDIT_CENTS = 70000
+const GUARD_JOURNAL_DEBIT_CENTS = 40000
+const GUARD_JOURNAL_CREDIT_CENTS = 40000
+const GUARD_JOURNAL_CHECKING_NET_CENTS = 0
+const GUARD_ADDED_DEBIT_CENTS = 50000
+const GUARD_ADDED_CREDIT_CENTS = 50000
+const GUARD_ADDED_CHECKING_NET_CENTS = 10000
 const GUARD_FILES = [
     'case-guard-accounts.csv',
     'case-guard-trial-balance.csv',
@@ -214,7 +226,14 @@ const GUARD_FILES_ADDED = [
     'case-guard-journal-added.csv',
 ]
 const GUARD_BALANCE_ROWS = ['QBO guard Checking', 'QBO guard Loan', 'QBO guard Owner Equity']
-const GUARD_CHECKING_OPENING = 'opening balance 700.00 debit.'
+// The opening line the planner writes: the Trial Balance less the Journal's net.
+const GUARD_CHECKING_OPENING = `opening balance ${(
+    (GUARD_TB_CHECKING_CENTS - GUARD_JOURNAL_CHECKING_NET_CENTS) / 100
+).toFixed(2)} debit.`
+// A tab's text is "<Name>N ready · N skipped · N error": match the whole number.
+function tabCount(count: number, word: 'ready' | 'error'): RegExp {
+    return new RegExp(`(?<!\\d)${count} ${word}\\b`)
+}
 const GUARD_DEPOSIT = 'Deposit 9311'
 const GUARD_PAYMENT = 'Check 9312'
 const GUARD_ADDED = 'Deposit 9313'
@@ -357,13 +376,28 @@ test.describe('qbo-full-history: run', () => {
     test('a second import while the opening lines differ holds back the new transactions and writes nothing', async ({
         page,
     }) => {
+        // Each file balances; the added row moves only Checking, by its own 100.00.
+        expect(GUARD_TB_DEBIT_CENTS).toBe(GUARD_TB_CREDIT_CENTS)
+        expect(GUARD_JOURNAL_DEBIT_CENTS).toBe(GUARD_JOURNAL_CREDIT_CENTS)
+        expect(GUARD_ADDED_DEBIT_CENTS).toBe(GUARD_ADDED_CREDIT_CENTS)
+        expect(GUARD_ADDED_DEBIT_CENTS - GUARD_JOURNAL_DEBIT_CENTS).toBe(
+            GUARD_ADDED_CHECKING_NET_CENTS - GUARD_JOURNAL_CHECKING_NET_CENTS
+        )
+
         // Run 1 writes the history's own opening balance entry and the two transactions.
+        // Books creates the Opening Balance Equity account for the opening entry only
+        // when an earlier test made it (the full-history test's opening Inventory
+        // Adjust); neither the e2e seed nor the guard accounts file has one.
         await openImport(page)
         await guardToReview(page, GUARD_FILES)
-        await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText('4 ready')
-        await expect(page.getByTestId('qbo-review-tab-history')).toContainText('2 ready')
+        await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText(
+            tabCount(4, 'ready')
+        )
+        await expect(page.getByTestId('qbo-review-tab-history')).toContainText(tabCount(2, 'ready'))
         for (const kind of GUARD_KIND_IDS) {
-            await expect(page.getByTestId(`qbo-review-tab-${kind}`), kind).toContainText('0 error')
+            await expect(page.getByTestId(`qbo-review-tab-${kind}`), kind).toContainText(
+                tabCount(0, 'error')
+            )
         }
         await page.getByTestId('qbo-review-tab-balances').click()
         for (const name of GUARD_BALANCE_ROWS) {
@@ -383,7 +417,9 @@ test.describe('qbo-full-history: run', () => {
         await page.getByTestId('qbo-import-more').click()
         await guardToReview(page, GUARD_FILES_ADDED)
         for (const kind of GUARD_KIND_IDS) {
-            await expect(page.getByTestId(`qbo-review-tab-${kind}`), kind).toContainText('0 ready')
+            await expect(page.getByTestId(`qbo-review-tab-${kind}`), kind).toContainText(
+                tabCount(0, 'ready')
+            )
         }
         await expect(page.getByTestId('qbo-import-run')).toBeDisabled()
 
