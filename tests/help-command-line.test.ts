@@ -171,7 +171,10 @@ describe('help/command-line.md', () => {
             /opening stock of each Inventory item is the stock of the Inventory Valuation Summary \(the `inventory` file\) at the history start, less the stock changes of the period in the Inventory Valuation Detail/
         )
         expect(body).toMatch(/`inventory` row is Ready, or Skipped as `already exists`/)
-        expect(body).toMatch(/Without an `inventory` file, no item gets opening stock/)
+        expect(body).toMatch(
+            /Without an `inventory` file, the opening stock is worked out from the Inventory Valuation Detail/
+        )
+        expect(body).not.toMatch(/no item gets opening stock/)
         expect(body).toMatch(/document for its open balance/)
         expect(body).toMatch(/part-paid invoice or bill comes in for its open balance only/)
     })

@@ -102,7 +102,7 @@ To bring every transaction before the starting date, set `history` to `true` and
 The four reports are Journal, Inventory Valuation Detail, A/R Aging Detail and A/P Aging Detail. For A/R Aging Detail and A/P Aging Detail: Set the report date to the starting date. Run the other two reports with All Dates. The commands are the same: `cutover plan` shows the plan, and `cutover run` imports.
 
 - With `history`, a Trial Balance file (`balances`) is a check only. The import writes no opening balances; a difference between the history and the Trial Balance is an error of that account in the plan.
-- The opening stock of each Inventory item is the stock of the Inventory Valuation Summary (the `inventory` file) at the history start, less the stock changes of the period in the Inventory Valuation Detail (`inventory-history`). An `inventory` row is Ready, or Skipped as `already exists`, with that derivation in its detail. Without the Detail, the stock changes of the period are not brought. Without an `inventory` file, no item gets opening stock.
+- The opening stock of each Inventory item is the stock of the Inventory Valuation Summary (the `inventory` file) at the history start, less the stock changes of the period in the Inventory Valuation Detail (`inventory-history`). An `inventory` row is Ready, or Skipped as `already exists`, with that derivation in its detail. Without the Detail, the stock changes of the period are not brought. Without an `inventory` file, the opening stock is worked out from the Inventory Valuation Detail.
 - Each open invoice and each unpaid bill becomes a Books document for its open balance. A part-paid invoice or bill comes in for its open balance only.
 
 ## To see the plan

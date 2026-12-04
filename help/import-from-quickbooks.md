@@ -50,7 +50,7 @@ Go to **Sales → Products & services** and select **Export table**. QuickBooks 
 
 Run the **Inventory Valuation Summary** report as of the starting date, then select **Export to Excel** or **Export as CSV**. The import takes the opening quantity and the opening value of each Inventory item from this file. Without it, an Inventory item gets the quantity on hand of the products file at its purchase cost.
 
-With Include history on, the opening stock of each Inventory item at the history start is the stock of this file less the stock changes of the period in the Inventory Valuation Detail. Without the Detail, it is the stock of this file at the history start, and the stock changes of the period are not brought. Without this file, no item gets opening stock.
+With Include history on, the opening stock of each Inventory item at the history start is the stock of this file less the stock changes of the period in the Inventory Valuation Detail. Without the Detail, it is the stock of this file at the history start, and the stock changes of the period are not brought. Without this file, the opening stock is worked out from the Inventory Valuation Detail.
 
 This report exists only when inventory tracking is on (**Settings → Account and settings → Sales → Track inventory quantity on hand**). A company without inventory tracking skips this file.
 
