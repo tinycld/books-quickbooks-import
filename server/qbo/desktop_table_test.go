@@ -170,6 +170,74 @@ func TestDesktopTable_OpenPurchaseOrders(t *testing.T) {
 	}
 }
 
+// agingRows reads an aging file and checks its row count and the sum of its
+// Open Balance column; the group and total rows are never data.
+func agingRows(t *testing.T, name, kind string, rows, column int, sum int64) Table {
+	t.Helper()
+	table := readDesktopTable(t, name, kind)
+	if len(table.Rows) != rows {
+		t.Fatalf("%s: %d rows, want %d", name, len(table.Rows), rows)
+	}
+	for _, row := range table.Rows {
+		if strings.TrimSpace(row.Cells[1]) == "" {
+			t.Errorf("%s row %d (%q) has no type: a group or total row", name, row.Number, row.Cells)
+		}
+	}
+	if got := sumColumnCents(t, name, table.Rows, column); got != sum {
+		t.Errorf("%s: sum of Open Balance = %d, want %d", name, got, sum)
+	}
+	return table
+}
+
+func TestDesktopTable_ARAging(t *testing.T) {
+	table := agingRows(t, "desktop-ar-aging-detail.csv", api.KindOpenInvoices, 22, 10, 7645480)
+	party := "Jennie Viljendm:26-0655 1453 Jillm End Pkwy D375"
+	found := false
+	for _, row := range table.Rows {
+		if row.Cells[3] == "089345" {
+			found = true
+			if row.Cells[5] != party || row.Cells[10] != "650.00" {
+				t.Errorf("089345: name %q, open balance %q; want %q and 650.00", row.Cells[5], row.Cells[10], party)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no row of invoice 089345")
+	}
+}
+
+func TestDesktopTable_APAging(t *testing.T) {
+	agingRows(t, "desktop-ap-aging-detail.csv", api.KindUnpaidBills, 22, 7, 364140)
+}
+
+func TestDesktopTable_AccrualTrialBalance(t *testing.T) {
+	name := "desktop-trial-balance.csv"
+	table := readDesktopTable(t, name, "balances")
+	if table.AsOf != "2026-11-30" {
+		t.Errorf("AsOf = %q, want 2026-11-30", table.AsOf)
+	}
+	if len(table.Rows) != 122 {
+		t.Fatalf("%d rows, want 122", len(table.Rows))
+	}
+	debit := sumColumnCents(t, name, table.Rows, 1)
+	credit := sumColumnCents(t, name, table.Rows, 2)
+	if debit != 147202034 || credit != debit {
+		t.Errorf("debit = %d, credit = %d, want 147202034 for both", debit, credit)
+	}
+	receivable := 0
+	for _, row := range table.Rows {
+		if strings.Contains(row.Cells[0], "1200 Accounts Receivable") {
+			receivable++
+			if cents, _ := ParseCents(row.Cells[1]); cents != 7645480 {
+				t.Errorf("Accounts Receivable debit %q, want 7645480 cents", row.Cells[1])
+			}
+		}
+	}
+	if receivable != 1 {
+		t.Errorf("%d Accounts Receivable rows, want 1", receivable)
+	}
+}
+
 // desktopTrialBalanceText is a Desktop Trial Balance of rows account rows.
 func desktopTrialBalanceText(rows int, total bool) []byte {
 	var b strings.Builder
