@@ -53,6 +53,9 @@ func TestInspectTextNamesTheKindTheCountTheDateAndEachField(t *testing.T) {
 	if err != nil {
 		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 	}
+	if !strings.Contains(out, "Source: QuickBooks Online\n") {
+		t.Errorf("stdout has no line Source: QuickBooks Online:\n%s", out)
+	}
 	for _, want := range []string{"Opening balances", "2026-06-30"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout has no %q:\n%s", want, out)
@@ -64,6 +67,88 @@ func TestInspectTextNamesTheKindTheCountTheDateAndEachField(t *testing.T) {
 	for _, line := range []string{"Account: Account", "Debit: Debit", "Credit: not mapped"} {
 		if !regexp.MustCompile(`(?m)^\s*` + regexp.QuoteMeta(line) + `\s*$`).MatchString(out) {
 			t.Errorf("stdout has no line %q:\n%s", line, out)
+		}
+	}
+}
+
+// withAnswerKeys is an inspect answer with some keys replaced.
+func withAnswerKeys(t *testing.T, answer string, keys map[string]any) string {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(answer), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range keys {
+		doc[k] = v
+	}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestInspectOfAListsFilePrintsTheSourceAndTheCounts(t *testing.T) {
+	f := newFakeQBO(t)
+	f.inspect["lists.iif"] = withAnswerKeys(t, inspectAnswer("lists.iif", "lists", []fakeFieldDef{}, []string{}, map[string]int{}, 0, ""), map[string]any{
+		"source": "quickbooks-desktop",
+		"lists": []map[string]any{
+			{"kind": "accounts", "rows": 237}, {"kind": "customers", "rows": 884},
+			{"kind": "vendors", "rows": 1033}, {"kind": "products", "rows": 161},
+		},
+	})
+	path := writeTestFile(t, "lists.iif", "!ACCNT\n")
+	out, _, err := runCmd(t, f.serve(), "", groupName, "inspect", path)
+	if err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	for _, want := range []string{"Source: QuickBooks Desktop\n", "Lists: 237 accounts, 884 customers, 1,033 vendors, 161 items\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("stdout has no %q:\n%s", want, out)
+		}
+	}
+	jsonOut, _, err := runCmd(t, f.serve(), "", groupName, "inspect", path, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(jsonOut), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if lists, _ := doc["lists"].([]any); doc["source"] != "quickbooks-desktop" || len(lists) != 4 {
+		t.Errorf("json = %v, want the source and four lists", doc)
+	}
+}
+
+func TestInspectOfAJournalPrintsItsDates(t *testing.T) {
+	base := inspectAnswer("j.csv", "history", historyFields, []string{"Date", "Account"}, map[string]int{"date": 0, "account": 1}, 5, "")
+	path := writeTestFile(t, "j.csv", "Date,Account\n")
+	f := newFakeQBO(t)
+	f.inspect["j.csv"] = withAnswerKeys(t, base, map[string]any{"first_date": "2026-06-20", "last_date": "2026-11-28"})
+	out, _, err := runCmd(t, f.serve(), "", groupName, "inspect", path)
+	if err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	for _, want := range []string{"First date: 2026-06-20\n", "Last date: 2026-11-28\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("stdout has no %q:\n%s", want, out)
+		}
+	}
+	f.inspect["j.csv"] = base
+	out, _, err = runCmd(t, f.serve(), "", groupName, "inspect", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out, "First date") || strings.Contains(out, "Last date") {
+		t.Errorf("stdout has date lines for an answer with no dates:\n%s", out)
+	}
+	jsonOut, _, err := runCmd(t, f.serve(), "", groupName, "inspect", path, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{`"first_date"`, `"last_date"`, `"source"`, `"lists"`} {
+		if !strings.Contains(jsonOut, key) {
+			t.Errorf("json has no %s:\n%s", key, jsonOut)
 		}
 	}
 }

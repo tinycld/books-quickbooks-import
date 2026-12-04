@@ -15,10 +15,12 @@ func TestCutoverInputSchema_HistoryTellsTheOpeningEntry(t *testing.T) {
 		t.Errorf("history description says no opening balance entry: %q", desc)
 	}
 	for _, want := range []string{
-		"writes an opening balance entry dated the day before the history starts",
-		// deriveRow subtracts openingLess (the party entries) and lineAmount the
-		// opening stock: the entry alone is not the trial balance less the history.
-		"The open balances of the customers and vendors and the opening stock of the items come in their own entries. Together with the opening balance entry, they are the trial balance less the transactions of the history.",
+		"writes one opening balance entry dated the day before the history starts",
+		// Spec 10.2: the trial balance amount less the lines of the history, and
+		// less what comes in its own entries for receivable, payable and inventory
+		// accounts.
+		"its trial balance amount less the lines of the history",
+		"also less the open items and the opening stock that come in their own entries",
 	} {
 		if !strings.Contains(desc, want) {
 			t.Errorf("history description %q does not contain %q", desc, want)

@@ -23,15 +23,15 @@ var cutoverInputSchema = map[string]any{
 		"date": map[string]any{"type": "string", "description": "the starting date, YYYY-MM-DD: the day after the last day of the QuickBooks books", "pattern": `^\d{4}-\d{2}-\d{2}$`},
 		"files": map[string]any{
 			"type":                 "object",
-			"description":          "the path of the export of each kind; a relative path is relative to the working directory. The kinds history, inventory-history, open-invoices and unpaid-bills are the reports of a full history: their rows are skipped without `history: true`",
+			"description":          "the path of the export of each kind; a relative path is relative to the working directory. A value is a string, or a list of strings for the kind history (a Journal in more than one file; at most 12 files). The kind " + api.KindListsName + " is the one IIF file of the QuickBooks Desktop lists (" + api.KindListsExport + "). The kinds history, inventory-history, open-invoices and unpaid-bills are the reports of a full history: their rows are skipped without `history: true`",
 			"propertyNames":        map[string]any{"enum": cutoverKindList()},
-			"additionalProperties": map[string]any{"type": "string"},
+			"additionalProperties": map[string]any{"oneOf": []any{map[string]any{"type": "string"}, map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "maxItems": api.MaxJournalFiles}}},
 			"minProperties":        1,
 		},
 		"mappings": map[string]any{
 			"type":          "object",
-			"description":   "for a kind of `files`, the heading of the column of each field id (`inspect` lists the fields); a field it does not name keeps the suggested column; \"\" maps no column",
-			"propertyNames": map[string]any{"enum": cutoverKindList()},
+			"description":   "for a kind of `files` other than lists (a lists file has no columns to map), the heading of the column of each field id (`inspect` lists the fields); a field it does not name keeps the suggested column; \"\" maps no column. For the kind history, the mapping applies to each of its files, by heading name",
+			"propertyNames": map[string]any{"enum": mappingKindList()},
 			"additionalProperties": map[string]any{
 				"type":                 "object",
 				"additionalProperties": map[string]any{"type": "string"},
@@ -44,7 +44,8 @@ var cutoverInputSchema = map[string]any{
 			"additionalProperties": map[string]any{"enum": api.DateFormats},
 		},
 		"income_and_expenses": map[string]any{"type": "boolean", "description": "import the income and expenses of the trial balance as one entry; with `history: true`, it counts only when the history starts later in the fiscal year: it then brings the income and expenses before the history start. True when not named"},
-		"history":             map[string]any{"type": "boolean", "description": "the mode full-history: import each QuickBooks transaction dated on or before the starting date as a posted journal entry, the stock moves as inventory adjustments, and each open invoice and unpaid bill as a document. It needs the file of the kind history (the Journal report, All Dates). The plan then writes an opening balance entry dated the day before the history starts. The open balances of the customers and vendors and the opening stock of the items come in their own entries. Together with the opening balance entry, they are the trial balance less the transactions of the history. False when not named"},
+		"history":             map[string]any{"type": "boolean", "description": "the mode full-history: import each QuickBooks transaction from `history_start` through the starting date as a posted journal entry, the stock moves as inventory adjustments, and each open invoice and unpaid bill as a document. It needs the file or files of the kind history (the Journal report) and `history_start`. The plan writes one opening balance entry dated the day before the history starts: for each asset, liability and equity account, its trial balance amount less the lines of the history (for Accounts receivable, Accounts payable and the inventory accounts, also less the open items and the opening stock that come in their own entries). False when not named"},
+		"history_start":       map[string]any{"type": "string", "description": "the first day of the history, YYYY-MM-DD: needed with `history: true`, and on or before `date`; not read without `history: true`", "pattern": `^\d{4}-\d{2}-\d{2}$`},
 	},
 	"required": []string{"date", "files"},
 }
@@ -135,28 +136,27 @@ func buildPlan(ctx context.Context, c *client.Client, in cutoverInput) (api.Plan
 	req := api.PlanRequest{Date: in.Date, Files: []api.PlanFile{}, IncomeAndExpenses: in.incomeAndExpenses(), History: in.History, HistoryStart: in.HistoryStart}
 	parts := []client.FilePart{}
 	for _, kind := range importKinds() {
-		path, has := in.Files[kind.ID]
-		if !has {
-			continue
+		paths := in.Files[kind.ID]
+		for i, path := range paths {
+			answer, err := inspectFile(ctx, c, path, kind.ID)
+			if err != nil {
+				return api.PlanResponse{}, err
+			}
+			if answer.Refused || answer.Kind == "" {
+				return api.PlanResponse{}, usagef("%s: %s", path, answer.Problem)
+			}
+			mapping, err := columnMapping(kind.ID, path, in.Mappings[kind.ID], answer)
+			if err != nil {
+				return api.PlanResponse{}, err
+			}
+			format, named := in.DateFormat[kind.ID]
+			if !named {
+				format = answer.DateFormat
+			}
+			part := partName(kind.ID, i, len(paths))
+			req.Files = append(req.Files, api.PlanFile{Kind: kind.ID, Part: part, Mapping: mapping, DateFormat: format})
+			parts = append(parts, client.FilePart{Field: part, Name: filepath.Base(path), Path: path})
 		}
-		answer, err := inspectFile(ctx, c, path, kind.ID)
-		if err != nil {
-			return api.PlanResponse{}, err
-		}
-		if answer.Refused || answer.Kind == "" {
-			return api.PlanResponse{}, usagef("%s: %s", path, answer.Problem)
-		}
-		mapping, err := columnMapping(kind.ID, path, in.Mappings[kind.ID], answer)
-		if err != nil {
-			return api.PlanResponse{}, err
-		}
-		format, named := in.DateFormat[kind.ID]
-		if !named {
-			format = answer.DateFormat
-		}
-		part := "file_" + kind.ID
-		req.Files = append(req.Files, api.PlanFile{Kind: kind.ID, Part: part, Mapping: mapping, DateFormat: format})
-		parts = append(parts, client.FilePart{Field: part, Name: filepath.Base(path), Path: path})
 	}
 	snapshot, err := loadSnapshot(ctx, c, in.Date, in.HistoryStart, in.History)
 	if err != nil {
@@ -164,6 +164,15 @@ func buildPlan(ctx context.Context, c *client.Client, in cutoverInput) (api.Plan
 	}
 	req.Snapshot = snapshot
 	return client.PostMultipart[api.PlanResponse](ctx, c, api.PlanPath, "request", req, parts, nil)
+}
+
+// partName is the multipart name of the file at index i of the count files of
+// a kind: "file_<kind>" for one file, "file_<kind>_<n>" (n from 1) for more.
+func partName(kind string, i, count int) string {
+	if count == 1 {
+		return "file_" + kind
+	}
+	return "file_" + kind + "_" + strconv.Itoa(i+1)
 }
 
 // planDoc is the plan without its writes: what `cutover plan --json` prints.

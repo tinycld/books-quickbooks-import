@@ -326,12 +326,12 @@ func TestSnapshotFindsTheIncomeEntryByTheOpeningDayOfAHistory(t *testing.T) {
 			t.Errorf("income_expenses_entry = %v, want false", snapshot["income_expenses_entry"])
 		}
 	})
-	t.Run("a history with no history start matches no entry", func(t *testing.T) {
+	t.Run("a history matches no entry that is not of its opening day", func(t *testing.T) {
 		for _, memoDay := range []string{"", "2026-02-28"} {
 			f, doc := planFake(t)
 			doc["date"] = "2026-11-30"
 			doc["history"] = true
-			doc["history_start"] = ""
+			doc["history_start"] = "2026-11-30"
 			f.rows["books_journal_entries"] = []map[string]any{
 				{"id": "entryincome0008", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": fakeIncomeMemoPrefix + memoDay},
 				{"id": "entryincome0007", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": ""},

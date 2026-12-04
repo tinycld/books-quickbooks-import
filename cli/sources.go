@@ -28,13 +28,17 @@ type sourcesDoc struct {
 // its source here, so `sources` and the import commands cannot disagree.
 var sources = []source{
 	{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: acceptedFormats(), Modes: []string{"cutover", "full-history"}},
+	{ID: api.SourceDesktop, Name: "QuickBooks Desktop", Formats: append([]string{"iif"}, acceptedFormats()...), Modes: []string{"cutover", "full-history"}},
 }
 
 // acceptedFormats are the extensions of QuickBooks Online
 // (api.OnlineExtensions, ".csv,.xlsx,.xls") without their dots.
-func acceptedFormats() []string {
+func acceptedFormats() []string { return formatsOf(api.OnlineExtensions) }
+
+// formatsOf is a comma-separated list of extensions without their dots.
+func formatsOf(extensions string) []string {
 	formats := []string{}
-	for _, extension := range strings.Split(api.OnlineExtensions, ",") {
+	for _, extension := range strings.Split(extensions, ",") {
 		formats = append(formats, strings.TrimPrefix(strings.TrimSpace(extension), "."))
 	}
 	return formats
