@@ -138,7 +138,9 @@ func planBalances(r *run) {
 	for _, part := range []*entryPart{opening, income} {
 		switch {
 		case part.skip != "":
-			setRows(part.rows, api.StatusSkipped, part.skip, "")
+			// A row that is Skipped for itself (no balance) keeps its reason:
+			// the entry would not hold it either.
+			setRows(notSkipped(part.rows), api.StatusSkipped, part.skip, "")
 		case part.existingDraft != "":
 			// An Error or Skipped row keeps its status: the earlier run wrote
 			// only the Ready rows.
@@ -185,6 +187,17 @@ func readyRows(rows []*balanceRow) []*balanceRow {
 	return ready
 }
 
+// notSkipped is the rows of rows that are not Skipped, in file order.
+func notSkipped(rows []*balanceRow) []*balanceRow {
+	var out []*balanceRow
+	for _, b := range rows {
+		if b.status != api.StatusSkipped {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
 func contains(parts []*entryPart, part *entryPart) bool {
 	for _, p := range parts {
 		if p == part {
@@ -217,7 +230,7 @@ func readBalanceRow(r *run, s sheet, b *balanceRow, byAccount firstRows) {
 		fail(msgNoName)
 		return
 	}
-	account, problem := r.namedAccount(b.name, b.name)
+	account, problem := r.findReportAccount(b.name)
 	if problem != "" {
 		fail(problem)
 		return

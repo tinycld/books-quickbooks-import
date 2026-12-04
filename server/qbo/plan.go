@@ -50,6 +50,8 @@ const maxNameLength = 200
 const (
 	noteOpenBalances     = "Open balances of customers and vendors are not imported: Accounts receivable and Accounts payable come in as one total each."
 	noteNoValuation      = "No Inventory Valuation Summary: opening values are quantity times purchase cost."
+	noteDesktopNoDayF    = "The Inventory Valuation Summary of QuickBooks Desktop names no day: the import takes it as of %s."
+	noteListsStockF      = "No Inventory Valuation Summary: opening stock is the quantity and the value on %s, the day of the lists export."
 	noteCostingLockF     = "Importing inventory locks the costing method (%s)."
 	noteOpeningExistsF   = "Opening balances exist in Books (as of %s). The import leaves them."
 	noteInventoryDiffF   = "%s: the trial balance has %s, the items have %s, the difference is %s."
@@ -63,13 +65,27 @@ const (
 var noteOrder = []func(note string) bool{
 	startsWith(openingExistsStarter),
 	startsWith(strings.SplitN(noteCostingLockF, "(", 2)[0]),
-	startsWith(noteNoValuation),
+	// The notes of where the opening stock comes from.
+	startsWith(noteNoValuation, formatStart(noteDesktopNoDayF), formatStart(noteListsStockF)),
 	func(note string) bool { return strings.Contains(note, inventoryDiffMarker) },
 	startsWith(noteOpenBalances),
 }
 
-func startsWith(start string) func(string) bool {
-	return func(note string) bool { return strings.HasPrefix(note, start) }
+// startsWith matches a note that starts with one of the starts.
+func startsWith(starts ...string) func(string) bool {
+	return func(note string) bool {
+		for _, start := range starts {
+			if strings.HasPrefix(note, start) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// formatStart is the text of a note format before its first verb.
+func formatStart(format string) string {
+	return strings.SplitN(format, "%", 2)[0]
 }
 
 // runTotalOrder is the order of PlanResponse.RunTotals: the order Import
