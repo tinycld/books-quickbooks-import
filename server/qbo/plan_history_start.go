@@ -178,11 +178,15 @@ func planHistoryOpening(r *run) {
 			r.addRow(api.KindBalances, rowOf(b.row, b.name, detailOf(b), b.status, b.reason))
 		}
 	}()
-	for _, problem := range []string{r.dateProblem(s.table.AsOf), r.unreadProblem, r.balancesProblem} {
+	for _, problem := range []string{r.dateProblem(s.table.AsOf), r.unreadProblem} {
 		if problem != "" {
 			setRows(rows, api.StatusError, problem, "")
 			return
 		}
+	}
+	if r.balancesProblem != "" {
+		r.failBalances(rows)
+		return
 	}
 	if r.foreignOpening() {
 		setRows(rows, api.StatusError, msgHistoryForeignOpening, "")
@@ -385,6 +389,14 @@ func (r *run) earlyDocsFailed(fy1 string) bool {
 // less the period, as deriveRow sets a balance sheet row. In case c the
 // history brings the balance.
 func (r *run) deriveIncome(b *balanceRow, period int64, fiscal int) {
+	r.judgeIncome(b, period, fiscal)
+	if fiscal == incomeAfterFiscalStart && b.amount != 0 {
+		r.hasIncomeExpenses = true
+	}
+}
+
+// judgeIncome is deriveIncome with no effect on the run.
+func (r *run) judgeIncome(b *balanceRow, period int64, fiscal int) {
 	switch fiscal {
 	case incomeAtFiscalStart:
 		if period != b.amount {
@@ -394,9 +406,6 @@ func (r *run) deriveIncome(b *balanceRow, period int64, fiscal int) {
 		b.status, b.reason = api.StatusSkipped, reasonHistoryBalance
 	case incomeAfterFiscalStart:
 		r.deriveRow(b, period, 0)
-		if b.amount != 0 {
-			r.hasIncomeExpenses = true
-		}
 	default:
 		b.status, b.reason = api.StatusSkipped, reasonHistoryBalance
 	}

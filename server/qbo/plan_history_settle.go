@@ -89,10 +89,16 @@ func matchHistorySettles(r *run) *historySettle {
 // line. Nothing pairs with an entry that has no line, nor with a stored draft
 // (addStored offers no line of a draft, ruling 59). A line of the party that
 // settles, or that pays or credits (a credit of A/R, a debit of A/P), holds
-// its transaction; spread makes it an Error, as for a stored draft.
+// its transaction; spread makes it an Error, as for a stored draft. A party
+// of a side with no party entries (partyOpening.held) holds the same lines:
+// they take the side's Error, as there is no entry to link.
 func (h *historySettle) holdForParties(r *run) {
 	failed := map[string]*partyOpening{}
 	for _, p := range r.partyOpenings {
+		if p.held != "" {
+			failed[p.side.accountType+"/"+p.partyID] = p
+			continue
+		}
 		e := p.entry
 		if e == nil || e.status != api.StatusError || e.afterOpening {
 			continue
@@ -115,7 +121,11 @@ func (h *historySettle) holdForParties(r *run) {
 			continue
 		}
 		pays := line.debit == (p.side == unpaidBillsSide)
-		if pays || settles[i] {
+		switch {
+		case !pays && !settles[i]:
+		case p.held != "":
+			h.at[i].entry.failPending(p.held)
+		default:
 			h.links = append(h.links, historyPair{settler: h.at[i].entry, target: p.entry})
 		}
 	}

@@ -645,21 +645,15 @@ func TestPartyOpening_EarlyRowWithoutEntry(t *testing.T) {
 func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	const start, fy1 = "2026-03-01", "2026-01-01"
 	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
-	// balances has Accounts receivable at the sum of the A/R Aging Detail with
-	// the extra rows (spec 5.4.2): 350.00 and each extra Open balance that is
-	// an amount.
-	balances := func(sales string, extra ...[8]string) File {
-		receivable := int64(35000)
-		for _, row := range extra {
-			if cents, ok := ParseCents(row[7]); ok {
-				receivable += cents
-			}
-		}
+	// Each case gives Accounts receivable at the sum of its A/R Aging Detail
+	// (spec 5.4.2): 350.00 for the two rows, and with an extra row its Open
+	// balance when that is an amount.
+	balances := func(sales, receivable string) File {
 		return testBalancesFile(t, testOpeningAsOf,
-			[3]string{"QBO case Checking", "300.00", ""},                // row 6
-			[3]string{"QBO case Sales", "", sales},                      // row 7
-			[3]string{"QBO case Receivable", centsText(receivable), ""}, // row 8
-			[3]string{"QBO case Payable", "", "120.00"},                 // row 9
+			[3]string{"QBO case Checking", "300.00", ""},     // row 6
+			[3]string{"QBO case Sales", "", sales},           // row 7
+			[3]string{"QBO case Receivable", receivable, ""}, // row 8
+			[3]string{"QBO case Payable", "", "120.00"},      // row 9
 		)
 	}
 	invoices := func(extra ...[8]string) File {
@@ -671,13 +665,13 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	}
 	bills := testUnpaidBills(t, testOpeningAsOf,
 		[9]string{"", "11/01/2025", "Bill", "B-1", "V", "", "", "120.00", "120.00"}) // row 6: before FY1
-	plan := func(start string, month int, income bool, snap api.Snapshot, sales string, extra ...[8]string) api.PlanResponse {
+	plan := func(start string, month int, income bool, snap api.Snapshot, sales, receivable string, extra ...[8]string) api.PlanResponse {
 		t.Helper()
-		return testPlanFiscal(t, start, month, income, snap, journal, balances(sales, extra...), invoices(extra...), bills)
+		return testPlanFiscal(t, start, month, income, snap, journal, balances(sales, receivable), invoices(extra...), bills)
 	}
 	// planAfter plans with the switch on, on the Books of the plan first, with
 	// ids of its own.
-	planAfter := func(first api.PlanResponse, extra ...[8]string) api.PlanResponse {
+	planAfter := func(first api.PlanResponse, receivable string, extra ...[8]string) api.PlanResponse {
 		t.Helper()
 		n := 0
 		newID := func() string {
@@ -685,7 +679,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 			return fmt.Sprintf("nx%013d", n)
 		}
 		snap := testEarlySnapshotAfter(t, testPartySnapshot(), first)
-		return testPlanFiscalIDs(t, newID, start, 1, true, snap, journal, balances("900.00", extra...), invoices(extra...), bills)
+		return testPlanFiscalIDs(t, newID, start, 1, true, snap, journal, balances("900.00", receivable), invoices(extra...), bills)
 	}
 	detail := "1 invoices and bills dated before " + fy1 + ", the first day of the fiscal year."
 	clearingNames := []string{api.ClearingInvoicesName, api.ClearingBillsName}
@@ -707,7 +701,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 		}
 	}
 
-	resp := plan(start, 1, true, testPartySnapshot(), "900.00")
+	resp := plan(start, 1, true, testPartySnapshot(), "900.00", "350.00")
 	resp0 := resp
 	invClear, billClear := testClearingID(t, resp, api.ClearingInvoicesName), testClearingID(t, resp, api.ClearingBillsName)
 	if invClear == "" || billClear == "" {
@@ -760,7 +754,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	}
 
 	// (1) No income or expense amount: the entry still is written.
-	resp = plan(start, 1, true, testPartySnapshot(), "300.00")
+	resp = plan(start, 1, true, testPartySnapshot(), "300.00", "350.00")
 	if got, want := testIncomeNets(t, resp), map[string]int64{invClear: -30000, billClear: 12000, testOBE: 18000}; !reflect.DeepEqual(got, want) {
 		t.Errorf("(1) income lines %v, want %v", got, want)
 	}
@@ -769,7 +763,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	}
 
 	// (2) The switch off.
-	resp = plan(start, 1, false, testPartySnapshot(), "900.00")
+	resp = plan(start, 1, false, testPartySnapshot(), "900.00", "350.00")
 	if n := testGroupsOf(resp, api.KindIncomeExpenses); n != 0 {
 		t.Errorf("(2) %d groups of the kind income-expenses, want 0", n)
 	}
@@ -779,7 +773,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	snap := testPartySnapshot()
 	snap.IncomeExpensesEntry = true
 	snap.IncomeExpensesID, snap.IncomeExpensesStatus = "snapincome00001", "posted"
-	resp = plan(start, 1, true, snap, "900.00")
+	resp = plan(start, 1, true, snap, "900.00", "350.00")
 	if n := testGroupsOf(resp, api.KindIncomeExpenses); n != 0 {
 		t.Errorf("(3) %d groups of the kind income-expenses, want 0", n)
 	}
@@ -790,7 +784,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 		start string
 		month int
 	}{{"2026-01-01", 1}, {start, 7}} {
-		resp = plan(c.start, c.month, true, testPartySnapshot(), "900.00")
+		resp = plan(c.start, c.month, true, testPartySnapshot(), "900.00", "350.00")
 		if n := testGroupsOf(resp, api.KindIncomeExpenses); n != 0 {
 			t.Errorf("(4) %s, month %d: %d groups of the kind income-expenses, want 0", c.start, c.month, n)
 		}
@@ -814,7 +808,8 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	// expenses entry is not written: written now, it would never get the
 	// clearing line of row 6 once the user corrects the file.
 	bad := [8]string{"", "01/20/2026", "Invoice", "903", "A", "", "", "abc"}
-	first := plan(start, 1, true, testPartySnapshot(), "900.00", bad)
+	// The cell abc counts 0 in the report's sum.
+	first := plan(start, 1, true, testPartySnapshot(), "900.00", "350.00", bad)
 	if n := testGroupsOf(first, api.KindIncomeExpenses); n != 0 {
 		t.Errorf("(5) %d groups of the kind income-expenses, want 0", n)
 	}
@@ -845,7 +840,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	// entry stays held. The bill is Skipped `already exists`.
 	fixed := bad
 	fixed[7] = "40.00"
-	second := planAfter(first, fixed)
+	second := planAfter(first, "390.00", fixed)
 	testWantRow(t, second, rowPartyOpening+" · A", api.StatusError, msgPartyAfterOpening)
 	if _, ok := testPartyEntries(t, second)["ar-"+testPartyA]; ok {
 		t.Error("(5) the second run: the entry of A is written")
@@ -861,7 +856,7 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	testStatus(t, testKind(t, second, api.KindUnpaidBills), 6, api.StatusSkipped, reasonExists)
 
 	// (6) The run after a run that wrote the entry writes nothing again.
-	again := planAfter(resp0)
+	again := planAfter(resp0, "350.00")
 	if again.ReadyTotal != 0 || len(again.Writes) != 0 {
 		t.Errorf("(6) ReadyTotal %d, %d write groups; want 0 and none: %+v", again.ReadyTotal, len(again.Writes), again.Writes)
 	}
@@ -869,9 +864,9 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 
 	// (7) The switch off, then on: the documents of the first run are Skipped
 	// `already exists` and still count in the lines of the entry.
-	off := plan(start, 1, false, testPartySnapshot(), "900.00")
+	off := plan(start, 1, false, testPartySnapshot(), "900.00", "350.00")
 	invClear, billClear = testClearingID(t, off, api.ClearingInvoicesName), testClearingID(t, off, api.ClearingBillsName)
-	on := planAfter(off)
+	on := planAfter(off, "350.00")
 	if got, want := testIncomeNets(t, on), map[string]int64{"snapsales000001": -60000, invClear: -30000, billClear: 12000, testOBE: 78000}; !reflect.DeepEqual(got, want) {
 		t.Errorf("(7) income lines %v, want %v", got, want)
 	}
@@ -883,14 +878,15 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	// start yet: once the user corrects it, it is one. Its party is not found
 	// and it is dated before FY1, or its date is not read: the entry is held.
 	for _, c := range []struct {
-		label  string
-		row    [8]string
-		reason string
+		label      string
+		row        [8]string
+		reason     string
+		receivable string
 	}{
-		{"party not found", [8]string{"", "12/20/2025", "Invoice", "904", "Nobody", "", "", "10.00"}, fmt.Sprintf(msgNoCustomerF, "Nobody")},
-		{"date not read", [8]string{"", "13/45/2025", "Invoice", "905", "A", "", "", "10.00"}, fmt.Sprintf(msgStockDateF, "13/45/2025", "M/D/YYYY")},
+		{"party not found", [8]string{"", "12/20/2025", "Invoice", "904", "Nobody", "", "", "10.00"}, fmt.Sprintf(msgNoCustomerF, "Nobody"), "360.00"},
+		{"date not read", [8]string{"", "13/45/2025", "Invoice", "905", "A", "", "", "10.00"}, fmt.Sprintf(msgStockDateF, "13/45/2025", "M/D/YYYY"), "360.00"},
 	} {
-		resp = plan(start, 1, true, testPartySnapshot(), "900.00", c.row)
+		resp = plan(start, 1, true, testPartySnapshot(), "900.00", c.receivable, c.row)
 		testStatus(t, testKind(t, resp, api.KindOpenInvoices), 8, api.StatusError, c.reason)
 		if n := testGroupsOf(resp, api.KindIncomeExpenses); n != 0 {
 			t.Errorf("(8) %s: %d groups of the kind income-expenses, want 0", c.label, n)

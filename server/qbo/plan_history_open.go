@@ -207,6 +207,20 @@ func matchHistoryOpen(r *run) *historyOpen {
 	return h
 }
 
+// sideProblem is the Error of every row of the side's file: the as-of Error,
+// else the sum problem (spec 5.4.2); "" for none, and without the file. Such
+// a side has no party entries and moves nothing to its clearing account.
+func (r *run) sideProblem(side *openSide) string {
+	s, ok := r.sheets[side.kind]
+	if !ok {
+		return ""
+	}
+	if problem := r.asOfProblem(s.table.AsOf); problem != "" {
+		return problem
+	}
+	return r.sumProblems[side.kind]
+}
+
 // matchesBlock is true for a row whose transaction is a Journal transaction
 // of its key: a document row that is not Skipped, with a date, not before the
 // history start.
@@ -559,8 +573,9 @@ func (h *historyOpen) finish(r *run) {
 		// Only a document row moves an amount to the clearing account. A row
 		// before the history start that is an Error makes its party entry an
 		// Error too (spread), or its side has no party entries, so neither side
-		// of its clearing amount is written.
-		failed[o.side] = failed[o.side] || (o.document && o.status == api.StatusError && !r.beforeStart(o))
+		// of its clearing amount is written. A side with a sideProblem splits no
+		// transaction and has no party entries: nothing moves there.
+		failed[o.side] = failed[o.side] || (o.document && o.status == api.StatusError && !r.beforeStart(o) && r.sideProblem(o.side) == "")
 		details := o.details
 		if o.status == api.StatusReady {
 			details = append([]string{fmt.Sprintf(detailOpenF, o.day, centsText(o.open))}, details...)

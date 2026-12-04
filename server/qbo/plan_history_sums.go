@@ -52,6 +52,53 @@ func checkReportSums(r *run) {
 	}
 }
 
+// failBalances makes each Trial Balance row the Error r.balancesProblem, but a
+// row with an Error of its own keeps it: the user corrects it in the row, and
+// the balances Error would hide it. A row of an inactive account has its own
+// Error only when deriveOpening would give it one (its line is not 0); the
+// row's other read Error is the cutover's, so it is judged here as there.
+func (r *run) failBalances(rows []*balanceRow) {
+	fiscal := r.fiscalCase()
+	sums := r.periodSums()
+	var before int64
+	if fiscal == incomeBeforeFiscalStart {
+		before = r.incomeBefore(r.fiscalYearOne())
+	}
+	// retained gives N to the row that deriveOpening gives it to.
+	retained := false
+	for _, b := range rows {
+		if b.status == api.StatusError && !b.hasInactive {
+			continue
+		}
+		var n int64
+		if b.found && !b.incomeExpenses && b.account.detail == detailRetainedEarnings && !retained {
+			retained, n = true, before
+		}
+		if b.hasInactive && r.inactiveError(b, sums[b.account.id], n, fiscal) {
+			continue
+		}
+		b.status, b.reason = api.StatusError, r.balancesProblem
+	}
+}
+
+// inactiveError gives a row of an inactive account the Error that
+// deriveOpening would give it, and answers whether there is one. The run does
+// not change.
+func (r *run) inactiveError(b *balanceRow, period, retained int64, fiscal int) bool {
+	c := *b
+	c.amount = c.inactiveAmount
+	if c.incomeExpenses {
+		r.judgeIncome(&c, period, fiscal)
+	} else {
+		r.deriveRow(&c, period, retained)
+	}
+	if c.status != api.StatusError {
+		return false
+	}
+	b.status, b.reason, b.detail = c.status, c.reason, c.detail
+	return true
+}
+
 // openSum is the sum of the Open balance of every row of the side's file:
 // every type, any sign, any date. A cell that is no amount counts 0.
 func (r *run) openSum(side *openSide) int64 {

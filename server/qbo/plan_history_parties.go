@@ -45,6 +45,17 @@ type partyOpening struct {
 	badRow int
 	// hasAccount is true once account is the party's first period line's.
 	hasAccount bool
+	// held is the Error of the party's side when the side has no party
+	// entries (sideProblem) and the party would have one: its paying and
+	// settling transactions wait with it (holdForParties).
+	held string
+}
+
+// needsEntry is true for a party with an entry (spec 10.4): an opening that is
+// not 0, an open sum that is not known, or documents before the history start,
+// whose transaction is that entry even at opening 0 (10.4.4).
+func (p *partyOpening) needsEntry() bool {
+	return p.opening != 0 || p.badRow != 0 || len(p.rows) > 0
 }
 
 // planPartyOpenings makes the entry of each party whose opening is not 0 or
@@ -64,22 +75,23 @@ func planPartyOpenings(r *run) {
 		return
 	}
 	for _, side := range openSides {
-		s, ok := r.sheets[side.kind]
-		if !ok {
+		if _, ok := r.sheets[side.kind]; !ok {
 			continue
 		}
-		// A side whose report does not add to the Trial Balance has no party
-		// entries (spec 5.4.2): their sums would be wrong with no sign.
-		if r.asOfProblem(s.table.AsOf) != "" || r.sumProblems[side.kind] != "" {
-			continue
-		}
+		// A side whose report is not as of the Starting date, or does not add
+		// to the Trial Balance, has no party entries (spec 5.4.2): their sums
+		// would be wrong with no sign. A party that would have one is held:
+		// once the user corrects the file, its entry's line is the oldest of
+		// the party.
+		problem := r.sideProblem(side)
 		for _, p := range r.sideOpenings(side) {
-			// A party with documents before the history start has an entry
-			// even at opening 0: their transaction is that entry (spec 10.4.4).
-			if p.opening == 0 && p.badRow == 0 && len(p.rows) == 0 {
-				continue
+			switch {
+			case !p.needsEntry():
+			case problem != "":
+				p.held = problem
+			default:
+				r.addPartyEntry(p)
 			}
-			r.addPartyEntry(p)
 		}
 	}
 }

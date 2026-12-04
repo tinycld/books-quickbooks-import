@@ -2,6 +2,7 @@ package qbo
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -38,14 +39,34 @@ func testNoSumError(t *testing.T, label string, resp api.PlanResponse) {
 }
 
 // testSumsJournal is the period of the sum cases: an invoice of A of 700.00,
-// a deposit with no open row, and a bill of V of 90.00.
-func testSumsJournal(t *testing.T) File {
+// a deposit with no open row, and a bill of V of 90.00, then the blocks
+// given.
+func testSumsJournal(t *testing.T, extra ...[][9]string) File {
 	t.Helper()
-	return testJournal(t, testBlocks(
+	blocks := append([][][9]string{
 		testInvoiceTxn("1", "04/01/2026", "1001", "A", "700.00"),
 		testMoveBlock("2", "04/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "10.00"),
 		testOpenBlock("3", "05/01/2026", "Bill", "B1", "V", "90.00"),
-	)...)
+	}, extra...)
+	return testJournal(t, testBlocks(blocks...)...)
+}
+
+// testSumsPayment is a payment of A in the period of 41.95 on its invoice 900
+// of 100.00, dated before the history start, which stays open at 58.05. It
+// comes before invoice 1001, so no line of the period is its target.
+func testSumsPayment() [][9]string {
+	return testPaymentTxn("4", "03/15/2026", "", "A", "41.95")
+}
+
+const testSumPaymentName = "Payment · A"
+
+// testNoClearingNote fails when the plan has the clearing note of the A/R
+// side: nothing of that side moves to its clearing account.
+func testNoClearingNote(t *testing.T, label string, resp api.PlanResponse) {
+	t.Helper()
+	if got := testHasNote(resp, fmt.Sprintf(noteClearingBalanceF, api.KindOpenInvoicesName, api.ClearingInvoicesName)); got != 0 {
+		t.Errorf("%s: %d clearing notes of the A/R side, want none", label, got)
+	}
 }
 
 // testSumsInvoices is the A/R Aging Detail of the sum cases: the invoice of
@@ -105,6 +126,7 @@ func TestReportSums_Differs(t *testing.T) {
 		t.Errorf("%d invoices, want none", got)
 	}
 	testWantRow(t, resp, testSumDepositName, api.StatusReady, "")
+	testNoClearingNote(t, "a sum side", resp)
 	// The A/P side agrees: 90.00 and 90.00 credit.
 	b := testKind(t, resp, api.KindUnpaidBills)
 	testStatus(t, b, 6, api.StatusReady, "")
@@ -194,9 +216,17 @@ func TestReportSums_WhatCounts(t *testing.T) {
 }
 
 func TestReportSums_SecondRunBringsThemTogether(t *testing.T) {
-	first := testPlanSums(t, testSumsJournal(t), testSumsInvoices(t), testSumsBills(t), testSumsBalances(t, "0.00"))
+	want := testSumText("A/R Aging Detail", "758.05", "0.00", "Accounts receivable")
+	journal := testSumsJournal(t, testSumsPayment())
+	first := testPlanSums(t, journal, testSumsInvoices(t), testSumsBills(t), testSumsBalances(t, "0.00"))
 	if _, ok := testEntriesByID(t, first)["1"]; ok {
 		t.Fatal("the first run writes the invoice's transaction")
+	}
+	// The payment of A would settle the line of A's party entry once the
+	// report is corrected (history spec 13): it waits for it.
+	testWantRow(t, first, testSumPaymentName, api.StatusError, want)
+	if _, ok := testEntriesByID(t, first)["4"]; ok {
+		t.Fatal("the first run writes the payment of A")
 	}
 	n := 0
 	newID := func() string {
@@ -207,13 +237,39 @@ func TestReportSums_SecondRunBringsThemTogether(t *testing.T) {
 	if snap.OpeningBalanceID != "" {
 		t.Fatalf("the first run writes an opening balance entry %s", snap.OpeningBalanceID)
 	}
+	// The corrected Trial Balance: Accounts receivable at the report's sum,
+	// and Checking 100.00 above the period's 51.95, so the opening balance
+	// entry has a line.
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Receivable", "758.05", ""}, // row 6
+		[3]string{"QBO case Checking", "151.95", ""},   // row 7
+		[3]string{"QBO case Sales", "", "710.00"},      // row 8
+		[3]string{"QBO case Van:Fuel", "90.00", ""},    // row 9
+		[3]string{"QBO case Payable", "", "90.00"},     // row 10
+	)
 	resp := testPlanFiscalIDs(t, newID, testPartiesStart, 3, true, snap,
-		testSumsJournal(t), testSumsInvoices(t), testSumsBills(t), testSumsBalances(t, "758.05"))
+		journal, testSumsInvoices(t), testSumsBills(t), balances)
 	testNoSumError(t, "the second run", resp)
 	testWantRow(t, resp, testSumInvoiceName, api.StatusReady, "")
-	e, ok := testEntriesByID(t, resp)["1"]
+	byID := testEntriesByID(t, resp)
+	e, ok := byID["1"]
 	if !ok || !strings.HasSuffix(e.entry["memo"].(string), historyTailText("1", historyFlagOpen)) {
 		t.Errorf("the invoice's transaction: %v (found %v), want the memo tail %q", e.entry, ok, historyTailText("1", historyFlagOpen))
+	}
+	// A's party entry: open 758.05 less the period's 658.05 is 100.00, of
+	// which 58.05 is the clearing line of invoice 900 and 41.95 the party
+	// line, which the payment settles.
+	party, payment := byID["ar-"+testPartyA].lines, byID["4"].lines
+	if len(party) != 3 || len(payment) != 2 {
+		t.Fatalf("lines: party %v, payment %v", party, payment)
+	}
+	testPartyLine(t, party[0], testReceivable, 4195, "customer", testPartyA)
+	testWantRow(t, resp, testSumPaymentName, api.StatusReady, "")
+	if payment[1]["settles"] == nil || payment[1]["settles"] != party[0]["id"] {
+		t.Errorf("the payment's A/R line settles %v, want the party line %v", payment[1]["settles"], party[0]["id"])
+	}
+	if got, want := testOpeningNetsOn(t, resp, testPartiesDay), map[string]int64{testChecking: 10000, testOBE: -10000}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the opening balance entry %v, want %v", got, want)
 	}
 	k := testKind(t, resp, api.KindOpenInvoices)
 	testStatus(t, k, 6, api.StatusReady, "")
@@ -263,6 +319,56 @@ func TestReportSums_NoCheck(t *testing.T) {
 	resp = testPlanSums(t, testSumsJournal(t), testSumsInvoices(t), testSumsBills(t), balances)
 	testNoSumError(t, "a row Nope", resp)
 	testStatus(t, testKind(t, resp, api.KindBalances), 7, api.StatusError, "No account named Nope.")
+}
+
+// A side with the as-of Error has no party entries either (Task 15 rule 1):
+// a payment of a party with documents before the history start waits for
+// the corrected file, as on a side with a sum problem. A party with no
+// opening and no such rows has no entry to wait for.
+func TestReportSums_AsOfHoldsThePayments(t *testing.T) {
+	journal := testSumsJournal(t, testSumsPayment(),
+		testInvoiceTxn("5", "07/01/2026", "2001", "B", "50.00"),
+		testPaymentTxn("6", "07/15/2026", "", "B", "50.00"))
+	other := testOpenInvoices(t, "November 29, 2026",
+		[8]string{"", "04/01/2026", "Invoice", "1001", "A", "", "", "700.00"}, // row 6
+		[8]string{"", "02/01/2026", "Invoice", "900", "A", "", "", "58.05"},   // row 7
+	)
+	resp := testPlanSums(t, journal, other, testSumsBills(t))
+	asOf := fmt.Sprintf(msgAsOfF, "2026-11-29", testOpeningDate)
+	testEveryRow(t, testKind(t, resp, api.KindOpenInvoices), api.StatusError, asOf)
+	testWantRow(t, resp, testSumPaymentName, api.StatusError, asOf)
+	byID := testEntriesByID(t, resp)
+	if _, ok := byID["4"]; ok {
+		t.Error("the payment of A is written")
+	}
+	testWantRow(t, resp, "Payment · B", api.StatusReady, "")
+	if _, ok := byID["6"]; !ok {
+		t.Error("the payment of B is not written")
+	}
+	testNoClearingNote(t, "an as-of side", resp)
+}
+
+// A Trial Balance row whose own Error shows once the entry is planned (an
+// inactive account whose line would not be 0) keeps it under the sum Error.
+func TestReportSums_InactiveRowKeepsItsError(t *testing.T) {
+	snap := testPartySnapshot()
+	snap.Accounts = append(snap.Accounts, api.SnapshotAccount{
+		ID: "snapoldbank0001", FullName: "QBO case Old Bank", Type: "bank", DetailType: "checking", Inactive: true,
+	})
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Receivable", "0.00", ""}, // row 6
+		[3]string{"QBO case Checking", "10.00", ""},  // row 7
+		[3]string{"QBO case Sales", "", "710.00"},    // row 8
+		[3]string{"QBO case Old Bank", "5.00", ""},   // row 9
+	)
+	resp := testPlanFiscal(t, testPartiesStart, 3, true, snap, testSumsJournal(t), testSumsInvoices(t), balances)
+	want := testSumText("A/R Aging Detail", "758.05", "0.00", "Accounts receivable")
+	k := testKind(t, resp, api.KindBalances)
+	for _, row := range []int{6, 7, 8} {
+		testStatus(t, k, row, api.StatusError, want)
+	}
+	testStatus(t, k, 9, api.StatusError, fmt.Sprintf(msgInactiveF, "QBO case Old Bank"))
+	testEveryRow(t, testKind(t, resp, api.KindOpenInvoices), api.StatusError, want)
 }
 
 func TestReportSums_BothSides(t *testing.T) {
