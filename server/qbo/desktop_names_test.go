@@ -330,6 +330,10 @@ func TestFindReportNames_Real(t *testing.T) {
 	if len(balances.Rows) != 121 || len(valuation.Rows) != 102 || len(orders.Rows) != 11 {
 		t.Fatalf("rows: %d, %d, %d; want 121, 102, 11", len(balances.Rows), len(valuation.Rows), len(orders.Rows))
 	}
+	accrual := readDesktopTable(t, "desktop-trial-balance.csv", "balances")
+	if len(accrual.Rows) != 122 {
+		t.Fatalf("accrual trial balance rows: %d, want 122", len(accrual.Rows))
+	}
 	withoutLast := func(group []string) []string {
 		if len(group) == 0 {
 			return nil
@@ -364,6 +368,11 @@ func TestFindReportNames_Real(t *testing.T) {
 		for _, row := range balances.Rows {
 			if _, problem := r.findReportAccount(row.Cells[0]); problem != "" {
 				t.Errorf("trial balance row %d %q: %s", row.Number, row.Cells[0], problem)
+			}
+		}
+		for _, row := range accrual.Rows {
+			if _, problem := r.findReportAccount(row.Cells[0]); problem != "" {
+				t.Errorf("accrual trial balance row %d %q: %s", row.Number, row.Cells[0], problem)
 			}
 		}
 		errorTexts := testErrorItemTexts(r)

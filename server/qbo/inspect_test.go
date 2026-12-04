@@ -51,6 +51,7 @@ var testDesktopFiles = []string{
 	"desktop-lists.iif", "desktop-trial-balance-cash.csv", "desktop-inventory-valuation.csv", "desktop-open-po.csv",
 	"desktop-inventory-valuation-detail.csv", "desktop-open-invoices.csv", "desktop-unpaid-bills.csv",
 	"desktop-ar-aging-detail.csv", "desktop-ap-aging-detail.csv", "desktop-trial-balance.csv",
+	"desktop-journal-2025.csv", "desktop-journal-2026.csv",
 }
 
 func fileBytes(t *testing.T, dir, name string) []byte {
