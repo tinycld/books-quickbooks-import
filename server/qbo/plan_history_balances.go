@@ -24,21 +24,21 @@ const (
 // give (spec 10.2.7): by account, the debit less the credit, a sum of 0
 // dropped. While they differ, the run would put the difference in Books by
 // the period's transactions. It is false while the balances rows have another
-// Error (ruling 102): no Trial Balance, a Trial Balance of another day, a
-// transaction of the period not read, a report sum or an early document
-// (balancesProblem, earlyDocsFailed), or no Opening Balance Equity account to
-// use. Those Errors hold the period's transactions already, and with them the
-// derived lines are no fair compare. It runs before settleHistory, so the
-// report sums are known; an early document is read as matchHistoryOpen left
-// it.
+// Error (ruling 102, as amended): no Trial Balance, a Trial Balance of another
+// day, a transaction of the period not read, a report sum or an early document
+// (balancesProblem, earlyDocsFailed). Those Errors hold the period's
+// transactions already, and with them the derived lines are no fair compare.
+// It runs before settleHistory, so the report sums are known; an early
+// document is read as matchHistoryOpen left it.
+//
+// A problem of the Opening Balance Equity account does not turn it off: with
+// Books' own entry the balances rows never get that Error (the part is Skipped
+// or its draft is posted), so nothing else would hold the period.
 func openingLinesDiffer(r *run) bool {
 	if !r.isOwnOpening(r.openingDay) || r.balancesProblem != "" || r.earlyDocsFailed(r.fiscalYearOne()) {
 		return false
 	}
-	obe, problem := r.openingBalanceEquity()
-	if problem != "" {
-		return false
-	}
+	obe, equity := r.guardEquity()
 	derived, ok := r.derivedOpeningLines(obe)
 	if !ok {
 		return false
@@ -47,13 +47,42 @@ func openingLinesDiffer(r *run) bool {
 	for _, line := range r.req.Snapshot.OpeningBalanceLines {
 		books[line.Account] += line.Debit - line.Credit
 	}
+	if obe.id == "" {
+		// No one account to key the equity line by: both entries balance, so
+		// the other lines decide.
+		delete(derived, "")
+		for id := range equity {
+			delete(derived, id)
+			delete(books, id)
+		}
+	}
 	return !sameNets(derived, books)
+}
+
+// guardEquity is the Opening Balance Equity account of the guard's compare:
+// the one account of the detail opening_balance_equity, inactive too (an
+// inactive account still holds the line that Books has). With none or many it
+// is no account, and equity holds the ids of the accounts of the detail.
+func (r *run) guardEquity() (accountRef, map[string]accountRef) {
+	equity := map[string]accountRef{}
+	for _, a := range r.accounts {
+		if a.detail == "opening_balance_equity" {
+			equity[a.id] = a
+		}
+	}
+	if len(equity) != 1 {
+		return accountRef{}, equity
+	}
+	for _, a := range equity {
+		return a, equity
+	}
+	return accountRef{}, equity
 }
 
 // derivedOpeningLines is the debit less the credit of each line of the
 // history's opening balance entry that the files give, by account id, worked
 // out with no write to the run (planHistoryOpening and planEntry write them).
-// The lines are those of buildLines, so they are less the opening stock of
+// The lines are those of entryLines, so they are less the opening stock of
 // the products (openingValues), and the rows are less the party entries that
 // Books holds (partyLessInBooks): this runs before partyOpeningLess fills
 // openingLess.
@@ -80,9 +109,11 @@ func (r *run) derivedOpeningLines(obe accountRef) (map[string]int64, bool) {
 			part.rows = append(part.rows, b)
 		}
 	}
-	// buildLines writes nothing to the run; its notes are for a written
-	// entry only.
-	_, built, _ := r.buildLines(part, obe)
+	// The lines that the write would give (entryLines, with its limits): with
+	// more lines than Books takes, or fewer than an entry needs, the files give
+	// no entry. entryLines changes only the copied rows; its notes are for a
+	// written entry only.
+	_, built, _ := r.entryLines(part, obe)
 	lines := map[string]int64{}
 	for _, line := range built {
 		lines[line.account] += line.amount

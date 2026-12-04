@@ -378,15 +378,82 @@ func TestHistoryOpening_GuardYieldsToTheSumError(t *testing.T) {
 	testNoOpeningEntry(t, resp)
 }
 
-// Without an Opening Balance Equity account the balances rows have that Error
-// (spec 10.2.2), so the guard is off: with no account for the equity line, the
-// derived lines are no fair compare.
-func TestHistoryOpening_GuardOffWithoutOBE(t *testing.T) {
-	other := []api.OpeningLine{{Account: testChecking, Debit: 70000}, {Account: testLoan, Credit: 40000}, {Account: testOwner, Credit: 20000}, {Account: testOBE, Credit: 10000}}
+// With Books' own entry, the balances rows never get the Error of the Opening
+// Balance Equity account (the part is Skipped or its draft is posted), so the
+// guard holds with an inactive account too: its line is keyed by the account of
+// the detail, inactive or not.
+func TestHistoryOpening_GuardWithInactiveOBE(t *testing.T) {
 	run3 := []File{testJournal(t, testBlocks(testGuardDeposit, testGuardReceipt)...), testGuardBalances(t, "400.00")}
-	for _, status := range []string{"posted", "draft"} {
-		snap := testGuardSnapshot(status, other)
-		snap.Accounts = testWithoutOBE(snap.Accounts)
-		testNoGuardError(t, testPlanOpening(t, snap, run3...))
+	other := []api.OpeningLine{{Account: testChecking, Debit: 70000}, {Account: testLoan, Credit: 40000}, {Account: testOBE, Credit: 30000}}
+	same := []api.OpeningLine{{Account: testChecking, Debit: 60000}, {Account: testLoan, Credit: 40000}, {Account: testOwner, Credit: 30000}, {Account: testOBE, Debit: 10000}}
+	inactive := func(status string, lines []api.OpeningLine) api.Snapshot {
+		snap := testGuardSnapshot(status, lines)
+		for i := range snap.Accounts {
+			if snap.Accounts[i].DetailType == "opening_balance_equity" {
+				snap.Accounts[i].Inactive = true
+			}
+		}
+		return snap
 	}
+	for _, status := range []string{"posted", "draft"} {
+		testGuardHeld(t, testPlanOpening(t, inactive(status, other), run3...))
+		testNoGuardError(t, testPlanOpening(t, inactive(status, same), run3...))
+	}
+}
+
+// With no Opening Balance Equity account at all, the lines are compared
+// without the equity line on both sides: both entries balance, so the other
+// lines decide.
+func TestHistoryOpening_GuardWithoutOBE(t *testing.T) {
+	run3 := []File{testJournal(t, testBlocks(testGuardDeposit, testGuardReceipt)...), testGuardBalances(t, "400.00")}
+	other := []api.OpeningLine{{Account: testChecking, Debit: 70000}, {Account: testLoan, Credit: 40000}, {Account: testOwner, Credit: 30000}}
+	same := []api.OpeningLine{{Account: testChecking, Debit: 60000}, {Account: testLoan, Credit: 40000}, {Account: testOwner, Credit: 30000}}
+	without := func(status string, lines []api.OpeningLine) api.Snapshot {
+		snap := testGuardSnapshot(status, lines)
+		snap.Accounts = testWithoutOBE(snap.Accounts)
+		return snap
+	}
+	for _, status := range []string{"posted", "draft"} {
+		testGuardHeld(t, testPlanOpening(t, without(status, other), run3...))
+		testNoGuardError(t, testPlanOpening(t, without(status, same), run3...))
+	}
+}
+
+// The derived lines have the limits of the write (entryLines): files that give
+// more lines than Books takes give no entry, so no entry in Books is theirs,
+// not even one that claims their lines. Files that give no line hold the
+// period while Books has an entry with lines.
+func TestHistoryOpening_GuardHasTheEntryLimits(t *testing.T) {
+	snap := testOpeningSnapshot()
+	balances := [][3]string{{"QBO case Checking", "300.00", ""}, {"QBO case Sales", "", "300.00"}}
+	var lines []api.OpeningLine
+	for i := range maxEntryLines + 1 {
+		id := fmt.Sprintf("snaplimit%06d", i)
+		name := fmt.Sprintf("QBO case Limit %04d", i)
+		snap.Accounts = append(snap.Accounts, api.SnapshotAccount{ID: id, FullName: name, Type: "other_current_asset", DetailType: "other_current_asset"})
+		balances = append(balances, [3]string{name, "1.00", ""})
+		lines = append(lines, api.OpeningLine{Account: id, Debit: 100})
+	}
+	balances = append(balances, [3]string{"QBO case Owner Equity", "", fmt.Sprintf("%d.00", maxEntryLines+1)})
+	lines = append(lines, api.OpeningLine{Account: testOwner, Credit: int64(maxEntryLines+1) * 100})
+	journal := testJournal(t, testGuardDeposit...)
+
+	first := testPlanOpening(t, snap, journal, testBalancesFile(t, testOpeningAsOf, balances...))
+	// Row 8 is the first Limit row.
+	testStatus(t, testKind(t, first, api.KindBalances), 8, api.StatusError, fmt.Sprintf(msgTooManyLinesF, maxEntryLines+2))
+
+	held := snap
+	held.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000001", Number: "JE-1", Memo: "QuickBooks Deposit [QB 1]", Status: "posted"}}
+	held.OpeningBalanceID, held.OpeningBalanceMemo, held.OpeningBalanceDate, held.OpeningBalanceStatus = "snapopening0001", testOpeningMemo, testOpeningDay, "posted"
+	held.OpeningBalanceLines = lines
+	resp := testPlanOpening(t, held, journal, testBalancesFile(t, testOpeningAsOf, balances...))
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, msgOpeningLinesDiffer)
+	testNoOpeningEntry(t, resp)
+
+	// No line: every balance sheet account opens at 0.
+	zero := testGuardSnapshot("posted", []api.OpeningLine{{Account: testChecking, Debit: 30000}, {Account: testOwner, Credit: 30000}})
+	resp = testPlanOpening(t, zero, testJournal(t, testGuardDeposit...), testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Checking", "300.00", ""}, [3]string{"QBO case Sales", "", "300.00"}))
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, msgOpeningLinesDiffer)
+	testNoOpeningEntry(t, resp)
 }
