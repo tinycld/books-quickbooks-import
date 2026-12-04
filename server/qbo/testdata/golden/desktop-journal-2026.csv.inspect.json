@@ -76,6 +76,8 @@
   "date_format": "M/D/YYYY",
   "row_count": 3828,
   "as_of": "",
+  "first_date": "2026-01-02",
+  "last_date": "2026-11-30",
   "lists": [],
   "problem": "",
   "refused": false

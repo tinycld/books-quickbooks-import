@@ -71,7 +71,22 @@ func Inspect(name string, data []byte, forceKind string) api.InspectResponse {
 	case answer.RowCount == 0:
 		answer.Problem = ProblemNoDataRows
 	}
+	if kind.ID == api.KindHistory {
+		answer.FirstDate, answer.LastDate = journalDates(data, answer)
+	}
 	return answer
+}
+
+// journalDates are the first and the last transaction day of a Journal file,
+// read with the mapping and the date format that Inspect found. A file that
+// cannot be read as a Journal, or has no dated transaction, answers "".
+func journalDates(data []byte, answer api.InspectResponse) (first, last string) {
+	s, err := readSheet(File{Name: answer.Name, Kind: api.KindHistory, Data: data, Mapping: answer.Mapping, DateFormat: answer.DateFormat})
+	if err != nil {
+		return "", ""
+	}
+	file := newJournalFile(s)
+	return file.first, file.last
 }
 
 // inspectIIF answers an IIF lists file. The layout is fixed, so no kind is

@@ -115,7 +115,7 @@ func TestInspectOfAFileOverTheLimitSendsNothing(t *testing.T) {
 func TestInspectOfARefusedFileFails(t *testing.T) {
 	f := newFakeQBO(t)
 	data, _ := json.Marshal(map[string]any{
-		"name": "notes.txt", "kind": "", "source": "", "lists": []any{}, "fields": []any{}, "headings": []string{}, "mapping": map[string]int{},
+		"name": "notes.txt", "kind": "", "source": "", "lists": []any{}, "first_date": "", "last_date": "", "fields": []any{}, "headings": []string{}, "mapping": map[string]int{},
 		"date_format": "", "row_count": 0, "as_of": "", "problem": "Not a CSV or Excel file.", "refused": true,
 	})
 	f.inspect["notes.txt"] = string(data)

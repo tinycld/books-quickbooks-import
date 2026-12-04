@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -217,6 +218,56 @@ func TestInspect_Golden(t *testing.T) {
 	t.Run(testCaseJournal, func(t *testing.T) {
 		testGolden(t, testCaseJournal+".inspect.json", Inspect(testCaseJournal, fileBytes(t, testDesktopCasesDir, testCaseJournal), ""))
 	})
+}
+
+func TestInspect_JournalDates(t *testing.T) {
+	cases := []struct {
+		dir, name, first, last string
+	}{
+		{testRealDir, "testdrive-journal.csv", "2026-06-25", "2026-12-03"},
+		{testCasesDir, "case-history-journal.csv", "2026-11-02", "2026-12-05"},
+		{testDesktopCasesDir, testCaseJournal, "2026-03-05", "2026-03-20"},
+		{testRealDir, "testdrive-accounts.csv", "", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := Inspect(c.name, fileBytes(t, c.dir, c.name), "")
+			if got.FirstDate != c.first || got.LastDate != c.last {
+				t.Errorf("dates = %q..%q, want %q..%q", got.FirstDate, got.LastDate, c.first, c.last)
+			}
+		})
+	}
+}
+
+func TestInspect_JournalDatesEqualTheReadersRange(t *testing.T) {
+	for _, name := range []string{"testdrive-journal.csv", "case-history-journal.csv"} {
+		dir := testRealDir
+		if name == "case-history-journal.csv" {
+			dir = testCasesDir
+		}
+		data := fileBytes(t, dir, name)
+		seen := Inspect(name, data, "")
+		s, err := readSheet(File{Name: name, Kind: api.KindHistory, Data: data, Mapping: seen.Mapping, DateFormat: seen.DateFormat})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		file := newJournalFile(s)
+		if seen.FirstDate != file.first || seen.LastDate != file.last {
+			t.Errorf("%s: dates %q..%q, reader %q..%q", name, seen.FirstDate, seen.LastDate, file.first, file.last)
+		}
+	}
+}
+
+func TestInspect_JournalWithNoDatesIsNotRefused(t *testing.T) {
+	data := fileBytes(t, testCasesDir, "case-history-journal.csv")
+	broken := regexp.MustCompile(`\d\d/\d\d/\d{4}`).ReplaceAll(data, []byte("someday"))
+	got := Inspect("broken.csv", broken, "")
+	if got.Kind != api.KindHistory || got.Refused {
+		t.Fatalf("Kind = %q, Refused = %v, Problem = %q; want an accepted Journal", got.Kind, got.Refused, got.Problem)
+	}
+	if got.FirstDate != "" || got.LastDate != "" {
+		t.Errorf("dates = %q..%q, want none", got.FirstDate, got.LastDate)
+	}
 }
 
 func TestInspect_SourceOfOnlineFiles(t *testing.T) {

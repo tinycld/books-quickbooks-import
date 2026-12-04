@@ -80,6 +80,8 @@
   "date_format": "M/D/YYYY",
   "row_count": 11,
   "as_of": "",
+  "first_date": "",
+  "last_date": "",
   "lists": [],
   "problem": "",
   "refused": false

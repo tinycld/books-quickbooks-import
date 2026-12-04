@@ -30,11 +30,11 @@ var sources = []source{
 	{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: acceptedFormats(), Modes: []string{"cutover", "full-history"}},
 }
 
-// acceptedFormats are the extensions of the server's accept list
-// (api.AcceptedExtensions, ".csv,.xlsx,.xls") without their dots.
+// acceptedFormats are the extensions of QuickBooks Online
+// (api.OnlineExtensions, ".csv,.xlsx,.xls") without their dots.
 func acceptedFormats() []string {
 	formats := []string{}
-	for _, extension := range strings.Split(api.AcceptedExtensions, ",") {
+	for _, extension := range strings.Split(api.OnlineExtensions, ",") {
 		formats = append(formats, strings.TrimPrefix(strings.TrimSpace(extension), "."))
 	}
 	return formats

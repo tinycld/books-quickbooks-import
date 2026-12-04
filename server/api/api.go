@@ -9,8 +9,15 @@ const MaxFileBytes = 10485760
 // MaxDataRows is the most data rows one file may hold.
 const MaxDataRows = 20000
 
-// AcceptedExtensions is the accept list of the file picker.
-const AcceptedExtensions = ".csv,.xlsx,.xls"
+// AcceptedExtensions is the accept list of the file picker: the formats of
+// both sources. OnlineExtensions are those of QuickBooks Online alone.
+const (
+	AcceptedExtensions = ".csv,.xlsx,.xls,.iif"
+	OnlineExtensions   = ".csv,.xlsx,.xls"
+)
+
+// MaxJournalFiles is the most Journal files one plan reads.
+const MaxJournalFiles = 12
 
 // ProblemTooBig is the problem of a file over MaxFileBytes. The app shows it
 // before an upload too, so it reads the text from here.
@@ -167,6 +174,22 @@ const (
 	KindListsExport = "File → Utilities → Export → Lists to IIF Files"
 )
 
+// The QuickBooks Desktop export of each kind that has none of the Online
+// export's text (KindListsExport is the Desktop export of the four lists).
+const (
+	KindInventoryDesktopExport        = "Inventory Valuation Summary report, as of the starting date"
+	KindBalancesDesktopExport         = "Trial Balance report, as of the starting date, accrual basis"
+	KindPurchaseOrdersDesktopExport   = "Open Purchase Orders Detail report, all dates"
+	KindHistoryDesktopExport          = "Journal report, from the history start through the starting date, in one file or more"
+	KindInventoryHistoryDesktopExport = "Inventory Valuation Detail report, all dates"
+	KindOpenInvoicesDesktopExport     = "A/R Aging Detail report, as of the starting date"
+	KindUnpaidBillsDesktopExport      = "A/P Aging Detail report, as of the starting date"
+)
+
+// DesktopKinds are the Desktop cutover kinds, in the order of the spec. The
+// history kinds of a Desktop run are HistoryKinds, as for Online.
+var DesktopKinds = []string{KindLists, KindInventory, KindBalances, KindPurchaseOrders}
+
 // The date formats of a date column. DateFormats lists them.
 const (
 	FormatMDY = "M/D/YYYY"
@@ -199,6 +222,11 @@ type InspectResponse struct {
 	RowCount   int            `json:"row_count"`
 	// AsOf is the as-of day (YYYY-MM-DD) of a report's title, or "".
 	AsOf string `json:"as_of"`
+	// FirstDate and LastDate (YYYY-MM-DD) are the first and the last transaction
+	// day of a Journal file, or "" for a file of another kind or with no dated
+	// transaction.
+	FirstDate string `json:"first_date"`
+	LastDate  string `json:"last_date"`
 	// Lists is the count of rows of each list of a lists file (an empty slice
 	// for any other file).
 	Lists   []KindCount `json:"lists"`

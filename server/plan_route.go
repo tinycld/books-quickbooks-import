@@ -15,8 +15,10 @@ import (
 )
 
 // maxPlanBody is the largest plan request: 12 × (a file of the size limit +
-// 1 MB), room for the eleven files of a full history, the request field with
-// its snapshot, and the multipart framing.
+// 1 MB), 132 MB. A plan reads at most 22 files (one of each kind, and 12 of the
+// Journal), and a body over the limit is msgPlanTooBig: the files of a real
+// plan are far under the size limit each, and the room covers the request
+// field with its snapshot and the multipart framing.
 const maxPlanBody = 12 * (api.MaxFileBytes + 1<<20)
 
 const (
@@ -55,7 +57,8 @@ func servePlan(re *core.RequestEvent) error {
 	if err := json.Unmarshal([]byte(re.Request.FormValue("request")), &req); err != nil {
 		return re.BadRequestError(msgNoRequest, nil)
 	}
-	if maxFiles := len(qbo.Kinds()); len(req.Files) > maxFiles {
+	// One file of each kind, and up to MaxJournalFiles of the Journal kind.
+	if maxFiles := len(qbo.Kinds()) - 1 + api.MaxJournalFiles; len(req.Files) > maxFiles {
 		return re.BadRequestError(fmt.Sprintf(msgPlanFileCountF, maxFiles), nil)
 	}
 	files := make([]qbo.File, 0, len(req.Files))
