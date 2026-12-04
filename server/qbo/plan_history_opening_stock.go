@@ -167,16 +167,15 @@ func openingStockCases(r *run, products []*productRow, invRows []*inventoryRow) 
 
 // hold marks the items whose opening Books holds or gets (rule 14): a new
 // item holds its opening fields, or 0 and 0 without them; a product in Books
-// holds its opening value. Books has no opening quantity of a product, so the
-// value alone is compared. It keeps the reason of each item whose opening is
-// not known.
+// holds its opening quantity and its opening value, the quantity compared in
+// hundredths. It keeps the reason of each item whose opening is not known.
 func (h *historyStock) hold(r *run, items []*itemOpening) {
 	if h == nil {
 		return
 	}
-	books := map[string]int64{}
+	books := map[string]openingStockOf{}
 	for _, p := range r.req.Snapshot.Products {
-		books[p.ID] = p.OpeningValue
+		books[p.ID] = openingStockOf{hundredths: int64(math.Round(p.OpeningQuantity * 100)), value: p.OpeningValue}
 	}
 	for _, o := range items {
 		if o.unknown != "" {
@@ -195,8 +194,9 @@ func (h *historyStock) hold(r *run, items []*itemOpening) {
 		case p != nil && p.status != api.StatusSkipped:
 			// A new item that is not created: its rows have its Error.
 		default:
-			value, inBooks := books[o.id]
-			h.held[o.id] = inBooks && value == open.value
+			inBooksOpening, inBooks := books[o.id]
+			h.held[o.id] = inBooks && inBooksOpening == open
+			h.differs[o.id] = inBooks && !h.held[o.id]
 		}
 	}
 }

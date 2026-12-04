@@ -165,9 +165,12 @@ type historyStock struct {
 	// item whose opening fields were refused.
 	opening map[string]openingStockOf
 	// held is the items whose opening Books holds or gets (rule 14), and
-	// unknown the reason of each item whose opening is not known.
+	// unknown the reason of each item whose opening is not known. differs is
+	// the products in Books whose opening is not the derived one: a derived
+	// opening of 0 and 0 is also not held by such a product.
 	held    map[string]bool
 	unknown map[string]string
+	differs map[string]bool
 }
 
 // readHistoryStock reads the Inventory Valuation Detail: the rows, the rows
@@ -188,7 +191,7 @@ func readStockRows(r *run) *historyStock {
 	if !ok {
 		return nil
 	}
-	h := &historyStock{opening: map[string]openingStockOf{}, held: map[string]bool{}, unknown: map[string]string{}}
+	h := &historyStock{opening: map[string]openingStockOf{}, held: map[string]bool{}, unknown: map[string]string{}, differs: map[string]bool{}}
 	keys := map[string]*stockKey{}
 	for _, row := range s.table.Rows {
 		st := readStockRow(r, s, row)
@@ -291,7 +294,7 @@ func (h *historyStock) check(r *run) {
 		switch {
 		case h.unknown[id] != "":
 			failPeriodRows(r, rows, h.unknown[id])
-		case known && !h.held[id] && open != (openingStockOf{}):
+		case known && !h.held[id] && (open != (openingStockOf{}) || h.differs[id]):
 			failPeriodRows(r, rows, fmt.Sprintf(msgStockOpeningF, quantityText(open.hundredths), centsText(open.value)))
 		}
 		checkStockItem(s, rows, r.historyStart, open, known, fromSummary)

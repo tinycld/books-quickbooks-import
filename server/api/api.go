@@ -243,8 +243,10 @@ type SnapshotProduct struct {
 	Inactive bool   `json:"inactive"`
 	// OpeningValue is the opening value in cents of an Inventory item, which
 	// Books posted to AssetAccount against Opening Balance Equity.
-	OpeningValue int64  `json:"opening_value"`
-	AssetAccount string `json:"asset_account"`
+	OpeningValue int64 `json:"opening_value"`
+	// OpeningQuantity is the opening quantity in units, as Books stores it.
+	OpeningQuantity float64 `json:"opening_quantity"`
+	AssetAccount    string  `json:"asset_account"`
 }
 
 // SnapshotOrder is one Books purchase order that an earlier import made.

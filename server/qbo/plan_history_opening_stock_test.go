@@ -1202,6 +1202,42 @@ func TestOpeningStock_NotHeldFailsTheRows(t *testing.T) {
 	testStatus(t, testKind(t, resp, api.KindInventoryHistory), 6, api.StatusReady, "")
 }
 
+// A product in Books is held when its opening quantity and its opening value
+// both equal the derived opening (rule 14); the quantity is compared in
+// hundredths.
+func TestOpeningStock_HoldComparesQuantityAndValue(t *testing.T) {
+	stock := testStockFile(t, [9]string{testBolt, "04/01/2026", "Check", "1", "", "5", "100.00", "", ""})
+	journal := testJournal(t, testStockBlock("1", "04/01/2026", "Check", "1", "100.00")...)
+	products := testProductsFile(t, testInventoryItem(testBolt))
+	for _, c := range []struct {
+		name           string
+		summaryQty     string
+		summaryValue   string
+		quantity       float64
+		value          int64
+		held           bool
+		derivedOpening string
+	}{
+		{"0 at 0.00 against 0 at 0.00", "5", "100.00", 0, 0, true, ""},
+		{"0 at 0.00 against 5 at 0.00", "5", "100.00", 5, 0, false, "0 at 0.00"},
+		{"3 at 100.00 against 4 at 100.00", "8", "200.00", 4, 10000, false, "3 at 100.00"},
+		{"3 at 100.00 against 3 at 100.00", "8", "200.00", 3, 10000, true, ""},
+		{"2.3 at 100.00 against 2.3 at 100.00", "7.3", "200.00", 2.3, 10000, true, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			snap := testOpeningStockSnapshot()
+			snap.Products = append(snap.Products, api.SnapshotProduct{ID: "snapbolt0000001", Name: testBolt, Type: "inventory", OpeningQuantity: c.quantity, OpeningValue: c.value, AssetAccount: testStockAsset})
+			resp := testPlanStock(t, snap, journal, stock, products, testSummaryFile(t, [3]string{testBolt, c.summaryQty, c.summaryValue}))
+			k := testKind(t, resp, api.KindInventoryHistory)
+			if c.held {
+				testStatus(t, k, 6, api.StatusReady, "")
+				return
+			}
+			testStatus(t, k, 6, api.StatusError, testStockOpeningText(c.derivedOpening))
+		})
+	}
+}
+
 // testBooksAfter is testOpeningStockSnapshot with what a plan wrote: its
 // products with their opening stock, and each record of the history.
 func testBooksAfter(t *testing.T, first api.PlanResponse) api.Snapshot {
@@ -1285,7 +1321,12 @@ func TestOpeningStock_BooksOpeningDiffers(t *testing.T) {
 		t.Errorf("%d adjustments, want 0", n)
 	}
 
+	// The value agrees with the derived opening, the quantity (12) does not.
 	snap.Products[0].OpeningValue = 20000
+	resp = testPlanStock(t, snap, journal, stock, products, summary)
+	testStatus(t, testKind(t, resp, api.KindInventoryHistory), 7, api.StatusError, testStockOpeningText("10 at 200.00"))
+
+	snap.Products[0].OpeningQuantity = 10
 	resp = testPlanStock(t, snap, journal, stock, products, summary)
 	k = testKind(t, resp, api.KindInventoryHistory)
 	testStatus(t, k, 7, api.StatusReady, "")

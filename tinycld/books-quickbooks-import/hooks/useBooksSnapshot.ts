@@ -103,6 +103,7 @@ export function useBooksSnapshot(): BooksSnapshot {
                 name: product.name,
                 type: product.type,
                 inactive: product.inactive,
+                opening_quantity: product.opening_quantity,
                 opening_value: product.opening_value,
                 asset_account: product.asset_account,
             }))
@@ -223,6 +224,7 @@ export function useBooksSnapshot(): BooksSnapshot {
                 name: row.name,
                 type: row.type,
                 inactive: row.inactive === true,
+                opening_quantity: row.opening_quantity ?? 0,
                 opening_value: row.opening_value ?? 0,
                 asset_account: row.asset_account ?? '',
             })),

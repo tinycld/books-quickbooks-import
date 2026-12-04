@@ -149,6 +149,7 @@ func testFullHistorySnapshot(t *testing.T, first api.PlanResponse) api.Snapshot 
 		for i := range snap.Products {
 			if snap.Products[i].ID == w.ID {
 				snap.Products[i].OpeningValue = testCents(t, b, "opening_value")
+				snap.Products[i].OpeningQuantity, _ = b["opening_quantity"].(float64)
 				snap.Products[i].AssetAccount = asset
 			}
 		}

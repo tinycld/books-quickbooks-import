@@ -198,6 +198,7 @@ func TestHistoryStart_StockRows(t *testing.T) {
 	// rule 16): 10 at 100.00 before the start.
 	snap := testStockSnapshot()
 	snap.Products[0].OpeningValue = 10000
+	snap.Products[0].OpeningQuantity = 10
 	resp := testPlanHistoryFrom(t, "2026-03-01", testCaseDate, snap, journal, stock)
 	k := testKind(t, resp, api.KindInventoryHistory)
 	testStatus(t, k, 6, api.StatusSkipped, reasonBeforeStart)

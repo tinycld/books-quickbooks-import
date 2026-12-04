@@ -27,7 +27,7 @@ func booksRows() map[string][]map[string]any {
 		}},
 		"books_products": {{
 			"id": "prodwidget00001", "name": "Widget", "type": "inventory", "inactive": true,
-			"opening_value": 125000, "asset_account": "acctinventory01", "sales_price": 900,
+			"opening_quantity": 5, "opening_value": 125000, "asset_account": "acctinventory01", "sales_price": 900,
 		}},
 		"books_settings": {{
 			"id": "booksettings001", "close_date": "2025-12-31", "costing_method": "average", "costing_locked": true, "fiscal_year_start": 1,
@@ -169,7 +169,7 @@ func TestCutoverPlanSendsTheFilesAndTheSnapshotAndWritesNothing(t *testing.T) {
 		{"accounts", map[string]any{"id": "acctchecking001", "number": "1000", "full_name": "Checking", "type": "asset", "detail_type": "bank", "inactive": true, "parent": ""}},
 		{"customers", map[string]any{"id": "custacme0000001", "display_name": "Acme Supply", "parent": "custparent00001", "inactive": false}},
 		{"vendors", map[string]any{"id": "vendpaper000001", "display_name": "Paper Mill", "inactive": true}},
-		{"products", map[string]any{"id": "prodwidget00001", "name": "Widget", "type": "inventory", "inactive": true, "opening_value": 125000.0, "asset_account": "acctinventory01"}},
+		{"products", map[string]any{"id": "prodwidget00001", "name": "Widget", "type": "inventory", "inactive": true, "opening_quantity": 5.0, "opening_value": 125000.0, "asset_account": "acctinventory01"}},
 		{"purchase_orders", map[string]any{"vendor": "vendpaper000001", "memo": "QuickBooks PO 1001"}},
 	}
 	for _, row := range rows {

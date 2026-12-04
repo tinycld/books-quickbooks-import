@@ -56,6 +56,7 @@ export interface BooksProductRow {
     name: string
     type: string
     inactive?: boolean
+    opening_quantity?: number | null
     opening_value?: number | null
     asset_account?: string
 }
