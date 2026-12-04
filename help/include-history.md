@@ -40,6 +40,21 @@ Choose Off for a clean start. Choose On to keep the full ledger and to continue 
 - Open purchase orders come in with both choices. Closed purchase orders do not come in.
 - Only transactions dated on or before the starting date come in. A later transaction of a file is skipped.
 
+## When Books has opening balances that differ from the files
+
+To import again with On after an earlier import, void the opening balance entry of the history in Books when the Review step shows this error on the balance rows and on the new transactions:
+
+The opening balances in Books do not agree with the files. Void the opening balance entry in Books, then import again.
+
+The error means that the opening balances that Books holds are not the ones that the files give now, for example because you changed a report or the Trial Balance after the first import. The import then holds back the balances and each new transaction of the period, so that nothing is counted two times. Transactions that Books holds already stay as they are.
+
+To go on:
+
+1. In Books, open the opening balance entry of the history and void it.
+2. Import again with the same files.
+
+The next run writes a new opening balance entry from the files and brings the held transactions. It can show another error of the opening balances, for example a line limit or a missing Opening Balance Equity account. Correct that error and import again.
+
 ## The clearing accounts
 
 With On, the import makes three accounts: "QuickBooks inventory clearing", "QuickBooks open invoices clearing" and "QuickBooks unpaid bills clearing". It also makes the product "QuickBooks open balance", which is the one line of each imported invoice.

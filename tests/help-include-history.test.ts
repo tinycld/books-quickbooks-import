@@ -99,6 +99,19 @@ describe('help/include-history.md', () => {
         })
     })
 
+    it('explains the error of opening balances that differ and how to go on', () => {
+        const section =
+            said.match(
+                /^## When Books has opening balances that differ from the files$([\s\S]*?)^## /m
+            )?.[1] ?? ''
+        expect(section).not.toBe('')
+        expect(section).toContain(
+            'The opening balances in Books do not agree with the files. Void the opening balance entry in Books, then import again.'
+        )
+        expect(section).toMatch(/void it/)
+        expect(section).toMatch(/can show another error of the opening balances/)
+    })
+
     it('names the clearing accounts and the product, and says to leave them', () => {
         for (const name of [
             'QuickBooks inventory clearing',

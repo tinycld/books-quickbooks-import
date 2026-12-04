@@ -419,6 +419,36 @@ func TestHistoryOpening_GuardWithoutOBE(t *testing.T) {
 	}
 }
 
+// With many Opening Balance Equity accounts, a Trial Balance row on one of them
+// is no line of the compare, so it does not count toward the limit of an entry:
+// at exactly maxEntryLines compared lines (and the equity line that is dropped)
+// the files still give an entry, and the same lines in Books are no difference.
+func TestHistoryOpening_GuardCountsTheLimitWithoutEquityRows(t *testing.T) {
+	snap := testOpeningSnapshot()
+	snap.Accounts = append(snap.Accounts, api.SnapshotAccount{ID: "snapobe00000002", FullName: "QBO case Equity Two", Type: "equity", DetailType: "opening_balance_equity"})
+	balances := [][3]string{{"QBO case Equity Two", "5.00", ""}}
+	var lines []api.OpeningLine
+	// maxEntryLines-3 accounts, the Owner line and the Checking line that the
+	// deposit of the history derives: maxEntryLines-1 compared lines, and the
+	// equity line that is dropped after is the one at the limit.
+	for i := range maxEntryLines - 3 {
+		id := fmt.Sprintf("snaplimit%06d", i)
+		name := fmt.Sprintf("QBO case Limit %04d", i)
+		snap.Accounts = append(snap.Accounts, api.SnapshotAccount{ID: id, FullName: name, Type: "other_current_asset", DetailType: "other_current_asset"})
+		balances = append(balances, [3]string{name, "1.00", ""})
+		lines = append(lines, api.OpeningLine{Account: id, Debit: 100})
+	}
+	owner := int64(maxEntryLines-3) * 100
+	balances = append(balances, [3]string{"QBO case Owner Equity", "", fmt.Sprintf("%d.00", maxEntryLines-3)})
+	lines = append(lines, api.OpeningLine{Account: testOwner, Credit: owner}, api.OpeningLine{Account: testChecking, Credit: 30000})
+
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000001", Number: "JE-1", Memo: "QuickBooks Deposit [QB 1]", Status: "posted"}}
+	snap.OpeningBalanceID, snap.OpeningBalanceMemo, snap.OpeningBalanceDate, snap.OpeningBalanceStatus = "snapopening0001", testOpeningMemo, testOpeningDay, "posted"
+	snap.OpeningBalanceLines = lines
+	resp := testPlanOpening(t, snap, testJournal(t, testGuardDeposit...), testBalancesFile(t, testOpeningAsOf, balances...))
+	testNoGuardError(t, resp)
+}
+
 // The derived lines have the limits of the write (entryLines): files that give
 // more lines than Books takes give no entry, so no entry in Books is theirs,
 // not even one that claims their lines. Files that give no line hold the

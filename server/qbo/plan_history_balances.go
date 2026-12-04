@@ -39,7 +39,14 @@ func openingLinesDiffer(r *run) bool {
 		return false
 	}
 	obe, equity := r.guardEquity()
-	derived, ok := r.derivedOpeningLines(obe)
+	// With no one account to key the equity line by, the rows on an equity
+	// account are no line of the compare, and they must not count toward the
+	// limit of an entry.
+	var skip map[string]accountRef
+	if obe.id == "" {
+		skip = equity
+	}
+	derived, ok := r.derivedOpeningLines(obe, skip)
 	if !ok {
 		return false
 	}
@@ -48,11 +55,9 @@ func openingLinesDiffer(r *run) bool {
 		books[line.Account] += line.Debit - line.Credit
 	}
 	if obe.id == "" {
-		// No one account to key the equity line by: both entries balance, so
-		// the other lines decide.
+		// Both entries balance, so the other lines decide.
 		delete(derived, "")
 		for id := range equity {
-			delete(derived, id)
 			delete(books, id)
 		}
 	}
@@ -90,7 +95,7 @@ func (r *run) guardEquity() (accountRef, map[string]accountRef) {
 // The compare takes the snapshot's view on purpose: it runs before settle and
 // spread, so a party entry that Books holds counts even when a later rule
 // makes it an Error. Books holds its lines either way.
-func (r *run) derivedOpeningLines(obe accountRef) (map[string]int64, bool) {
+func (r *run) derivedOpeningLines(obe accountRef, skip map[string]accountRef) (map[string]int64, bool) {
 	s, ok := r.sheets[api.KindBalances]
 	if !ok || r.dateProblem(s.table.AsOf) != "" || r.unreadProblem != "" {
 		return nil, false
@@ -105,7 +110,7 @@ func (r *run) derivedOpeningLines(obe accountRef) (map[string]int64, bool) {
 	// The rows of the opening entry, as planOpeningEntries parts them.
 	part := &entryPart{kind: "balances"}
 	for _, b := range rows {
-		if b.found && !b.incomeExpenses {
+		if _, skipped := skip[b.account.id]; b.found && !b.incomeExpenses && !skipped {
 			part.rows = append(part.rows, b)
 		}
 	}
