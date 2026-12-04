@@ -157,8 +157,8 @@ describe('help/command-line.md', () => {
         for (const report of [
             'Journal',
             'Inventory Valuation Detail',
-            'Open Invoices',
-            'Unpaid Bills',
+            'A/R Aging Detail',
+            'A/P Aging Detail',
         ]) {
             expect(body, report).toContain(report)
         }

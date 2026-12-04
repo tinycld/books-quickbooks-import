@@ -21,7 +21,7 @@ const SCREEN_POINTS = [
     'Every QuickBooks transaction through the starting date comes in as a posted journal entry. The ledger and the reports for earlier periods match QuickBooks.',
     "Stock comes in with its history, at QuickBooks' costs.",
     'Open invoices and unpaid bills come in as documents that you can collect and pay.',
-    'You export four more reports: Journal, Inventory Valuation Detail, Open Invoices, Unpaid Bills.',
+    'You export four more reports: Journal, Inventory Valuation Detail, A/R Aging Detail, A/P Aging Detail.',
     'Books must have no opening balances yet.',
     'Choose Off for a clean start. Choose On to keep the full ledger and to continue to collect and pay.',
 ]
@@ -53,7 +53,7 @@ describe('help/include-history.md', () => {
         expect(said).toContain('With On, the Journal report is required.')
         expect(said).toMatch(/other three reports are optional/)
         expect(said).toMatch(/without the Inventory Valuation Detail.*without stock/i)
-        expect(said).toMatch(/without Open Invoices and Unpaid Bills.*no documents/is)
+        expect(said).toMatch(/without A\/R Aging Detail and A\/P Aging Detail.*no documents/is)
     })
 
     it('says what comes in as journal entries only', () => {

@@ -23,7 +23,7 @@ export const HISTORY_ON: HistoryColumn = {
         'Every QuickBooks transaction through the starting date comes in as a posted journal entry. The ledger and the reports for earlier periods match QuickBooks.',
         "Stock comes in with its history, at QuickBooks' costs.",
         'Open invoices and unpaid bills come in as documents that you can collect and pay.',
-        'You export four more reports: Journal, Inventory Valuation Detail, Open Invoices, Unpaid Bills.',
+        'You export four more reports: Journal, Inventory Valuation Detail, A/R Aging Detail, A/P Aging Detail.',
         'Books must have no opening balances yet.',
     ],
 }

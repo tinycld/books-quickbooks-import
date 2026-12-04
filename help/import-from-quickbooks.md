@@ -76,18 +76,18 @@ A payment or credit line of the history settles the invoice or bill line that it
 
 Only with **Include history** on. Run the **Inventory Valuation Detail** report with **Report period** set to **All Dates**, then export it. Each stock movement becomes an inventory adjustment at the quantity and the value of QuickBooks. Without this file, the Inventory items come in without stock.
 
-### Open invoices
+### A/R Aging Detail
 
-Only with **Include history** on. Run the **Open Invoices** report as of the starting date, then export it. Each open invoice becomes a Books invoice for its open balance, which you can collect.
+Only with **Include history** on. Run the **A/R Aging Detail** report (**Reports → A/R Aging Detail**), then export it. Set the report date to the starting date. Each open invoice becomes a Books invoice for its open balance, which you can collect.
 
-### Unpaid bills
+### A/P Aging Detail
 
-Only with **Include history** on. Run the **Unpaid Bills** report with **Report period** set to **All Dates**, then export it. Each unpaid bill becomes a Books bill for its open balance, which you can pay.
+Only with **Include history** on. Run the **A/P Aging Detail** report (**Reports → A/P Aging Detail**), then export it. Set the report date to the starting date. Each unpaid bill becomes a Books bill for its open balance, which you can pay.
 
 ## Step 1: Files
 
 1. Type the **Starting date**. When the date is empty, the Trial Balance file fills it with the date of the report.
-2. To bring the history before the starting date, turn on **Include history**. Four more blocks show: History, Inventory history, Open invoices and Unpaid bills. The text under the switch compares the two choices; its help icon opens the full text.
+2. To bring the history before the starting date, turn on **Include history**. Four more blocks show: History, Inventory history, A/R Aging Detail and A/P Aging Detail. The text under the switch compares the two choices; its help icon opens the full text.
 3. Select **Choose files** and choose all your files at once. On the web you can also drop the files onto the upload area.
 4. The import recognises each file by its column headings and shows it in the block of its kind, with its row count. A file that it does not recognise shows under **Not recognised**: use its **Use as** picker to give it a kind. A file over 10 MB, a file with more than 20 000 rows, a file that is not CSV, `.xlsx` or `.xls`, and a file that cannot be read are refused, with the reason. An `.xls` file with a password, or one from Excel 4.0 or older, is refused too: remove the password, or save the file as `.xlsx`, then add it again.
 5. Select **Continue** (⌘↵).

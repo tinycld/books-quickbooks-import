@@ -138,16 +138,16 @@ const (
 const (
 	KindHistoryName          = "History"
 	KindInventoryHistoryName = "Inventory history"
-	KindOpenInvoicesName     = "Open invoices"
-	KindUnpaidBillsName      = "Unpaid bills"
+	KindOpenInvoicesName     = "A/R Aging Detail"
+	KindUnpaidBillsName      = "A/P Aging Detail"
 )
 
 // The QuickBooks Online export of each history kind.
 const (
 	KindHistoryExport          = "Journal report, All Dates"
 	KindInventoryHistoryExport = "Inventory Valuation Detail report, All Dates"
-	KindOpenInvoicesExport     = "Open Invoices report, as of the starting date"
-	KindUnpaidBillsExport      = "Unpaid Bills report, All Dates"
+	KindOpenInvoicesExport     = "A/R Aging Detail report, as of the starting date"
+	KindUnpaidBillsExport      = "A/P Aging Detail report, as of the starting date"
 )
 
 // HistoryKinds are the four kinds of a full history, in the order of the

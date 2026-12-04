@@ -42,8 +42,8 @@ const KIND_EXPORTS = [
     // The four kinds of a full history (full history spec 2).
     { kind: /^History$/, export: /Journal/ },
     { kind: /^Inventory history$/, export: /Inventory Valuation Detail/ },
-    { kind: /^Open invoices$/, export: /Open Invoices/ },
-    { kind: /^Unpaid bills$/, export: /Unpaid Bills/ },
+    { kind: /^A\/R Aging Detail$/, export: /A\/R Aging Detail/ },
+    { kind: /^A\/P Aging Detail$/, export: /A\/P Aging Detail/ },
 ]
 
 // A heading that is the step name, alone or after "Step <n>" or "<n>.".
@@ -164,15 +164,19 @@ describe('help/import-from-quickbooks.md', () => {
     })
 
     it('says how to run each history report, and that they need Include history', () => {
-        for (const kind of [/^History$/, /^Inventory history$/, /^Unpaid bills$/]) {
+        for (const kind of [/^History$/, /^Inventory history$/]) {
             expect(plainText(kind), String(kind)).toMatch(/All Dates/)
         }
-        expect(plainText(/^Open invoices$/)).toMatch(/as of the starting date/i)
+        for (const kind of [/^A\/R Aging Detail$/, /^A\/P Aging Detail$/]) {
+            expect(plainText(kind), String(kind)).toContain(
+                'Set the report date to the starting date.'
+            )
+        }
         for (const kind of [
             /^History$/,
             /^Inventory history$/,
-            /^Open invoices$/,
-            /^Unpaid bills$/,
+            /^A\/R Aging Detail$/,
+            /^A\/P Aging Detail$/,
         ]) {
             expect(plainText(kind), String(kind)).toMatch(/Include history/)
         }

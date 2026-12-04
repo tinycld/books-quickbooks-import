@@ -26,7 +26,7 @@ const ON_POINTS = [
     'Every QuickBooks transaction through the starting date comes in as a posted journal entry. The ledger and the reports for earlier periods match QuickBooks.',
     "Stock comes in with its history, at QuickBooks' costs.",
     'Open invoices and unpaid bills come in as documents that you can collect and pay.',
-    'You export four more reports: Journal, Inventory Valuation Detail, Open Invoices, Unpaid Bills.',
+    'You export four more reports: Journal, Inventory Valuation Detail, A/R Aging Detail, A/P Aging Detail.',
     'Books must have no opening balances yet.',
 ]
 const CLOSING =
@@ -41,10 +41,14 @@ const HISTORY_KINDS = [
     },
     {
         id: 'open-invoices',
-        name: 'Open invoices',
-        exportName: 'Open Invoices report, as of the starting date',
+        name: 'A/R Aging Detail',
+        exportName: 'A/R Aging Detail report, as of the starting date',
     },
-    { id: 'unpaid-bills', name: 'Unpaid bills', exportName: 'Unpaid Bills report, All Dates' },
+    {
+        id: 'unpaid-bills',
+        name: 'A/P Aging Detail',
+        exportName: 'A/P Aging Detail report, as of the starting date',
+    },
 ]
 
 function kindBlock(page: Page, kind: string) {

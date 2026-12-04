@@ -189,8 +189,8 @@ func TestPlanHistoryOpen_Rows(t *testing.T) {
 	testStatus(t, h, 7, api.StatusReady, "")
 	testStatus(t, h, 11, api.StatusReady, "")
 	testStatus(t, h, 15, api.StatusReady, "")
-	testStatus(t, h, 19, api.StatusError, "Row 17 of the Open invoices file has an error.")
-	testStatus(t, h, 23, api.StatusError, "Row 8 of the Open invoices file has an error.")
+	testStatus(t, h, 19, api.StatusError, "Row 17 of the A/R Aging Detail file has an error.")
+	testStatus(t, h, 23, api.StatusError, "Row 8 of the A/R Aging Detail file has an error.")
 
 	// The Invoices side has Error rows, so it has the note; the Bills side has
 	// none, so it has no note.
@@ -479,7 +479,7 @@ func TestPlanHistoryOpen_AProductThatCannotBeUsed(t *testing.T) {
 		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "30.00"})
 	resp := testPlanHistory(t, snap, testOpenJournal(t), invoices)
 	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, msgOpenProductType)
-	testStatus(t, testKind(t, resp, api.KindHistory), 15, api.StatusError, "Row 7 of the Open invoices file has an error.")
+	testStatus(t, testKind(t, resp, api.KindHistory), 15, api.StatusError, "Row 7 of the A/R Aging Detail file has an error.")
 	// A Service that is inactive.
 	snap.Products = []api.SnapshotProduct{{ID: "snapopenprod001", Name: api.OpenBalanceProductName, Type: typeService, Inactive: true}}
 	resp = testPlanHistory(t, snap, testOpenJournal(t), invoices)

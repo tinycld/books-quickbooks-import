@@ -36,8 +36,8 @@ describe('kinds', () => {
         expect(HISTORY_KINDS.map(kind => kind.exportName)).toEqual([
             'Journal report, All Dates',
             'Inventory Valuation Detail report, All Dates',
-            'Open Invoices report, as of the starting date',
-            'Unpaid Bills report, All Dates',
+            'A/R Aging Detail report, as of the starting date',
+            'A/P Aging Detail report, as of the starting date',
         ])
     })
 
@@ -47,8 +47,8 @@ describe('kinds', () => {
         expect(kindName('income-expenses')).toBe('Income and expenses')
         expect(kindName('history')).toBe('History')
         expect(kindName('inventory-history')).toBe('Inventory history')
-        expect(kindName('open-invoices')).toBe('Open invoices')
-        expect(kindName('unpaid-bills')).toBe('Unpaid bills')
+        expect(kindName('open-invoices')).toBe('A/R Aging Detail')
+        expect(kindName('unpaid-bills')).toBe('A/P Aging Detail')
     })
 
     it('gives no kind id for a file of no kind', () => {

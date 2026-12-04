@@ -22,13 +22,13 @@ Choose Off for a clean start. Choose On to keep the full ledger and to continue 
 - Every QuickBooks transaction through the starting date comes in as a posted journal entry. The ledger and the reports for earlier periods match QuickBooks.
 - Stock comes in with its history, at QuickBooks' costs.
 - Open invoices and unpaid bills come in as documents that you can collect and pay.
-- You export four more reports: Journal, Inventory Valuation Detail, Open Invoices, Unpaid Bills.
+- You export four more reports: Journal, Inventory Valuation Detail, A/R Aging Detail, A/P Aging Detail.
 - Books must have no opening balances yet.
 
 ## More about On
 
 - With On, the Trial Balance is a check only. The import writes no opening balances, because the history brings each balance. A difference between the history and the Trial Balance is an error of that account on the Review step.
-- With On, the Journal report is required. The other three reports are optional. Without the Inventory Valuation Detail report, the Inventory items come in without stock. Without Open Invoices and Unpaid Bills, the open amounts stay in Accounts receivable and Accounts payable through the journal entries, and there are no documents.
+- With On, the Journal report is required. The other three reports are optional. Without the Inventory Valuation Detail report, the Inventory items come in without stock. Without A/R Aging Detail and A/P Aging Detail, the open amounts stay in Accounts receivable and Accounts payable through the journal entries, and there are no documents.
 - Invoices and bills that are closed in QuickBooks, payments, credit memos and vendor credits are journal entries, not documents. You cannot open, print or send them again from Books.
 - A part-paid invoice or bill comes in as a document for its open balance only. The paid part is in its journal entry.
 - A payment or credit of the history settles the invoice or bill that it pays: its line on Accounts receivable or Accounts payable names the line of the invoice or bill. Thus a paid invoice or bill and its payment do not show in the A/R Aging and A/P Aging reports and in the Open items statement. These show only what is still open.
@@ -46,6 +46,6 @@ With On, the import makes three accounts: "QuickBooks inventory clearing", "Quic
 
 The journal entry of a transaction and the adjustment, invoice or bill of the same transaction each post one side to a clearing account. Thus Inventory Asset, Accounts receivable and Accounts payable get each amount one time.
 
-The clearing accounts show in the chart of accounts and in the reports. Each has a balance of 0 when the files agree. A balance that is not 0 shows that a file does not agree with the Journal: look for rows with an error in the Inventory history, Open invoices or Unpaid bills tab of the Review step, correct the file and import again.
+The clearing accounts show in the chart of accounts and in the reports. Each has a balance of 0 when the files agree. A balance that is not 0 shows that a file does not agree with the Journal: look for rows with an error in the Inventory history, A/R Aging Detail or A/P Aging Detail tab of the Review step, correct the file and import again.
 
 Do not delete them and do not post to them.

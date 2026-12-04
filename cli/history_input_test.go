@@ -53,8 +53,8 @@ func TestImportKindsAreTheCutoverKindsAndThenTheHistoryKinds(t *testing.T) {
 			t.Errorf("kindName(%s) = %q, want %q", k.ID, got, k.Name)
 		}
 	}
-	if got := kindName(api.KindUnpaidBills); got != "Unpaid bills" {
-		t.Errorf("kindName(unpaid-bills) = %q, want Unpaid bills", got)
+	if got := kindName(api.KindUnpaidBills); got != "A/P Aging Detail" {
+		t.Errorf("kindName(unpaid-bills) = %q, want A/P Aging Detail", got)
 	}
 }
 
