@@ -345,6 +345,120 @@ func TestOpeningStock_DesktopAssetValueBeforeTheStart(t *testing.T) {
 	}
 }
 
+// A product in Books with no products row, whose Inventory value row has an
+// Error of its own, has no Summary: its opening is not known (rule 4), and no
+// opening is kept for it.
+func TestOpeningStock_BooksItemSummaryRowError(t *testing.T) {
+	const bolt = "snapbolt0000001"
+	snap := testOpeningStockSnapshot()
+	snap.Products = append(snap.Products, api.SnapshotProduct{ID: bolt, Name: testBolt, Type: "inventory"})
+	stock, journal := testDerivedStock(t)
+	summary := testSummaryFile(t, [3]string{testBolt, "abc", "240.00"})
+	balances := testBalancesFile(t, "November 30, 2026", [3]string{"QBO case Checking", "", "300.00"})
+	var opening map[string]openingStockOf
+	testProbe(t, func(r *run) { opening = r.stock.opening })
+	resp := testPlanStock(t, snap, journal, stock, summary, balances)
+	testStatus(t, testKind(t, resp, "inventory"), 5, api.StatusError, msgInvQuantity)
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, testBolt+": Row 5 of the Inventory value file has an error.")
+	testNoOpeningEntry(t, resp)
+	if got, has := opening[bolt]; has {
+		t.Errorf("historyStock.opening[%s] = %+v, want none", bolt, got)
+	}
+}
+
+// A Summary quantity of more than 2 decimals refuses the opening fields, but
+// the derived opening, the quantity rounded to hundredths, is kept, and its
+// derivation is on the Inventory value row.
+func TestOpeningStock_DecimalsKeepTheOpening(t *testing.T) {
+	stock := testStockFile(t, [9]string{testBolt, "04/01/2026", "Check", "1", "", "1", "5.00", "", ""})
+	journal := testJournal(t, testStockBlock("1", "04/01/2026", "Check", "1", "5.00")...)
+	products := testProductsFile(t, testInventoryItem(testBolt))
+	summary := testSummaryFile(t, [3]string{testBolt, "1.234", "10.00"})
+	var opening map[string]openingStockOf
+	testProbe(t, func(r *run) { opening = r.stock.opening })
+	resp := testPlanStock(t, testOpeningStockSnapshot(), journal, stock, products, summary)
+	if got := testOpeningFields(t, resp, 2); got != nil {
+		t.Errorf("opening fields %v, want none", got)
+	}
+	if got := testRow(t, testKind(t, resp, "products"), 2).Detail; got != detailDecimals {
+		t.Errorf("products row 2: detail %q, want %q", got, detailDecimals)
+	}
+	inv := testKind(t, resp, "inventory")
+	if got, want := testRow(t, inv, 5).Detail, "On hand 1.23 and value 10.00, less the period's 1 and 5.00: opening stock 0.23 at 5.00."; got != want {
+		t.Errorf("inventory row 5: detail %q, want %q", got, want)
+	}
+	w, _ := testWriteOf(t, resp, "products", 2)
+	if got, want := opening[w.ID], (openingStockOf{hundredths: 23, value: 500}); got != want {
+		t.Errorf("historyStock.opening[%s] = %+v, want %+v", w.ID, got, want)
+	}
+}
+
+// A new Desktop item with an Asset Value that is not an amount before the
+// Starting date: its products row is the Error, and it is not created.
+func TestOpeningStock_DesktopNewItemAssetValue(t *testing.T) {
+	lists := testListsFile("case-items.iif", []byte("!INVITEM\tNAME\tINVITEMTYPE\tACCNT\tASSETACCNT\tCOGSACCNT\n"+
+		"INVITEM\tGizmo\tINVENTORY\tQBO case Sales\tQBO case Stock asset\tQBO case COGS\n"))
+	stock := testDesktopStockFile(t, testDesktopItemRows{"Gizmo", [][7]string{
+		{"Bill", "02/01/2026", "Vend A", "7", "10", "10", "abc"},   // row 4
+		{"Bill", "02/02/2026", "Vend A", "8", "0", "10", "100.00"}, // row 5
+	}})
+	summary := testFile(t, api.KindInventory, "case-desktop-summary.csv", testCSV(t,
+		[]string{"", "On Hand", "U/M", "Avg Cost", "Asset Value", "% of Tot Asset", "Sales Price", "Retail Value", "% of Tot Retail"},
+		[]string{"Inventory", "", "", "", "", "", "", "", ""},
+		[]string{"Gizmo", "10", "ea", "10.00", "100.00", "100%", "", "", ""},
+		[]string{"Total Inventory", "10", "ea", "", "100.00", "100%", "", "", ""},
+		[]string{"TOTAL", "10", "ea", "", "100.00", "100%", "", "", ""},
+	), nil)
+	resp := testPlanStock(t, testDesktopStockSnapshot(), testDesktopBill(t), lists, stock, summary)
+	testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusError, testUnknownText(4))
+	if n := len(testWrites(resp, api.KindProducts)); n != 0 {
+		t.Errorf("%d products writes, want 0", n)
+	}
+}
+
+// The rows whose numbers are not in the period sums as they should be carry
+// a flag where their problem is added; other problems do not.
+func TestReadHistoryStock_UnknownFlags(t *testing.T) {
+	var rows []*stockRow
+	testProbe(t, func(r *run) { rows = r.stock.rows })
+	testPlanHistory(t, testStockSnapshot(), testJournal(t), testStockFile(t,
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "x", "10.00", "", ""},       // row 6
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "1.555", "10.00", "", ""},   // row 7
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "2000000", "10.00", "", ""}, // row 8
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "1", "abc", "", ""},         // row 9
+		[9]string{"QBO case Widget", "", "Check", "10", "", "1", "10.00", "", ""},                 // row 10
+		[9]string{"QBO case Widget", "13/45/2026", "Check", "10", "", "1", "10.00", "", ""},       // row 11
+		[9]string{"QBO case Nothing", "02/01/2026", "Check", "10", "", "1", "10.00", "", ""},      // row 12
+		[9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "2", "-10.00", "", ""},      // row 13
+	))
+	want := []bool{true, true, true, true, true, true, false, false}
+	if len(rows) != len(want) {
+		t.Fatalf("%d rows, want %d", len(rows), len(want))
+	}
+	for i, st := range rows {
+		if st.unread != want[i] || st.valueUnread {
+			t.Errorf("row %d: unread %v, valueUnread %v; want %v, false", st.row.Number, st.unread, st.valueUnread, want[i])
+		}
+	}
+	s, items := testDesktopStockRows(t, testDesktopStockFile(t,
+		testDesktopItemRows{"Gamma", [][7]string{
+			{"Bill", "02/01/2026", "Vend A", "1", "2", "2", "20.00"},
+			{"Bill", "02/02/2026", "Vend A", "2", "1", "3", "abc"},
+		}},
+		testDesktopItemRows{"Beta", [][7]string{
+			{"Bill", "02/01/2026", "Vend A", "1", "5", "12", "60.00"},
+		}},
+	))
+	desktopRowValues(s, items["Gamma"])
+	desktopRowValues(s, items["Beta"])
+	if g := items["Gamma"]; g[0].valueUnread || g[0].unread || !g[1].valueUnread || g[1].unread {
+		t.Errorf("Gamma: %+v %+v; want only row 2 with valueUnread", *g[0], *g[1])
+	}
+	if b := items["Beta"][0]; !b.unread || b.valueUnread {
+		t.Errorf("Beta: unread %v, valueUnread %v; want true, false", b.unread, b.valueUnread)
+	}
+}
+
 func TestOpeningStock_OpeningEntryIsLess(t *testing.T) {
 	stock := testStockFile(t,
 		[9]string{testBolt, "01/10/2026", "Check", "1", "", "3", "150.00", "", ""}, // row 6

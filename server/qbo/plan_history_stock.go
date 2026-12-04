@@ -69,6 +69,13 @@ type stockRow struct {
 	// problems are the problems of the cells, kept after the status of the
 	// row is set.
 	problems []string
+	// unread is true when a quantity, a cost or a date of the row is not
+	// read, or the Desktop report does not start at the item's first row: the
+	// numbers of the row are not in the period sums as they should be.
+	unread bool
+	// valueUnread is true for a row of a Desktop sheet whose Asset Value is
+	// not read: its change goes into the value of the next row.
+	valueUnread bool
 }
 
 // desktopRowValues gives the rows of one item of a Desktop Valuation Detail,
@@ -86,6 +93,7 @@ func desktopRowValues(s sheet, rows []*stockRow) {
 		if !ok {
 			st.value = 0
 			st.problems = append(st.problems, msgStockAssetValue)
+			st.valueUnread = true
 			continue
 		}
 		st.value, last = after-last, after
@@ -98,6 +106,7 @@ func desktopRowValues(s sheet, rows []*stockRow) {
 	notFirst := fmt.Sprintf(msgStockNotFirstF, first.label)
 	for _, st := range rows {
 		st.problems = append(st.problems, notFirst)
+		st.unread = true
 	}
 }
 
@@ -299,15 +308,18 @@ func readStockRow(r *run, s sheet, row Row) *stockRow {
 	}
 	if text := strings.TrimSpace(s.cell(row, "date")); text == "" {
 		st.problems = append(st.problems, msgStockNoDate)
+		st.unread = true
 	} else if day, ok := ParseDay(text, s.file.DateFormat); ok {
 		st.day = day
 	} else {
 		st.problems = append(st.problems, fmt.Sprintf(msgStockDateF, text, s.file.DateFormat))
+		st.unread = true
 	}
 	hundredths, problem := stockHundredths(s.cell(row, "quantity"))
 	switch {
 	case problem != "":
 		st.problems = append(st.problems, problem)
+		st.unread = true
 	default:
 		st.hundredths = hundredths
 	}
@@ -315,6 +327,7 @@ func readStockRow(r *run, s sheet, row Row) *stockRow {
 		value, ok := ParseCents(text)
 		if !ok {
 			st.problems = append(st.problems, msgStockCost)
+			st.unread = true
 		}
 		st.value = value
 	}

@@ -114,6 +114,9 @@ type inventoryRow struct {
 	product  *productRow
 	// detail is the detail of the row in the review.
 	detail string
+	// unread is true when the quantity or the value of the row is not read:
+	// the item has no Summary.
+	unread bool
 }
 
 // planProducts plans the products file and the Inventory value file in two
@@ -547,11 +550,13 @@ func readInventoryRows(r *run, s sheet, present bool) []*inventoryRow {
 		quantity, decimals, ok := ParseQuantity(s.cell(row, "quantity"))
 		if !ok {
 			fail(msgInvQuantity)
+			inv.unread = true
 			continue
 		}
 		value, ok := ParseCents(s.cell(row, "value"))
 		if !ok {
 			fail(msgInvValue)
+			inv.unread = true
 			continue
 		}
 		inv.quantity, inv.decimals, inv.value = quantity, decimals, value

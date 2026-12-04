@@ -3,7 +3,6 @@ package qbo
 import (
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
@@ -82,9 +81,7 @@ func planOpeningStock(r *run, products []*productRow, invRows []*inventoryRow) (
 			unknownOpening(r, o)
 			continue
 		}
-		// A Summary quantity of more than 2 decimals has no derivation in
-		// hundredths: the item gets detailDecimals below.
-		if o.decimals <= maxQuantityDecimals && (o.hasPeriod || o.opening() != (openingStockOf{})) {
+		if o.hasPeriod || o.opening() != (openingStockOf{}) {
 			switch {
 			case o.inv != nil:
 				o.inv.detail = o.detail()
@@ -142,14 +139,20 @@ func deriveOpenings(r *run, products []*productRow, invRows []*inventoryRow) []*
 		}
 	}
 	for _, inv := range invRows {
-		if inv.product != nil || inv.status != "" {
+		// A later row of the same name is not the item's Summary, and a row
+		// with no name names no item.
+		if inv.product != nil || inv.status != "" && !inv.unread {
 			continue
 		}
-		if ref, ok := r.findReportItem(inv.name, inv.row.Group); ok && ref.typ == "inventory" {
+		ref, ok := r.findReportItem(inv.name, inv.row.Group)
+		switch {
+		case !ok || ref.typ != "inventory":
+		case inv.unread:
+			item(ref.id, inv.name).unknown = fmt.Sprintf(msgInvRowErrorF, inv.row.Number)
+		default:
 			item(ref.id, inv.name).setSummary(inv)
 		}
 	}
-	desktop := r.sheets[api.KindInventoryHistory].table.Source == api.SourceDesktop
 	for _, rows := range r.stock.items {
 		id := rows[0].item
 		if strings.HasPrefix(id, "\x00") {
@@ -163,11 +166,14 @@ func deriveOpenings(r *run, products []*productRow, invRows []*inventoryRow) []*
 				o.period.hundredths += st.hundredths
 				o.period.value += st.value
 			}
-			if o.unknown == "" && stockRowUnknown(r, desktop, st) {
+			if o.unknown == "" && stockRowUnknown(r, st) {
 				o.unknown = fmt.Sprintf(msgStockUnknownF, st.row.Number)
 			}
 		}
-		if o.unknown == "" && o.decimals <= maxQuantityDecimals {
+		// A Summary quantity of more than 2 decimals is kept rounded to
+		// hundredths: the item gets no fields, and a later rule that needs
+		// the opening finds it.
+		if o.unknown == "" {
 			r.stock.opening[id] = o.opening()
 		}
 	}
@@ -182,43 +188,16 @@ func (o *itemOpening) setSummary(inv *inventoryRow) {
 	o.summary = openingStockOf{hundredths: int64(math.Round(inv.quantity * 100)), value: inv.value}
 }
 
-// unknownStockProblems are the cell problems of a stock row whose numbers are
-// not in the period sums as they should be: a quantity, a cost or a date that
-// is not read, or a Desktop report that does not start at the first row.
-var unknownStockProblems = []string{msgStockQuantity, msgStockDecimals, msgStockQuantityOver, msgStockCost, msgStockNoDate}
-
-// unknownStockPrefixes are the texts before the first verb of the formatted
-// problems of unknownStockProblems.
-var unknownStockPrefixes = []string{formatPrefix(msgStockDateF), formatPrefix(msgStockNotFirstF)}
-
-func formatPrefix(format string) string {
-	before, _, _ := strings.Cut(format, "%")
-	return before
-}
-
 // stockRowUnknown answers whether a row makes the opening of its item not
-// known (rule 7): a row of the period or with no date that is read, with a
-// problem of unknownStockProblems; or a row of a Desktop sheet with an Asset
-// Value that is not read, on or before the Starting date: its change goes into
-// the value of the next row.
-func stockRowUnknown(r *run, desktop bool, st *stockRow) bool {
-	for _, problem := range st.problems {
-		if desktop && problem == msgStockAssetValue && (st.day == "" || st.day <= r.req.Date) {
-			return true
-		}
-		if st.day != "" && !r.inPeriod(st.day) {
-			continue
-		}
-		if slices.Contains(unknownStockProblems, problem) {
-			return true
-		}
-		for _, prefix := range unknownStockPrefixes {
-			if strings.HasPrefix(problem, prefix) {
-				return true
-			}
-		}
+// known (rule 7): a row of the period or with no date that is read, whose
+// numbers are not read; or a row of a Desktop sheet with an Asset Value that
+// is not read, on or before the Starting date: its change goes into the value
+// of the next row.
+func stockRowUnknown(r *run, st *stockRow) bool {
+	if st.valueUnread && (st.day == "" || st.day <= r.req.Date) {
+		return true
 	}
-	return false
+	return st.unread && (st.day == "" || r.inPeriod(st.day))
 }
 
 // unknownOpening applies rule 7 to an item whose opening is not known: a new
