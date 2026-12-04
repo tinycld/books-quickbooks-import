@@ -25,7 +25,6 @@ const (
 	reasonNoAmounts    = "the transaction has no amounts"
 	noteNoJournal      = "Include history is on and there is no Journal file. Add the Journal report (All Dates), or turn Include history off."
 	msgNoJournal       = "The Journal file is missing."
-	msgHistoryOpening  = "Books has opening balances already: the history cannot come in on top of them."
 	msgHistoryLinesF   = "Books takes at most 1,000 lines in one entry; the transaction has %d."
 	msgHistoryIDF      = "The transaction id %q has a space or a bracket."
 	msgVoidEntryF      = "Void the entry %s in Books, then import again."
@@ -181,6 +180,7 @@ func planFullHistory(r *run) {
 		return
 	}
 	planHistory(r)
+	r.checkUnread()
 	stock := matchHistoryStock(r)
 	open := matchHistoryOpen(r)
 	settleHistory(r)
@@ -200,7 +200,7 @@ func planFullHistory(r *run) {
 	r.emitSetup()
 	open.emitProduct(r)
 	r.emitDocs()
-	planHistoryBalances(r)
+	planHistoryOpening(r)
 }
 
 // skipHistoryKinds makes each row of a history file Skipped: the user gave the
@@ -345,10 +345,13 @@ func settleHistory(r *run) {
 		// whole period.
 		case closeDate != "" && r.openingDay != "" && r.openingDay <= closeDate:
 			e.fail(fmt.Sprintf(msgClosedF, closeDate))
+		// Spec 10.2.7: on top of opening balances that are not the history's
+		// own, the period would bring their amounts a second time. The
+		// history's own entry holds only the balances before the period.
+		case r.foreignOpening():
+			e.fail(msgHistoryForeignOpening)
 		case exists:
 			e.draft = ref.ID
-		case r.booksHasOpeningEntry():
-			e.fail(msgHistoryOpening)
 		}
 	}
 }

@@ -201,6 +201,19 @@ type run struct {
 	// historyStart is the first day of the period of the history and
 	// openingDay the day before it; both "" with Include history off.
 	historyStart, openingDay string
+	// openingLess is account id → the debit less the credit, in cents, that
+	// other records of the run bring on the opening day: the line of the
+	// account in the history's opening balance entry is its opening balance
+	// less this.
+	openingLess map[string]int64
+	// balancesProblem and unreadProblem, when not "", are the Error of every
+	// row of the history's Trial Balance: no opening balance entry is
+	// written. unreadProblem is set when a transaction of the period was not
+	// read (spec 10.2.8).
+	balancesProblem, unreadProblem string
+	// balanceRows is the rows of the history's Trial Balance, read once
+	// (historyBalanceRows).
+	balanceRows []*balanceRow
 	// clearing is the clearing accounts of the history that a rule asked
 	// for, by kind.
 	clearing map[string]*clearingAccount
@@ -418,6 +431,7 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		products:        map[string]productRef{},
 		inactiveVendors: map[string]bool{},
 		openingValues:   map[string]int64{},
+		openingLess:     map[string]int64{},
 
 		customers:         map[string]string{},
 		inactiveCustomers: map[string]bool{},

@@ -7,7 +7,8 @@ import (
 	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
-// The balances with Include history on.
+// The balances with Include history on. The rules of the opening balance
+// entry are tested in plan_history_start_test.go (TestHistoryOpening_*).
 
 // testHistorySet is the real set with the Journal: the lists, the products,
 // the Inventory value file and the Trial Balance.
@@ -20,25 +21,28 @@ func testHistorySet(t *testing.T) []File {
 		testRealFile(t, api.KindHistory, "testdrive-journal.csv"))
 }
 
-func TestPlanHistoryBalances_TheRealSetAgrees(t *testing.T) {
+// The Journal of the real set is All Dates and the history starts before it:
+// every balance sheet account opens at 0, so no opening entry is written
+// (spec 10.2).
+func TestPlanHistoryBalances_TheRealSetWritesNoEntry(t *testing.T) {
 	resp := testRealPlanHistory(t, api.Snapshot{}, testHistorySet(t)...)
 	k := testKind(t, resp, api.KindBalances)
 	counts := testCounts(k)
-	if len(counts) != 1 || counts["skipped: "+reasonHistoryBalance] != len(k.Rows) || len(k.Rows) == 0 {
-		t.Fatalf("balances rows: %v, want every row Skipped", counts)
+	derived := counts["skipped: "+reasonNoBalance]
+	if len(counts) != 2 || derived == 0 || derived+counts["skipped: "+reasonHistoryBalance] != len(k.Rows) {
+		t.Fatalf("balances rows: %v, want every row Skipped: no balance or the history brings the balance", counts)
 	}
-	checked := 0
 	for _, row := range k.Rows {
-		if strings.HasPrefix(row.Detail, "The history agrees: ") {
-			checked++
+		switch {
+		case row.Reason == reasonHistoryBalance && row.Detail != "":
+			t.Errorf("%s: income or expense row with detail %q", row.Name, row.Detail)
+		case row.Reason == reasonNoBalance && (!strings.HasPrefix(row.Detail, "Trial Balance ") || !strings.HasSuffix(row.Detail, ": opening balance 0.00.")):
+			t.Errorf("%s: detail %q, want an opening balance of 0.00", row.Name, row.Detail)
 		}
 		// The Trial Balance of the real set: Checking 1,201.00 debit.
-		if row.Name == "Checking" && row.Detail != "The history agrees: 1,201.00 debit." {
+		if row.Name == "Checking" && row.Detail != "Trial Balance 1,201.00 debit, less the period's 1,201.00 debit: opening balance 0.00." {
 			t.Errorf("Checking: detail %q", row.Detail)
 		}
-	}
-	if checked == 0 {
-		t.Error("no row was checked against the history")
 	}
 	for _, g := range resp.Writes {
 		if g.Kind == api.KindBalances || g.Kind == api.KindIncomeExpenses {
@@ -155,47 +159,6 @@ func TestPlanHistoryBalances_NoStockNoteWithoutTheJournal(t *testing.T) {
 	}
 }
 
-func TestPlanHistoryBalances_ADifferenceIsAnError(t *testing.T) {
-	journal := testJournal(t, testBlocks(
-		testCheckBlock("1", "02/01/2026", "100", "10.00"),
-		[][9]string{
-			{"2"},
-			{"", "02/02/2026", "Deposit", "", "", "", "QBO case Savings", "50.00", ""},
-			{"", "", "", "", "", "", "QBO case Sales", "", "50.00"},
-			{"Total for 2", "", "", "", "", "", "", "50.00", "50.00"},
-		})...)
-	balances := testBalancesFile(t, "November 29, 2026",
-		[3]string{"QBO case Checking", "", "10.00"},              // row 6: agrees
-		[3]string{"QBO case Card", "", "5.00"},                   // row 7: the history has no line
-		[3]string{"QBO case Sales", "", "50.00"},                 // row 8: income
-		[3]string{"QBO case Opening Balance Equity", "", "1.00"}, // row 9: equity
-	)
-	resp := testPlanHistory(t, testBalanceSnapshot(), journal, balances)
-	k := testKind(t, resp, api.KindBalances)
-	testStatus(t, k, 6, api.StatusSkipped, reasonHistoryBalance)
-	testStatus(t, k, 7, api.StatusError, "The history gives 0.00 and the Trial Balance gives 5.00 credit.")
-	testStatus(t, k, 8, api.StatusSkipped, reasonHistoryBalance)
-	testStatus(t, k, 9, api.StatusSkipped, reasonHistoryBalance)
-	if got := testRow(t, k, 6).Detail; got != "The history agrees: 10.00 credit." {
-		t.Errorf("row 6: detail %q", got)
-	}
-	if got := testRow(t, k, 8).Detail; got != "" {
-		t.Errorf("row 8: detail %q", got)
-	}
-	// Savings has a balance in the history and no row in the file: a row
-	// with no row of the file (Row 0).
-	if len(k.Rows) != 5 {
-		t.Fatalf("%d balances rows, want 5", len(k.Rows))
-	}
-	if got := testRow(t, k, 0); got.Name != "QBO case Savings" || got.Status != api.StatusError || got.Reason != "The history gives 50.00 debit and the Trial Balance gives 0.00." {
-		t.Errorf("the row of Savings: %+v", got)
-	}
-	// The history entries come in: the check blocks no write.
-	if got := testCounts(testKind(t, resp, api.KindHistory)); got["ready: "] != 2 {
-		t.Errorf("history rows: %v", got)
-	}
-}
-
 func TestPlanHistoryBalances_AnotherDayAndNoJournal(t *testing.T) {
 	journal := testJournal(t, testCheckBlock("1", "02/01/2026", "100", "10.00")...)
 	balances := testBalancesFile(t, "November 30, 2026", [3]string{"QBO case Checking", "", "10.00"})
@@ -224,12 +187,15 @@ func TestPlanHistoryBalances_ASecondRunAndALaterTransaction(t *testing.T) {
 	if got := testCounts(testKind(t, resp, api.KindHistory)); got["skipped: "+reasonExists] != 1 || got["ready: "] != 1 || got["skipped: "+reasonAfterStart] != 1 {
 		t.Fatalf("history rows: %v", got)
 	}
+	// The posted transaction counts in the period, the later one does not:
+	// Checking opens at 0 and no opening entry is written.
 	k := testKind(t, resp, api.KindBalances)
-	testStatus(t, k, 6, api.StatusSkipped, reasonHistoryBalance)
-	if got := testRow(t, k, 6).Detail; got != "The history agrees: 30.00 credit." {
+	testStatus(t, k, 6, api.StatusSkipped, reasonNoBalance)
+	if got := testRow(t, k, 6).Detail; got != "Trial Balance 30.00 credit, less the period's 30.00 credit: opening balance 0.00." {
 		t.Errorf("row 6: detail %q", got)
 	}
 	if len(k.Rows) != 1 {
 		t.Errorf("%d balances rows, want 1: Van:Fuel is an expense account", len(k.Rows))
 	}
+	testNoOpeningEntry(t, resp)
 }

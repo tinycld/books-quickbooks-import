@@ -1,6 +1,8 @@
 package qbo
 
 import (
+	"fmt"
+	"reflect"
 	"testing"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
@@ -213,6 +215,74 @@ func TestHistoryStart_CloseDate(t *testing.T) {
 	}
 }
 
+// testMoveBlock is the rows of one balanced transaction of testJournal with
+// no number and no name: amount from the credit account to the debit
+// account.
+func testMoveBlock(id, date, typ, debit, credit, amount string) [][9]string {
+	return [][9]string{
+		{id},
+		{"", date, typ, "", "", "", debit, amount, ""},
+		{"", "", "", "", "", "", credit, "", amount},
+		{"Total for " + id, "", "", "", "", "", "", amount, amount},
+	}
+}
+
+// testNonZero is sums without its 0 values.
+func testNonZero(sums map[string]int64) map[string]int64 {
+	out := map[string]int64{}
+	for id, cents := range sums {
+		if cents != 0 {
+			out[id] = cents
+		}
+	}
+	return out
+}
+
+func TestPeriodSums(t *testing.T) {
+	var r *run
+	testProbe(t, func(got *run) { r = got })
+	snap := testOpenSnapshot()
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000001", Number: "JE-1", Memo: "QuickBooks Check 102 [QB 3]", Status: "posted"}}
+	journal := testJournal(t, testBlocks(
+		testOpenBlock("1", "03/04/2026", "Invoice", "1002", "QBO case Marina", "100.00"),               // Ready, 30.00 of it open
+		testCheckBlock("2", "03/05/2026", "101", "10.00"),                                              // Ready
+		testCheckBlock("3", "03/06/2026", "102", "20.00"),                                              // Books holds it
+		testCheckBlock("4", "02/01/2026", "103", "40.00"),                                              // before the start
+		testCheckBlock("5", "11/30/2026", "104", "80.00"),                                              // after the Starting date
+		testMoveBlock("6", "03/07/2026", "Deposit", "QBO case Checking", "QBO case Nowhere", "160.00"), // an account not found
+	)...)
+	invoices := testOpenInvoices(t, "November 29, 2026",
+		[8]string{testBucket},
+		[8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "", "30.00"},
+		[8]string{testBucketTotal},
+	)
+	resp := testPlanHistoryFrom(t, "2026-03-01", testCaseDate, snap, journal, invoices)
+	h := testKind(t, resp, api.KindHistory)
+	testStatus(t, h, 7, api.StatusReady, "")
+	testStatus(t, h, 11, api.StatusReady, "")
+	testStatus(t, h, 15, api.StatusSkipped, reasonExists)
+	// The open invoice moved a part of the A/R line to the clearing account:
+	// the written lines put less than 100.00 on Accounts receivable.
+	for _, e := range r.history {
+		if e.Block.ID != "1" {
+			continue
+		}
+		var out int64
+		for _, line := range e.Out {
+			if line.account.id == testReceivable {
+				out += line.Debit - line.Credit
+			}
+		}
+		if out == 10000 {
+			t.Errorf("the open invoice left the A/R line whole: %+v", e.Out)
+		}
+	}
+	want := map[string]int64{"snapcheck000001": -3000, "snapfuela000001": 3000, testReceivable: 10000, "snapsales000001": -10000}
+	if got := testNonZero(r.periodSums()); !reflect.DeepEqual(got, want) {
+		t.Errorf("periodSums = %v, want %v", got, want)
+	}
+}
+
 func TestInSums(t *testing.T) {
 	var r *run
 	testProbe(t, func(got *run) { r = got })
@@ -257,5 +327,388 @@ func TestInSums(t *testing.T) {
 	}
 	if len(seen) != len(want) {
 		t.Errorf("transactions %v; want 7", seen)
+	}
+}
+
+// The opening balances at the history start (spec 10.2): fiscal month 1, the
+// history start 2026-01-01, the Starting date 2026-11-30.
+const (
+	testOpeningStart = "2026-01-01"
+	testOpeningDate  = "2026-11-30"
+	testOpeningDay   = "2025-12-31"
+	testOpeningAsOf  = "November 30, 2026"
+	testLoan         = "snaploan0000001"
+	testOwner        = "snapowner000001"
+	testUndeposited  = "snapundep000001"
+	testReceivable2  = "snapar000000002"
+	testChecking     = "snapcheck000001"
+)
+
+// testOpeningSnapshot is testOpenSnapshot with the accounts of the opening
+// cases.
+func testOpeningSnapshot() api.Snapshot {
+	snap := testOpenSnapshot()
+	snap.Accounts = append(snap.Accounts,
+		api.SnapshotAccount{ID: testLoan, FullName: "QBO case Loan", Type: "long_term_liability", DetailType: "notes_payable"},
+		api.SnapshotAccount{ID: testOwner, FullName: "QBO case Owner Equity", Type: "equity", DetailType: "owners_equity"},
+		api.SnapshotAccount{ID: testUndeposited, FullName: "QBO case Undeposited", Type: "other_current_asset", DetailType: "undeposited_funds"},
+		api.SnapshotAccount{ID: "snappetty000001", FullName: "QBO case Petty", Type: "other_current_asset", DetailType: "other_current_asset"},
+		api.SnapshotAccount{ID: testReceivable2, FullName: "QBO case Receivable 2", Type: "accounts_receivable", DetailType: "accounts_receivable"},
+	)
+	return snap
+}
+
+// testPlanOpening plans a history from testOpeningStart through
+// testOpeningDate.
+func testPlanOpening(t *testing.T, snap api.Snapshot, files ...File) api.PlanResponse {
+	t.Helper()
+	return testPlanHistoryFrom(t, testOpeningStart, testOpeningDate, snap, files...)
+}
+
+// testOpeningNets checks the opening balance entry of the plan (dated the
+// opening day, with the import's memo, then posted) and answers the debit
+// less the credit of each line by account id.
+func testOpeningNets(t *testing.T, resp api.PlanResponse) map[string]int64 {
+	t.Helper()
+	e := testOneEntry(t, resp, api.KindBalances)
+	if e.entry["date"] != testOpeningDay || e.entry["memo"] != testOpeningMemo || e.entry["origin"] != "opening_balance" || e.entry["status"] != "draft" {
+		t.Errorf("opening entry %v; want a draft of %s with the import's memo", e.entry, testOpeningDay)
+	}
+	if post := e.post; post.Kind != api.KindBalances || len(post.Writes) != 1 || post.Writes[0].Op != api.OpUpdate || post.Writes[0].ID != e.id || post.Writes[0].Body != testPostedBody {
+		t.Errorf("the group after the entry: %+v; want its post", post)
+	}
+	nets := map[string]int64{}
+	for account, line := range testCheckEntry(t, e) {
+		nets[account] = testNet(t, line)
+	}
+	return nets
+}
+
+// testNoOpeningEntry fails when the plan has a group of the kind balances.
+func testNoOpeningEntry(t *testing.T, resp api.PlanResponse) {
+	t.Helper()
+	for _, g := range resp.Writes {
+		if g.Kind == api.KindBalances {
+			t.Errorf("a group of the kind balances: %+v", g)
+		}
+	}
+}
+
+// testEveryRow fails when a row of the kind has another status or reason.
+func testEveryRow(t *testing.T, k api.PlanKind, status, reason string) {
+	t.Helper()
+	if len(k.Rows) == 0 {
+		t.Errorf("%s: no rows", k.Kind)
+	}
+	for _, row := range k.Rows {
+		if row.Status != status || row.Reason != reason {
+			t.Errorf("%s row %d (%s): %q %q; want %q %q", k.Kind, row.Row, row.Name, row.Status, row.Reason, status, reason)
+		}
+	}
+}
+
+func TestHistoryOpening_Derived(t *testing.T) {
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
+	rows := [][3]string{
+		{"QBO case Checking", "1,000.00", ""},   // row 6
+		{"QBO case Loan", "", "400.00"},         // row 7
+		{"QBO case Sales", "", "300.00"},        // row 8
+		{"QBO case Owner Equity", "", "300.00"}, // row 9
+	}
+	resp := testPlanOpening(t, testOpeningSnapshot(), journal, testBalancesFile(t, testOpeningAsOf, rows...))
+	want := map[string]int64{testChecking: 70000, testLoan: -40000, testOwner: -30000}
+	if got := testOpeningNets(t, resp); !reflect.DeepEqual(got, want) {
+		t.Errorf("opening lines %v, want %v", got, want)
+	}
+	k := testKind(t, resp, api.KindBalances)
+	testStatus(t, k, 6, api.StatusReady, "")
+	if got := testRow(t, k, 6).Detail; got != "Trial Balance 1,000.00 debit, less the period's 300.00 debit: opening balance 700.00 debit." {
+		t.Errorf("row 6: detail %q", got)
+	}
+	testStatus(t, k, 8, api.StatusSkipped, reasonHistoryBalance)
+	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusReady, "")
+
+	// Without the Owner Equity row Opening Balance Equity balances the entry.
+	resp = testPlanOpening(t, testOpeningSnapshot(), journal, testBalancesFile(t, testOpeningAsOf, rows[:3]...))
+	want = map[string]int64{testChecking: 70000, testLoan: -40000, testOBE: -30000}
+	if got := testOpeningNets(t, resp); !reflect.DeepEqual(got, want) {
+		t.Errorf("without Owner Equity: opening lines %v, want %v", got, want)
+	}
+}
+
+func TestHistoryOpening_Signs(t *testing.T) {
+	journal := testJournal(t, testBlocks(
+		testMoveBlock("1", "03/02/2026", "Check", "QBO case Van:Fuel", "QBO case Card", "250.00"),
+		testMoveBlock("2", "03/03/2026", "Deposit", "QBO case Savings", "QBO case Sales", "40.00"),
+		testMoveBlock("3", "03/04/2026", "Deposit", "QBO case Receivable", "QBO case Sales", "15.00"),
+		testMoveBlock("4", "03/05/2026", "Deposit", "QBO case Undeposited", "QBO case Sales", "80.00"),
+		testMoveBlock("5", "03/06/2026", "Deposit", "QBO case Checking", "QBO case Sales", "50.00"),
+	)...)
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Card", "", "100.00"},    // row 6: a credit account, more period credits than its balance
+		[3]string{"QBO case Undeposited", "", ""},   // row 7: both cells blank, period lines
+		[3]string{"QBO case Petty", "", ""},         // row 8: both cells blank, no period line
+		[3]string{"QBO case Checking", "50.00", ""}, // row 9: opening 0
+	)
+	resp := testPlanOpening(t, testOpeningSnapshot(), journal, balances)
+	want := map[string]int64{"snapcard0000001": 15000, testUndeposited: -8000, testReceivable: -1500, "snapsaving00001": -4000, testOBE: -1500}
+	if got := testOpeningNets(t, resp); !reflect.DeepEqual(got, want) {
+		t.Errorf("opening lines %v, want %v", got, want)
+	}
+	k := testKind(t, resp, api.KindBalances)
+	testStatus(t, k, 6, api.StatusReady, "")
+	if got := testRow(t, k, 6).Detail; got != "Trial Balance 100.00 credit, less the period's 250.00 credit: opening balance 150.00 debit." {
+		t.Errorf("row 6: detail %q", got)
+	}
+	testStatus(t, k, 7, api.StatusReady, "")
+	if got := testRow(t, k, 7).Detail; got != "Trial Balance 0.00, less the period's 80.00 debit: opening balance 80.00 credit." {
+		t.Errorf("row 7: detail %q", got)
+	}
+	testStatus(t, k, 8, api.StatusSkipped, reasonNoBalance)
+	// The accounts with period lines and no row: rows with number 0 after the
+	// rows of the file, in the order of their full names.
+	if len(k.Rows) != 6 {
+		t.Fatalf("%d balances rows, want 6: %+v", len(k.Rows), k.Rows)
+	}
+	for i, name := range []string{"QBO case Receivable", "QBO case Savings"} {
+		row := k.Rows[4+i]
+		if row.Row != 0 || row.Name != name || row.Status != api.StatusReady {
+			t.Errorf("balances row %d: %+v; want row 0 of %s, Ready", 4+i, row, name)
+		}
+	}
+	if got := k.Rows[5].Detail; got != "Trial Balance 0.00, less the period's 40.00 debit: opening balance 40.00 credit." {
+		t.Errorf("the row of Savings: detail %q", got)
+	}
+}
+
+func TestHistoryOpening_UnreadTransaction(t *testing.T) {
+	read := testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")     // row 7
+	unread := testMoveBlock("2", "03/03/2026", "Deposit", "QBO case Checking", "QBO case Nowhere", "200.00") // row 11
+	balances := testBalancesFile(t, testOpeningAsOf, [3]string{"QBO case Checking", "1,000.00", ""})
+	journal := testJournal(t, testBlocks(read, unread)...)
+	resp := testPlanOpening(t, testOpeningSnapshot(), journal, balances)
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, msgHistoryUnread)
+	testNoOpeningEntry(t, resp)
+	h := testKind(t, resp, api.KindHistory)
+	testStatus(t, h, 7, api.StatusReady, "")
+	if got := testRow(t, h, 11); got.Status != api.StatusError {
+		t.Errorf("the deposit of 200.00: %+v, want an Error", got)
+	}
+
+	// The second run, after the user corrected the row: the opening balance
+	// holds neither deposit.
+	snap := testOpeningSnapshot()
+	snap.Accounts = append(snap.Accounts, api.SnapshotAccount{ID: "snapnowhere0001", FullName: "QBO case Nowhere", Type: "income", DetailType: "service_income"})
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000001", Number: "JE-1", Memo: "QuickBooks Deposit [QB 1]", Status: "posted"}}
+	resp = testPlanOpening(t, snap, journal, balances)
+	if got, want := testOpeningNets(t, resp), map[string]int64{testChecking: 50000, testOBE: -50000}; !reflect.DeepEqual(got, want) {
+		t.Errorf("second run: opening lines %v, want %v", got, want)
+	}
+	h = testKind(t, resp, api.KindHistory)
+	testStatus(t, h, 7, api.StatusSkipped, reasonExists)
+	testStatus(t, h, 11, api.StatusReady, "")
+
+	for _, c := range []struct {
+		name, date string
+		unread     bool
+	}{
+		{"before the history start", "12/15/2025", false},
+		{"after the starting date", "12/01/2026", false},
+		{"a date that is not read", "13/45/2026", true},
+	} {
+		other := testMoveBlock("2", c.date, "Deposit", "QBO case Checking", "QBO case Nowhere", "200.00")
+		resp := testPlanOpening(t, testOpeningSnapshot(), testJournal(t, testBlocks(read, other)...), balances)
+		got := testRow(t, testKind(t, resp, api.KindBalances), 6)
+		if (got.Reason == msgHistoryUnread) != c.unread {
+			t.Errorf("%s: balances row 6 %q %q; want the unread Error %v", c.name, got.Status, got.Reason, c.unread)
+		}
+	}
+
+	// An open invoice row's Error spreads to a transaction whose lines are
+	// read: its amount is in the sums.
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{testBucket},
+		[8]string{"", "03/06/2026", "Invoice", "1004", "QBO case Marina", "", "", "25.00"},
+		[8]string{testBucketTotal},
+	)
+	journal = testJournal(t, testBlocks(read, testOpenBlock("9", "03/06/2026", "Invoice", "1004", "QBO case Marina", "20.00"))...)
+	resp = testPlanOpening(t, testOpeningSnapshot(), journal, balances, invoices)
+	if got := testRow(t, testKind(t, resp, api.KindHistory), 11); got.Status != api.StatusError {
+		t.Errorf("the invoice: %+v, want the Error of its open row", got)
+	}
+	testStatus(t, testKind(t, resp, api.KindBalances), 6, api.StatusReady, "")
+}
+
+func TestHistoryOpening_AllDatesJournalWritesNoEntry(t *testing.T) {
+	journal := testJournal(t, testBlocks(
+		testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "1,000.00"),
+		testMoveBlock("2", "03/03/2026", "Check", "QBO case Van:Fuel", "QBO case Card", "30.00"),
+	)...)
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Checking", "1,000.00", ""}, // row 6
+		[3]string{"QBO case Card", "", "30.00"},        // row 7
+		[3]string{"QBO case Sales", "", "1,000.00"},    // row 8
+		[3]string{"QBO case Van:Fuel", "30.00", ""},    // row 9
+	)
+	resp := testPlanHistoryFrom(t, testHistoryStart, testOpeningDate, testOpeningSnapshot(), journal, balances)
+	testNoOpeningEntry(t, resp)
+	k := testKind(t, resp, api.KindBalances)
+	testStatus(t, k, 6, api.StatusSkipped, reasonNoBalance)
+	testStatus(t, k, 7, api.StatusSkipped, reasonNoBalance)
+	testStatus(t, k, 8, api.StatusSkipped, reasonHistoryBalance)
+	testStatus(t, k, 9, api.StatusSkipped, reasonHistoryBalance)
+	if got := testRow(t, k, 6).Detail; got != "Trial Balance 1,000.00 debit, less the period's 1,000.00 debit: opening balance 0.00." {
+		t.Errorf("row 6: detail %q", got)
+	}
+	if got := testRow(t, k, 7).Detail; got != "Trial Balance 30.00 credit, less the period's 30.00 credit: opening balance 0.00." {
+		t.Errorf("row 7: detail %q", got)
+	}
+	if len(k.Rows) != 4 || k.Errors != 0 {
+		t.Errorf("%d balances rows, %d Errors; want 4, 0", len(k.Rows), k.Errors)
+	}
+}
+
+func TestHistoryOpening_OpeningLess(t *testing.T) {
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Check", "QBO case Van:Fuel", "QBO case Sales", "5.00")...)
+	balances := testBalancesFile(t, testOpeningAsOf, [3]string{"QBO case Receivable", "500.00", ""})
+	var less map[string]int64
+	testProbe(t, func(r *run) {
+		for id, cents := range less {
+			r.openingLess[id] = cents
+		}
+	})
+	plan := func(set map[string]int64) api.PlanResponse {
+		less = set
+		return testPlanOpening(t, testOpeningSnapshot(), journal, balances)
+	}
+	resp := plan(map[string]int64{testReceivable: 10000})
+	if got, want := testOpeningNets(t, resp), map[string]int64{testReceivable: 40000, testOBE: -40000}; !reflect.DeepEqual(got, want) {
+		t.Errorf("opening lines %v, want %v", got, want)
+	}
+
+	resp = plan(map[string]int64{testReceivable: 50000})
+	testNoOpeningEntry(t, resp)
+	testStatus(t, testKind(t, resp, api.KindBalances), 6, api.StatusSkipped, reasonNoBalance)
+
+	// A second Accounts receivable account with no row and no period line.
+	resp = plan(map[string]int64{testReceivable: 10000, testReceivable2: 5000})
+	if got, want := testOpeningNets(t, resp), map[string]int64{testReceivable: 40000, testReceivable2: -5000, testOBE: -35000}; !reflect.DeepEqual(got, want) {
+		t.Errorf("two accounts: opening lines %v, want %v", got, want)
+	}
+	k := testKind(t, resp, api.KindBalances)
+	if len(k.Rows) != 2 || k.Rows[1].Row != 0 || k.Rows[1].Name != "QBO case Receivable 2" || k.Rows[1].Status != api.StatusReady {
+		t.Errorf("balances rows %+v; want a Ready row 0 of QBO case Receivable 2", k.Rows)
+	}
+}
+
+func TestHistoryOpening_BalancesProblem(t *testing.T) {
+	testProbe(t, func(r *run) { r.balancesProblem = "x" })
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Checking", "1,000.00", ""},
+		[3]string{"QBO case Sales", "", "1,000.00"},
+	)
+	resp := testPlanOpening(t, testOpeningSnapshot(), journal, balances)
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, "x")
+	testNoOpeningEntry(t, resp)
+}
+
+func TestHistoryOpening_ExistingEntries(t *testing.T) {
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...) // row 7
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Checking", "1,000.00", ""}, // row 6
+		[3]string{"QBO case Loan", "", "400.00"},       // row 7
+		[3]string{"QBO case Sales", "", "300.00"},      // row 8
+	)
+	const openingID = "snapopening0001"
+	opening := func(memo, date, status string) api.Snapshot {
+		snap := testOpeningSnapshot()
+		snap.OpeningBalanceID, snap.OpeningBalanceMemo, snap.OpeningBalanceDate, snap.OpeningBalanceStatus = openingID, memo, date, status
+		return snap
+	}
+
+	// The history's own entry, posted: the balance sheet rows are Skipped and
+	// the transactions come in.
+	resp := testPlanOpening(t, opening(testOpeningMemo, testOpeningDay, "posted"), journal, balances)
+	k := testKind(t, resp, api.KindBalances)
+	testStatus(t, k, 6, api.StatusSkipped, testExistsReason)
+	testStatus(t, k, 7, api.StatusSkipped, testExistsReason)
+	testNoOpeningEntry(t, resp)
+	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusReady, "")
+
+	// The history's own entry, a draft: it is posted, nothing is created.
+	resp = testPlanOpening(t, opening(testOpeningMemo, testOpeningDay, "draft"), journal, balances)
+	var groups []api.WriteGroup
+	for _, g := range resp.Writes {
+		if g.Kind == api.KindBalances {
+			groups = append(groups, g)
+		}
+	}
+	if len(groups) != 1 || len(groups[0].Writes) != 1 || groups[0].Writes[0].Op != api.OpUpdate || groups[0].Writes[0].ID != openingID || groups[0].Writes[0].Body != testPostedBody {
+		t.Errorf("balances groups %+v; want one post of %s", groups, openingID)
+	}
+	testStatus(t, testKind(t, resp, api.KindBalances), 6, api.StatusReady, "")
+	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusReady, "")
+
+	// An opening entry that is not the history's own: another memo, or the
+	// import's memo on the Starting date (a cutover's).
+	for _, c := range []struct{ name, memo, date string }{
+		{"another memo", "Opening balances", testOpeningDay},
+		{"a cutover's entry", testOpeningMemo, testOpeningDate},
+	} {
+		resp := testPlanOpening(t, opening(c.memo, c.date, "posted"), journal, balances)
+		testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, msgHistoryForeignOpening)
+		testEveryRow(t, testKind(t, resp, api.KindHistory), api.StatusError, msgHistoryForeignOpening)
+		testNoOpeningEntry(t, resp)
+		if writes := testWrites(resp, api.KindHistory); len(writes) != 0 {
+			t.Errorf("%s: %d history writes", c.name, len(writes))
+		}
+	}
+
+	// A transaction that Books holds stays Skipped as existing.
+	snap := opening("Opening balances", testOpeningDay, "posted")
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000001", Number: "JE-1", Memo: "QuickBooks Deposit [QB 1]", Status: "posted"}}
+	resp = testPlanOpening(t, snap, journal, balances)
+	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusSkipped, reasonExists)
+}
+
+// Uses 4 and 5 of spec 4.1.2 for the history's entry: an account with a line
+// and Opening Balance Equity come in active.
+func TestHistoryOpening_HiddenAccountsAreUsed(t *testing.T) {
+	// A Desktop Journal (a run of two sources is refused) whose Account cells
+	// are full names with no number.
+	journal := testFile(t, api.KindHistory, "case-hidden-journal.csv", testCSV(t,
+		[]string{"Trans #", "Type", "Date", "Num", "Name", "Memo", "Account", "Debit", "Credit"},
+		[]string{"201", "Transfer", "11/02/2026", "", "", "", "Checking", "", "10.00"},
+		[]string{"", "", "", "", "", "", "Group:Live", "10.00", ""},
+		[]string{"", "", "", "", "", "", "", "10.00", "10.00"},
+	), nil)
+	balances := testHiddenBalances(t, []string{"Old Bank", "100.00", ""}, []string{"Checking", "", "60.00"}, []string{"Old Sales", "", "40.00"})
+	resp := testPlanHistoryFrom(t, testOpeningStart, testHiddenDate, api.Snapshot{}, testHiddenNoStock(t), journal, balances)
+	testStatus(t, testKind(t, resp, api.KindHistory), 2, api.StatusReady, "")
+	testStatus(t, testKind(t, resp, api.KindBalances), 3, api.StatusReady, "")
+	// Old Bank 100.00, Checking 50.00 credit, Group:Live 10.00 credit: Opening
+	// Balance Equity balances the entry with 40.00 credit.
+	if lines := testOneEntry(t, resp, api.KindBalances).lines; len(lines) != 4 {
+		t.Errorf("opening lines %v, want 4", lines)
+	}
+	testHidden(t, resp, api.KindAccounts, testLineOldBank, false, detailHiddenUsed)
+	testHidden(t, resp, api.KindAccounts, testLineOBE, false, detailHiddenUsed)
+}
+
+func TestHistoryOpening_NoTrialBalance(t *testing.T) {
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
+	resp := testPlanOpening(t, testOpeningSnapshot(), journal)
+	if got := testHasNote(resp, fmt.Sprintf(noteNoTrialBalanceF, testOpeningDate)); got != 1 {
+		t.Errorf("notes %q; want the note of the missing Trial Balance", resp.Notes)
+	}
+	testNoOpeningEntry(t, resp)
+
+	balances := testBalancesFile(t, "November 29, 2026", [3]string{"QBO case Checking", "1,000.00", ""})
+	resp = testPlanOpening(t, testOpeningSnapshot(), journal, balances)
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, fmt.Sprintf(msgAsOfF, "2026-11-29", testOpeningDate))
+	testNoOpeningEntry(t, resp)
+	if got := testHasNote(resp, fmt.Sprintf(noteNoTrialBalanceF, testOpeningDate)); got != 0 {
+		t.Errorf("the note of the missing Trial Balance with the file")
 	}
 }

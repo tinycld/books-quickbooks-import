@@ -412,7 +412,7 @@ func TestPlanHistory_BooksHasOpeningBalances(t *testing.T) {
 	snap := testBalanceSnapshot()
 	snap.OpeningBalanceID, snap.OpeningBalanceDate, snap.OpeningBalanceStatus = "snapopening0001", "2026-01-01", "posted"
 	resp := testPlanHistory(t, snap, testJournal(t, testCheckBlock("1", "02/01/2026", "100", "10.00")...))
-	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusError, msgHistoryOpening)
+	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusError, msgHistoryForeignOpening)
 	if writes := testWrites(resp, api.KindHistory); len(writes) != 0 {
 		t.Errorf("%d history writes on top of opening balances", len(writes))
 	}

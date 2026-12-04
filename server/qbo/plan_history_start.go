@@ -2,6 +2,7 @@ package qbo
 
 import (
 	"fmt"
+	"sort"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
 )
@@ -12,9 +13,13 @@ import (
 // day before it.
 
 const (
-	reasonBeforeStart    = "before the history start"
-	msgHistoryStartDayF  = "The history start is not a day: %q."
-	msgHistoryStartLateF = "The history start %s is after the starting date %s."
+	reasonBeforeStart        = "before the history start"
+	msgHistoryStartDayF      = "The history start is not a day: %q."
+	msgHistoryStartLateF     = "The history start %s is after the starting date %s."
+	msgHistoryUnread         = "A transaction of the period has an error in the Journal, so the balances at the history start are not known. Correct the Journal rows that have errors, then import again."
+	msgHistoryForeignOpening = "Books has opening balances already. A history import needs a book with no opening balances."
+	noteNoTrialBalanceF      = "No Trial Balance: Books gets no balances at the history start. Add the Trial Balance report as of %s."
+	detailDerivedF           = "Trial Balance %s, less the period's %s: opening balance %s."
 )
 
 // historyStartOf is the history start of a request: "" with Include history
@@ -63,4 +68,164 @@ func (r *run) inPeriod(day string) bool {
 // one of reading it. An entry dated the opening day is never in the sums.
 func (r *run) inSums(e *historyEntry) bool {
 	return r.inPeriod(e.Block.Day) && len(e.Out) > 0
+}
+
+// periodSums is the debits less the credits of each account over the
+// transactions of the sums, in cents, by account id. It reads the lines as
+// the Journal gives them: a line that an open invoice or a stock row moved to
+// a clearing account still counts on its own account, whose balance the
+// Trial Balance holds.
+func (r *run) periodSums() map[string]int64 {
+	sums := map[string]int64{}
+	for _, e := range r.history {
+		if !r.inSums(e) {
+			continue
+		}
+		for _, line := range e.Lines {
+			sums[line.account.id] += line.Debit - line.Credit
+		}
+	}
+	return sums
+}
+
+// checkUnread sets unreadProblem when a transaction of the period, or one
+// whose date is not read, is an Error of its own reading (spec 10.2.8): its
+// lines are not in periodSums, so an opening balance would hold its amount,
+// and the run that writes it after the user corrects the row would bring the
+// amount a second time. It runs right after planHistory, when every Error is
+// one of reading.
+func (r *run) checkUnread() {
+	for _, e := range r.history {
+		if e.status == api.StatusError && len(e.Out) == 0 && (e.Block.Day == "" || r.inPeriod(e.Block.Day)) {
+			r.unreadProblem = msgHistoryUnread
+			return
+		}
+	}
+}
+
+// foreignOpening is true when Books has an opening balance entry that is not
+// the history's own (spec 10.2.7): the period would bring its balances a
+// second time.
+func (r *run) foreignOpening() bool {
+	return r.booksHasOpeningEntry() && !r.isOwnOpening(r.openingDay)
+}
+
+// historyBalanceRows is the rows of the Trial Balance of a history, read once
+// and kept; nil without the file. The rows bring no income and expenses
+// entry, so the read leaves hasIncomeExpenses as it was.
+func (r *run) historyBalanceRows() []*balanceRow {
+	if r.balanceRows != nil {
+		return r.balanceRows
+	}
+	s, ok := r.sheets[api.KindBalances]
+	if !ok {
+		return nil
+	}
+	saved := r.hasIncomeExpenses
+	r.balanceRows = readBalanceRows(r, s)
+	r.hasIncomeExpenses = saved
+	return r.balanceRows
+}
+
+// planHistoryOpening plans the opening balance entry of a history (spec
+// 10.2), dated the opening day: each balance sheet account opens at its Trial
+// Balance amount less the lines of the period. It adds the rows of the
+// Trial Balance.
+func planHistoryOpening(r *run) {
+	s, ok := r.sheets[api.KindBalances]
+	if !ok {
+		r.note(fmt.Sprintf(noteNoTrialBalanceF, r.req.Date))
+		return
+	}
+	rows := r.historyBalanceRows()
+	defer func() {
+		for _, b := range rows {
+			r.addRow(api.KindBalances, rowOf(b.row, b.name, detailOf(b), b.status, b.reason))
+		}
+	}()
+	for _, problem := range []string{r.dateProblem(s.table.AsOf), r.unreadProblem, r.balancesProblem} {
+		if problem != "" {
+			setRows(rows, api.StatusError, problem, "")
+			return
+		}
+	}
+	if r.foreignOpening() {
+		setRows(rows, api.StatusError, msgHistoryForeignOpening, "")
+		return
+	}
+	rows = append(append([]*balanceRow{}, rows...), r.deriveOpening(rows)...)
+	// Spec 10.3 is Task 14: until then the history brings no income and
+	// expenses entry.
+	r.planOpeningEntries(rows, r.openingDay, false)
+}
+
+// deriveOpening sets the amount of each balance sheet row to its line in the
+// opening balance entry, and makes each income and expense row Skipped: the
+// history brings those. It answers a row with number 0 for each balance sheet
+// account that the period or openingLess moves and the file does not list
+// (QuickBooks leaves an account with no balance out of the Trial Balance), in
+// the order of their full names.
+func (r *run) deriveOpening(rows []*balanceRow) []*balanceRow {
+	sums := r.periodSums()
+	inFile := map[string]bool{}
+	for _, b := range rows {
+		if !b.found {
+			continue
+		}
+		inFile[b.account.id] = true
+		switch {
+		case b.status == api.StatusError:
+		case b.incomeExpenses:
+			b.status, b.reason = api.StatusSkipped, reasonHistoryBalance
+		case !b.account.inactive:
+			r.deriveRow(b, sums[b.account.id])
+		}
+	}
+	moved := map[string]bool{}
+	for id, cents := range sums {
+		moved[id] = moved[id] || cents != 0
+	}
+	for id, cents := range r.openingLess {
+		moved[id] = moved[id] || cents != 0
+	}
+	var missing []*balanceRow
+	for id, isMoved := range moved {
+		if !isMoved || inFile[id] {
+			continue
+		}
+		account, ok := r.accountByID(id)
+		if !ok || !balanceSheetTypes[account.typ] {
+			continue
+		}
+		b := &balanceRow{name: account.fullName, account: account, found: true, status: api.StatusReady}
+		r.deriveRow(b, sums[id])
+		missing = append(missing, b)
+	}
+	sort.Slice(missing, func(i, j int) bool { return missing[i].name < missing[j].name })
+	return missing
+}
+
+// deriveRow sets the detail of a balance sheet row to its opening balance,
+// the row's amount (debit less credit; 0 for a row with both cells blank)
+// less the period's, and its amount to the line of the entry: that opening
+// balance less openingLess. A row with both cells blank is Ready when the
+// period or openingLess moves its account.
+func (r *run) deriveRow(b *balanceRow, period int64) {
+	less := r.openingLess[b.account.id]
+	opening := b.amount - period
+	b.detail = fmt.Sprintf(detailDerivedF, amountText(b.amount), amountText(period), amountText(opening))
+	b.amount = opening - less
+	if b.status == api.StatusSkipped && b.reason == reasonNoBalance && (period != 0 || less != 0) {
+		b.status, b.reason = api.StatusReady, ""
+	}
+}
+
+// accountByID is the account of the plan or of Books with the id.
+func (r *run) accountByID(id string) (accountRef, bool) {
+	for _, a := range r.accounts {
+		if a.id == id {
+			return a, true
+		}
+	}
+	return accountRef{}, false
 }

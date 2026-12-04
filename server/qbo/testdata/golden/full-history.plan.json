@@ -1211,93 +1211,93 @@
         {
           "row": 6,
           "name": "Checking",
-          "detail": "The history agrees: 1,201.00 debit.",
+          "detail": "Trial Balance 1,201.00 debit, less the period's 1,201.00 debit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 7,
           "name": "Savings",
-          "detail": "The history agrees: 800.00 debit.",
+          "detail": "Trial Balance 800.00 debit, less the period's 800.00 debit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 8,
           "name": "Accounts Receivable (A/R)",
-          "detail": "The history agrees: 5,281.52 debit.",
+          "detail": "Trial Balance 5,281.52 debit, less the period's 5,281.52 debit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 9,
           "name": "Inventory Asset",
-          "detail": "The history agrees: 596.25 debit.",
+          "detail": "Trial Balance 596.25 debit, less the period's 596.25 debit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 10,
           "name": "Undeposited Funds",
-          "detail": "The history agrees: 2,062.52 debit.",
+          "detail": "Trial Balance 2,062.52 debit, less the period's 2,062.52 debit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 11,
           "name": "Service Van:Original Cost",
-          "detail": "The history agrees: 13,495.00 debit.",
+          "detail": "Trial Balance 13,495.00 debit, less the period's 13,495.00 debit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 12,
           "name": "Accounts Payable (A/P)",
-          "detail": "The history agrees: 1,602.67 credit.",
+          "detail": "Trial Balance 1,602.67 credit, less the period's 1,602.67 credit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 13,
           "name": "Mastercard",
-          "detail": "The history agrees: 123.72 credit.",
+          "detail": "Trial Balance 123.72 credit, less the period's 123.72 credit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 14,
           "name": "State Dept. of Revenue Payable",
-          "detail": "The history agrees: 0.00.",
+          "detail": "Trial Balance 0.00, less the period's 0.00: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 15,
           "name": "County Sales Tax Payable",
-          "detail": "The history agrees: 370.94 credit.",
+          "detail": "Trial Balance 370.94 credit, less the period's 370.94 credit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 16,
           "name": "Loan Payable",
-          "detail": "The history agrees: 4,000.00 credit.",
+          "detail": "Trial Balance 4,000.00 credit, less the period's 4,000.00 credit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 17,
           "name": "Notes Payable",
-          "detail": "The history agrees: 25,000.00 credit.",
+          "detail": "Trial Balance 25,000.00 credit, less the period's 25,000.00 credit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 18,
           "name": "Opening Balance Equity",
-          "detail": "",
+          "detail": "Trial Balance 9,337.50 debit, less the period's 9,337.50 debit: opening balance 0.00.",
           "status": "skipped",
-          "reason": "the history brings the balance"
+          "reason": "no balance"
         },
         {
           "row": 19,

@@ -1,15 +1,13 @@
 package qbo
 
 import (
-	"fmt"
-	"sort"
-
 	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
-// The balances with Include history on (the full history design, section 5):
-// the plan writes no opening balance entry and no opening stock, and the Trial
-// Balance is a check of the history.
+// The stock and the income and expense rows with Include history on (the full
+// history design, section 5): the plan writes no opening stock, and the
+// history brings the balances of the income and expense accounts. The
+// opening balance entry of the history start is planHistoryOpening.
 
 const (
 	reasonHistoryBalance = "the history brings the balance"
@@ -21,9 +19,10 @@ const (
 	// is Ready with no word of stock leaves the reader to guess.
 	detailNoJournalStock = "The Journal file is missing: the item comes in without stock."
 	detailNoStockHistory = "The item comes in without stock: add the Inventory Valuation Detail report."
-	detailHistoryAgreesF = "The history agrees: %s."
-	msgHistoryBalanceF   = "The history gives %s and the Trial Balance gives %s."
-	noteNoStockHistory   = "Inventory items come in without stock: add the Inventory Valuation Detail report."
+	// msgHistoryBalanceF is the Error of an income or expense row that the
+	// period does not agree with (spec 10.3, Task 14).
+	msgHistoryBalanceF = "The history gives %s and the Trial Balance gives %s."
+	noteNoStockHistory = "Inventory items come in without stock: add the Inventory Valuation Detail report."
 )
 
 // historyStockRule is inventoryDateRule with Include history on: no Inventory
@@ -58,82 +57,4 @@ func historyStockRule(r *run, products []*productRow, invRows []*inventoryRow) s
 		return detailNoStockHistory
 	}
 	return detailHistoryStock
-}
-
-// historySums is the debits less the credits of each account over the
-// transactions that Books holds after the run, in cents, by account id, with
-// the names of the accounts.
-func historySums(r *run) (sums map[string]int64, accounts map[string]accountRef) {
-	sums, accounts = map[string]int64{}, map[string]accountRef{}
-	for _, e := range r.history {
-		if !e.inBooks() {
-			continue
-		}
-		for _, line := range e.Lines {
-			sums[line.account.id] += line.Debit - line.Credit
-			accounts[line.account.id] = line.account
-		}
-	}
-	return sums, accounts
-}
-
-// planHistoryBalances checks the Trial Balance against the history: the lines
-// of each asset and liability account must add up to the row's amount. It
-// runs after the history entries have their final status.
-func planHistoryBalances(r *run) {
-	s, ok := r.sheets[api.KindBalances]
-	if !ok {
-		return
-	}
-	// The rows are a check here: they are no income and expenses to bring.
-	saved := r.hasIncomeExpenses
-	rows := readBalanceRows(r, s)
-	r.hasIncomeExpenses = saved
-	defer func() {
-		for _, b := range rows {
-			r.addRow(api.KindBalances, rowOf(b.row, b.name, detailOf(b), b.status, b.reason))
-		}
-	}()
-	if problem := r.dateProblem(s.table.AsOf); problem != "" {
-		setRows(rows, api.StatusError, problem, "")
-		return
-	}
-	sums, accounts := historySums(r)
-	inFile := map[string]bool{}
-	for _, b := range rows {
-		if !b.found {
-			continue
-		}
-		inFile[b.account.id] = true
-		if b.status == api.StatusError {
-			continue
-		}
-		got := sums[b.account.id]
-		switch {
-		case b.incomeExpenses || b.account.typ == typeEquity:
-			b.status, b.reason = api.StatusSkipped, reasonHistoryBalance
-		case got != b.amount:
-			b.status, b.reason = api.StatusError, fmt.Sprintf(msgHistoryBalanceF, amountText(got), amountText(b.amount))
-		default:
-			b.status, b.reason, b.detail = api.StatusSkipped, reasonHistoryBalance, fmt.Sprintf(detailHistoryAgreesF, amountText(got))
-		}
-	}
-	// QuickBooks leaves an account with no balance out of the Trial Balance,
-	// so an asset or liability account that the history leaves with a balance
-	// and the file does not list is a difference. Its row has no row of the
-	// file: Row is 0.
-	var missing []accountRef
-	for id, sum := range sums {
-		account := accounts[id]
-		if sum != 0 && !inFile[id] && balanceSheetTypes[account.typ] && account.typ != typeEquity {
-			missing = append(missing, account)
-		}
-	}
-	sort.Slice(missing, func(i, j int) bool { return missing[i].fullName < missing[j].fullName })
-	for _, account := range missing {
-		rows = append(rows, &balanceRow{
-			name: account.fullName, status: api.StatusError,
-			reason: fmt.Sprintf(msgHistoryBalanceF, amountText(sums[account.id]), amountText(0)),
-		})
-	}
 }

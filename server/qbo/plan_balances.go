@@ -58,6 +58,9 @@ type balanceRow struct {
 // entryPart is the rows of one journal entry and how the plan treats them.
 type entryPart struct {
 	kind, origin, memo string
+	// day is the date of the entry: the Starting date of a cutover, the
+	// opening day of a history.
+	day string
 	// existingDraft is the id of a draft an earlier run wrote, which the plan
 	// posts.
 	existingDraft string
@@ -69,8 +72,8 @@ type entryPart struct {
 
 func planBalances(r *run) {
 	s, ok := r.sheets["balances"]
-	// With Include history on the history brings every balance, and the
-	// Trial Balance is a check (planHistoryBalances).
+	// With Include history on the opening balances are those of the history
+	// start (planHistoryOpening).
 	if !ok || r.req.History {
 		return
 	}
@@ -84,12 +87,26 @@ func planBalances(r *run) {
 		setRows(rows, api.StatusError, problem, "")
 		return
 	}
+	r.planOpeningEntries(rows, r.req.Date, true)
+}
+
+// isOwnOpening is true when the opening balance entry of Books is the
+// import's own of the day: its memo and that date. An import entry of another
+// date is not this run's: it is opening balances that Books has already (a
+// cutover under a history, or another Starting date), and its income and
+// expenses entry, if any, has another memo that the snapshot does not see.
+func (r *run) isOwnOpening(day string) bool {
 	snap := r.req.Snapshot
-	// The import's own opening entry has its memo and this Starting date. An
-	// import entry of another Starting date is not this run's: it is opening
-	// balances that Books has already, and its income and expenses entry, if
-	// any, has another memo that the snapshot does not see.
-	ownOpening := snap.OpeningBalanceID != "" && snap.OpeningBalanceMemo == memoOpening && snap.OpeningBalanceDate == r.req.Date
+	return snap.OpeningBalanceID != "" && snap.OpeningBalanceMemo == memoOpening && snap.OpeningBalanceDate == day
+}
+
+// planOpeningEntries plans the entries of the trial balance rows whose
+// amounts are set, dated day: the opening balance entry and, with income,
+// the income and expenses entry. It sets the status of each row that an
+// entry holds, and of each row that names no account.
+func (r *run) planOpeningEntries(rows []*balanceRow, day string, withIncome bool) {
+	snap := r.req.Snapshot
+	ownOpening := r.isOwnOpening(day)
 	openingDraft := ownOpening && snap.OpeningBalanceStatus == "draft"
 	openingExists := !openingDraft && r.booksHasOpeningEntry()
 	// With the switch off the run leaves an income and expenses draft as it
@@ -99,8 +116,12 @@ func planBalances(r *run) {
 		r.note(fmt.Sprintf(noteOpeningExistsF, snap.OpeningBalanceDate))
 	}
 
-	opening := &entryPart{kind: "balances", origin: "opening_balance", memo: memoOpening}
-	income := &entryPart{kind: api.KindIncomeExpenses, origin: "manual", memo: fmt.Sprintf(memoIncomeF, r.req.Date)}
+	opening := &entryPart{kind: "balances", origin: "opening_balance", memo: memoOpening, day: day}
+	income := &entryPart{kind: api.KindIncomeExpenses, origin: "manual", memo: fmt.Sprintf(memoIncomeF, r.req.Date), day: day}
+	parts := []*entryPart{opening}
+	if withIncome {
+		parts = append(parts, income)
+	}
 	var unplaced []*balanceRow
 	for _, b := range rows {
 		switch {
@@ -135,7 +156,7 @@ func planBalances(r *run) {
 	}
 
 	planned := []*entryPart{}
-	for _, part := range []*entryPart{opening, income} {
+	for _, part := range parts {
 		switch {
 		case part.skip != "":
 			// A row that is Skipped for itself (no balance) keeps its reason:
@@ -159,7 +180,7 @@ func planBalances(r *run) {
 		}
 		planned = nil
 	}
-	for _, part := range []*entryPart{opening, income} {
+	for _, part := range parts {
 		switch {
 		case part.existingDraft != "":
 			r.postDraft(part)
@@ -407,7 +428,7 @@ func (r *run) planEntry(part *entryPart, obe accountRef) {
 	create := api.WriteGroup{Kind: part.kind, Done: []api.KindCount{}, Writes: []api.RecordWrite{{
 		Op: api.OpCreate, Collection: "books_journal_entries", ID: entryID,
 		Body: body(map[string]any{
-			"id": entryID, "date": r.req.Date, "status": "draft", "origin": part.origin, "doc_type": "journal", "memo": part.memo,
+			"id": entryID, "date": part.day, "status": "draft", "origin": part.origin, "doc_type": "journal", "memo": part.memo,
 		}),
 		Row: first, Name: part.memo, Kind: "balances",
 	}}}
