@@ -6,35 +6,35 @@ import "tinycld.org/packages/books-quickbooks-import/api"
 // the order they are tried; they come before the Online signatures. A Desktop
 // report has no title rows and no heading over its first column.
 var desktopSignatures = []signature{
-	{api.KindHistory, func(s headingSet) bool {
+	{kind: api.KindHistory, matches: func(s headingSet) bool {
 		return s.any("Trans #") && s.any("Type") && s.any("Date") && s.any("Account") && s.any("Debit") && s.any("Credit")
 	}},
-	{api.KindInventoryHistory, func(s headingSet) bool {
+	{kind: api.KindInventoryHistory, matches: func(s headingSet) bool {
 		return s.any("Type") && s.any("Date") && s.any("Qty") && s.any("On Hand") && s.any("Asset Value") && !s.any("Trans #")
 	}},
 	// The A/R and A/P Aging Detail name the party in their Name column; the old
-	// Open Invoices and Unpaid Bills (no Name) follow.
-	{api.KindOpenInvoices, func(s headingSet) bool {
+	// Open Invoices and Unpaid Bills (no Name), which are refused, follow.
+	{kind: api.KindOpenInvoices, matches: func(s headingSet) bool {
 		return s.any("Type") && s.any("Date") && s.any("Name") && s.any("Due Date") && s.any("Aging") && s.any("Open Balance") && s.any("Terms")
 	}},
-	{api.KindUnpaidBills, func(s headingSet) bool {
+	{kind: api.KindUnpaidBills, matches: func(s headingSet) bool {
 		return s.any("Type") && s.any("Date") && s.any("Name") && s.any("Due Date") && s.any("Aging") && s.any("Open Balance") && !s.any("Terms")
 	}},
-	{api.KindOpenInvoices, func(s headingSet) bool {
+	{kind: api.KindOpenInvoices, old: ProblemOldOpenInvoices, matches: func(s headingSet) bool {
 		return s.any("Type") && s.any("Date") && s.any("Due Date") && s.any("Aging") && s.any("Open Balance") && s.any("Terms")
 	}},
-	{api.KindUnpaidBills, func(s headingSet) bool {
+	{kind: api.KindUnpaidBills, old: ProblemOldUnpaidBills, matches: func(s headingSet) bool {
 		return s.any("Type") && s.any("Date") && s.any("Due Date") && s.any("Aging") && s.any("Open Balance") && !s.any("Terms")
 	}},
-	{api.KindPurchaseOrders, func(s headingSet) bool {
+	{kind: api.KindPurchaseOrders, matches: func(s headingSet) bool {
 		return s.any("Num") && s.any("Name") && s.any("Qty") && s.any("Rcv'd") && s.any("Backordered")
 	}},
-	{api.KindInventory, func(s headingSet) bool {
+	{kind: api.KindInventory, matches: func(s headingSet) bool {
 		return s.any("On Hand") && s.any("Avg Cost") && s.any("Asset Value") && !s.any("Type")
 	}},
 	// The day above the header is checked by balancesDayAbove: the Online Trial
 	// Balance has the same headings under its title rows.
-	{api.KindBalances, func(s headingSet) bool {
+	{kind: api.KindBalances, matches: func(s headingSet) bool {
 		return len(s) == 2 && s.any("Debit") && s.any("Credit")
 	}},
 }

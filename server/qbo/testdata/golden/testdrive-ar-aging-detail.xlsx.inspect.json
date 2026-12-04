@@ -24,7 +24,7 @@
     {
       "id": "party",
       "label": "Customer",
-      "required": false,
+      "required": true,
       "is_date": false
     },
     {

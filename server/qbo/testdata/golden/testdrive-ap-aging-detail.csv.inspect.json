@@ -24,7 +24,7 @@
     {
       "id": "party",
       "label": "Vendor",
-      "required": false,
+      "required": true,
       "is_date": false
     },
     {
@@ -68,7 +68,7 @@
   },
   "date_format": "M/D/YYYY",
   "row_count": 5,
-  "as_of": "",
+  "as_of": "2026-12-02",
   "lists": [],
   "problem": "",
   "refused": false

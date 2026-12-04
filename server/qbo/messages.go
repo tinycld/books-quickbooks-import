@@ -13,6 +13,9 @@ const (
 	ProblemTooManyRows = "The file has more than 20,000 data rows."
 	ProblemNoDataRows  = "The file has no data rows."
 	ProblemCutReport   = "QuickBooks Desktop cut this report at 32,768 rows. Export a shorter range of dates."
+	// The old layouts of the open items (spec 3.3.10) have no party column.
+	ProblemOldOpenInvoices = "This is the Open Invoices report. Export the A/R Aging Detail report as of the starting date."
+	ProblemOldUnpaidBills  = "This is the Unpaid Bills report. Export the A/P Aging Detail report as of the starting date."
 )
 
 // UnknownKindMessage is the refusal of a kind id that names no kind, from

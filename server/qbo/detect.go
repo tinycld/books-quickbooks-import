@@ -1,5 +1,7 @@
 package qbo
 
+import "tinycld.org/packages/books-quickbooks-import/api"
+
 // headerScanRows is how many rows from the top the header row may be in.
 const headerScanRows = 20
 
@@ -142,6 +144,9 @@ func (s headingSet) any(headings ...string) bool {
 type signature struct {
 	kind    string
 	matches func(headingSet) bool
+	// old is the problem of a layout that is refused, not read (spec 3.3.10),
+	// or "".
+	old string
 }
 
 // signatures is in the order they are tried. Open purchase orders come
@@ -151,53 +156,76 @@ type signature struct {
 // the Inventory Valuation Summary, and the Journal the Debit and Credit of the
 // Trial Balance.
 var signatures = []signature{
-	{"history", func(s headingSet) bool {
+	{kind: "history", matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Account Name", "Account", "Account full name") && s.any("Debit") && s.any("Credit")
 	}},
-	{"inventory-history", func(s headingSet) bool {
+	{kind: "inventory-history", matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Qty", "Quantity") && s.any("Inventory cost")
 	}},
 	// The Aging Detail reports name their side by the party column; they come
 	// before the old layouts, which an A/R aging file with Past due and Amount
 	// columns would match as Unpaid Bills.
-	{"unpaid-bills", func(s headingSet) bool {
+	{kind: "unpaid-bills", matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Vendor display name") && s.any("Open balance")
 	}},
-	{"open-invoices", func(s headingSet) bool {
+	{kind: "open-invoices", matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Customer full name") && s.any("Open balance")
 	}},
-	// Past due is an optional column of Open Invoices too: Unpaid Bills also
-	// needs its Amount column and the absence of Open Invoices' Term column.
-	{"unpaid-bills", func(s headingSet) bool {
+	// The old Unpaid Bills and Open Invoices reports, which are refused. Past due
+	// is an optional column of Open Invoices too: Unpaid Bills also needs its
+	// Amount column and the absence of Open Invoices' Term column.
+	{kind: "unpaid-bills", old: ProblemOldUnpaidBills, matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Open balance") && s.any("Due date") && s.any("Past due") &&
 			s.any("Amount") && !s.any("Term", "Terms")
 	}},
-	{"open-invoices", func(s headingSet) bool {
+	{kind: "open-invoices", old: ProblemOldOpenInvoices, matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Open balance") && s.any("Due date")
 	}},
-	{"purchase-orders", func(s headingSet) bool {
+	{kind: "purchase-orders", matches: func(s headingSet) bool {
 		return s.any("Num") && s.any("Vendor display name", "Vendor") && s.any("Product/Service")
 	}},
-	{"accounts", func(s headingSet) bool {
+	{kind: "accounts", matches: func(s headingSet) bool {
 		// Type is not part of it: a file without its Type column is still an
 		// account list, and the Map step shows the required field unmapped.
 		return s.any("Account Name", "Account") && s.any("Detail type", "Total balance")
 	}},
-	{"customers", func(s headingSet) bool {
+	{kind: "customers", matches: func(s headingSet) bool {
 		return s.any("Name", "Customer") && s.any("Open Balance") && !s.any("1099 Tracking") && !s.any("Vendor")
 	}},
-	{"vendors", func(s headingSet) bool {
+	{kind: "vendors", matches: func(s headingSet) bool {
 		return s.any("Vendor") || (s.any("Name") && s.any("1099 Tracking"))
 	}},
-	{"products", func(s headingSet) bool {
+	{kind: "products", matches: func(s headingSet) bool {
 		return s.any("Product/Service Name") || (s.any("Item type") && s.any("Income Account"))
 	}},
-	{"inventory", func(s headingSet) bool {
+	{kind: "inventory", matches: func(s headingSet) bool {
 		return s.any("Qty") && s.any("Asset Value")
 	}},
-	{"balances", func(s headingSet) bool {
+	{kind: "balances", matches: func(s headingSet) bool {
 		return s.any("Debit") && s.any("Credit") && len(s) <= 4
 	}},
+}
+
+// oldLayout answers the problem, the kind and the source of a header row of an
+// old Open Invoices or Unpaid Bills layout (spec 3.3.10), or "" when the row is
+// no such header. The first signature the row matches, Desktop first, decides:
+// an Aging Detail header matches its own signature before the old one.
+func oldLayout(row []string) (problem, kind, source string) {
+	set := newHeadingSet(row)
+	for _, list := range []struct {
+		signatures []signature
+		source     string
+	}{{desktopSignatures, api.SourceDesktop}, {signatures, api.SourceOnline}} {
+		for _, sig := range list.signatures {
+			if sig.matches(set) {
+				if sig.old == "" {
+					return "", "", ""
+				}
+				return sig.old, sig.kind, list.source
+			}
+		}
+	}
+	return "", "", ""
 }
 
 // signatureOf matches a row that one of the kind's signatures matches.

@@ -57,36 +57,43 @@ func testOpenBlock(id, date, typ, num, name, amount string) [][9]string {
 	}
 }
 
-// testOpenInvoices is an Open Invoices report in the layout of
-// qbo-cases/case-old-open-invoices.csv. A row with text only in its first cell is a
-// group row or a total row. Each data row is: "", date, type, num, term, due
-// date, open balance. Row i is file row i+6.
-func testOpenInvoices(t *testing.T, asOf string, rows ...[7]string) File {
-	t.Helper()
-	all := [][]string{
-		{"QBO case Pool Company"}, {"Open Invoices Report"}, {"As of " + asOf}, {""},
-		{"", "Date", "Transaction type", "Num", "Term", "Due date", "Open balance"},
-	}
-	for _, r := range rows {
-		all = append(all, r[:])
-	}
-	all = append(all, []string{"TOTAL", "", "", "", "", "", ""})
-	return testFile(t, api.KindOpenInvoices, "case-open-invoices.csv", testCSV(t, all...), nil)
-}
+// The aging bucket group of the row cases and its total row. The bucket of a
+// row is not read, so the cases put every row under one.
+const (
+	testBucket      = "> 90 days past due"
+	testBucketTotal = "Total for > 90 days past due"
+)
 
-// testUnpaidBills is an Unpaid Bills report in the layout of
-// qbo-cases/case-old-unpaid-bills.csv. Each data row is: "", date, type, num, due date,
-// past due, amount, open balance. Row i is file row i+6.
-func testUnpaidBills(t *testing.T, rows ...[8]string) File {
+// testOpenInvoices is an A/R Aging Detail report in the layout of
+// qbo-cases/case-history-open-invoices.csv. A row with text only in its first
+// cell is a bucket row or a total row. Each data row is: "", date, type, num,
+// customer, term, due date, open balance. Row i is file row i+6.
+func testOpenInvoices(t *testing.T, asOf string, rows ...[8]string) File {
 	t.Helper()
 	all := [][]string{
-		{"QBO case Pool Company"}, {"Unpaid Bills Report"}, {"All Dates"}, {""},
-		{"", "Date", "Transaction type", "Num", "Due date", "Past due", "Amount", "Open balance"},
+		{"QBO case Pool Company"}, {"A/R Aging Detail Report"}, {"As of " + asOf}, {""},
+		{"", "Date", "Transaction type", "Num", "Customer full name", "Term", "Due date", "Open balance"},
 	}
 	for _, r := range rows {
 		all = append(all, r[:])
 	}
 	all = append(all, []string{"TOTAL", "", "", "", "", "", "", ""})
+	return testFile(t, api.KindOpenInvoices, "case-open-invoices.csv", testCSV(t, all...), nil)
+}
+
+// testUnpaidBills is an A/P Aging Detail report in the layout of
+// qbo-cases/case-history-unpaid-bills.csv. Each data row is: "", date, type,
+// num, vendor, due date, past due, amount, open balance. Row i is file row i+6.
+func testUnpaidBills(t *testing.T, asOf string, rows ...[9]string) File {
+	t.Helper()
+	all := [][]string{
+		{"QBO case Pool Company"}, {"A/P Aging Detail Report"}, {"As of " + asOf}, {""},
+		{"", "Date", "Transaction type", "Num", "Vendor display name", "Due date", "Past due", "Amount", "Open balance"},
+	}
+	for _, r := range rows {
+		all = append(all, r[:])
+	}
+	all = append(all, []string{"TOTAL", "", "", "", "", "", "", "", ""})
 	return testFile(t, api.KindUnpaidBills, "case-unpaid-bills.csv", testCSV(t, all...), nil)
 }
 
@@ -144,24 +151,20 @@ func testOpenJournal(t *testing.T) File {
 
 func TestPlanHistoryOpen_Rows(t *testing.T) {
 	invoices := testOpenInvoices(t, "November 29, 2026",
-		[7]string{"QBO case Marina"}, // row 6
-		[7]string{"", "03/04/2026", "Invoice", "1002", "Net 30", "04/03/2026", "30.00"}, // row 7: part paid
-		[7]string{"", "03/06/2026", "Invoice", "1004", "", "", "25.00"},                 // row 8: more than the transaction
-		[7]string{"", "03/07/2026", "Invoice", "1009", "", "", "5.00"},                  // row 9: not in the Journal
-		[7]string{"", "03/04/2026", "Payment", "", "", "", "-10.00"},                    // row 10
-		[7]string{"", "11/30/2026", "Invoice", "1010", "", "", "5.00"},                  // row 11: after the starting date
-		[7]string{"Dock 4"}, // row 12
-		[7]string{"", "03/02/2026", "Invoice", "1001", "Net 45", "", "75.00"},     // row 13
-		[7]string{"Total for Dock 4"},                                             // row 14
-		[7]string{"Total for QBO case Marina with sub-customers"},                 // row 15
-		[7]string{"QBO case Gone"},                                                // row 16
-		[7]string{"", "03/05/2026", "Invoice", "1003", "", "03/01/2026", "15.00"}, // row 17: an inactive customer
-		[7]string{"Total for QBO case Gone"},                                      // row 18
+		[8]string{testBucket}, // row 6
+		[8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "Net 30", "04/03/2026", "30.00"}, // row 7: part paid
+		[8]string{"", "03/06/2026", "Invoice", "1004", "QBO case Marina", "", "", "25.00"},                 // row 8: more than the transaction
+		[8]string{"", "03/07/2026", "Invoice", "1009", "QBO case Marina", "", "", "5.00"},                  // row 9: not in the Journal
+		[8]string{"", "03/04/2026", "Payment", "", "QBO case Marina", "", "", "-10.00"},                    // row 10
+		[8]string{"", "11/30/2026", "Invoice", "1010", "QBO case Marina", "", "", "5.00"},                  // row 11: after the starting date
+		[8]string{"", "03/02/2026", "Invoice", "1001", "QBO case Marina:Dock 4", "Net 45", "", "75.00"},    // row 12
+		[8]string{"", "03/05/2026", "Invoice", "1003", "QBO case Gone", "", "03/01/2026", "15.00"},         // row 13: an inactive customer
+		[8]string{testBucketTotal}, // row 14
 	)
-	bills := testUnpaidBills(t,
-		[8]string{"QBO case Shell"}, // row 6
-		[8]string{"", "03/03/2026", "Bill", "", "04/02/2026", "", "40.00", "40.00"}, // row 7
-		[8]string{"Total for QBO case Shell"},                                       // row 8
+	bills := testUnpaidBills(t, "November 29, 2026",
+		[9]string{testBucket}, // row 6
+		[9]string{"", "03/03/2026", "Bill", "", "QBO case Shell", "04/02/2026", "", "40.00", "40.00"}, // row 7
+		[9]string{testBucketTotal}, // row 8
 	)
 	resp := testPlanHistory(t, testOpenSnapshot(), testOpenJournal(t), invoices, bills)
 
@@ -174,13 +177,13 @@ func TestPlanHistoryOpen_Rows(t *testing.T) {
 	testStatus(t, k, 9, api.StatusError, "The Journal has no transaction Invoice 1009 on 2026-03-07.")
 	testStatus(t, k, 10, api.StatusSkipped, reasonNotDocument)
 	testStatus(t, k, 11, api.StatusSkipped, reasonAfterStart)
-	testStatus(t, k, 13, api.StatusReady, "")
-	testStatus(t, k, 17, api.StatusError, "QBO case Gone is inactive in Books.")
+	testStatus(t, k, 12, api.StatusReady, "")
+	testStatus(t, k, 13, api.StatusError, "QBO case Gone is inactive in Books.")
 	if got := testRow(t, k, 7); got.Name != "Invoice 1002 · QBO case Marina" || got.Detail != "2026-03-04, open 30.00. Part paid in QuickBooks: 30.00 of 100.00 is open." {
 		t.Errorf("row 7: name %q, detail %q", got.Name, got.Detail)
 	}
-	if got := testRow(t, k, 13); got.Name != "Invoice 1001 · QBO case Marina:Dock 4" || got.Detail != "2026-03-02, open 75.00. Terms Net 45 not imported: Books has no such terms." {
-		t.Errorf("row 13: name %q, detail %q", got.Name, got.Detail)
+	if got := testRow(t, k, 12); got.Name != "Invoice 1001 · QBO case Marina:Dock 4" || got.Detail != "2026-03-02, open 75.00. Terms Net 45 not imported: Books has no such terms." {
+		t.Errorf("row 12: name %q, detail %q", got.Name, got.Detail)
 	}
 	b := testKind(t, resp, api.KindUnpaidBills)
 	testStatus(t, b, 7, api.StatusReady, "")
@@ -189,7 +192,7 @@ func TestPlanHistoryOpen_Rows(t *testing.T) {
 	testStatus(t, h, 7, api.StatusReady, "")
 	testStatus(t, h, 11, api.StatusReady, "")
 	testStatus(t, h, 15, api.StatusReady, "")
-	testStatus(t, h, 19, api.StatusError, "Row 17 of the A/R Aging Detail file has an error.")
+	testStatus(t, h, 19, api.StatusError, "Row 13 of the A/R Aging Detail file has an error.")
 	testStatus(t, h, 23, api.StatusError, "Row 8 of the A/R Aging Detail file has an error.")
 
 	// The Invoices side has Error rows, so it has the note; the Bills side has
@@ -311,17 +314,15 @@ func TestPlanHistoryOpen_Rows(t *testing.T) {
 
 func TestPlanHistoryOpen_AnEarlierRun(t *testing.T) {
 	invoices := testOpenInvoices(t, "November 29, 2026",
-		[7]string{"QBO case Marina"},                                    // row 6
-		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "30.00"}, // row 7
-		[7]string{"Dock 4"},                                             // row 8
-		[7]string{"", "03/02/2026", "Invoice", "1001", "", "", "75.00"}, // row 9
-		[7]string{"Total for Dock 4"},                                   // row 10
-		[7]string{"Total for QBO case Marina with sub-customers"},       // row 11
+		[8]string{testBucket}, // row 6
+		[8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "", "30.00"},        // row 7
+		[8]string{"", "03/02/2026", "Invoice", "1001", "QBO case Marina:Dock 4", "", "", "75.00"}, // row 8
+		[8]string{testBucketTotal}, // row 9
 	)
-	bills := testUnpaidBills(t,
-		[8]string{"QBO case Shell"},                                       // row 6
-		[8]string{"", "03/03/2026", "Bill", "", "", "", "40.00", "40.00"}, // row 7
-		[8]string{"Total for QBO case Shell"},                             // row 8
+	bills := testUnpaidBills(t, "November 29, 2026",
+		[9]string{testBucket}, // row 6
+		[9]string{"", "03/03/2026", "Bill", "", "QBO case Shell", "", "", "40.00", "40.00"}, // row 7
+		[9]string{testBucketTotal}, // row 8
 	)
 	snap := testOpenSnapshot()
 	snap.Accounts = append(snap.Accounts,
@@ -340,9 +341,9 @@ func TestPlanHistoryOpen_AnEarlierRun(t *testing.T) {
 
 	k := testKind(t, resp, api.KindOpenInvoices)
 	testStatus(t, k, 7, api.StatusError, "The transaction Invoice 1002 · QBO case Marina has an error in the Journal: Void the entry JE-7 in Books, then import again.")
-	testStatus(t, k, 9, api.StatusReady, "")
-	if got := testRow(t, k, 9).Detail; !strings.HasSuffix(got, detailOpenEarlierRun) {
-		t.Errorf("row 9: detail %q", got)
+	testStatus(t, k, 8, api.StatusReady, "")
+	if got := testRow(t, k, 8).Detail; !strings.HasSuffix(got, detailOpenEarlierRun) {
+		t.Errorf("row 8: detail %q", got)
 	}
 	testStatus(t, testKind(t, resp, api.KindUnpaidBills), 7, api.StatusSkipped, reasonExists)
 	if got := len(testInvoices(t, resp)) + len(testBills(t, resp)); got != 0 {
@@ -357,10 +358,10 @@ func TestPlanHistoryOpen_AnEarlierRun(t *testing.T) {
 }
 
 func TestPlanHistoryOpen_ADraftAndAPostedRecordOfOneTail(t *testing.T) {
-	bills := testUnpaidBills(t,
-		[8]string{"QBO case Shell"},                                       // row 6
-		[8]string{"", "03/03/2026", "Bill", "", "", "", "40.00", "40.00"}, // row 7
-		[8]string{"Total for QBO case Shell"},                             // row 8
+	bills := testUnpaidBills(t, "November 29, 2026",
+		[9]string{testBucket}, // row 6
+		[9]string{"", "03/03/2026", "Bill", "", "QBO case Shell", "", "", "40.00", "40.00"}, // row 7
+		[9]string{testBucketTotal}, // row 8
 	)
 	snap := testOpenSnapshot()
 	snap.Accounts = append(snap.Accounts,
@@ -384,12 +385,12 @@ func TestPlanHistoryOpen_TwoBillsWithOneKey(t *testing.T) {
 		testOpenBlock("1", "03/03/2026", "Bill", "", "QBO case Shell", "2,000.00"), // row 7: paid
 		testOpenBlock("2", "03/03/2026", "Bill", "", "QBO case Shell", "40.00"),    // row 11: unpaid
 	)...)
-	rows := [][8]string{
-		{"QBO case Shell"},
-		{"", "03/03/2026", "Bill", "", "", "", "40.00", "40.00"}, // row 7
-		{"Total for QBO case Shell"},
+	rows := [][9]string{
+		{testBucket},
+		{"", "03/03/2026", "Bill", "", "QBO case Shell", "", "", "40.00", "40.00"}, // row 7
+		{testBucketTotal},
 	}
-	resp := testPlanHistory(t, testOpenSnapshot(), journal, testUnpaidBills(t, rows...))
+	resp := testPlanHistory(t, testOpenSnapshot(), journal, testUnpaidBills(t, "November 29, 2026", rows...))
 	docs := testBills(t, resp)
 	if len(docs) != 1 || docs[0].body["memo"] != "QuickBooks Bill [QB 2]" {
 		t.Fatalf("bills: %+v, want the one of transaction 2", docs)
@@ -399,7 +400,7 @@ func TestPlanHistoryOpen_TwoBillsWithOneKey(t *testing.T) {
 		t.Errorf("the entry of transaction 1 has the open flag: %v", byID["1"].entry)
 	}
 	// Without the Amount column the row takes the first transaction of the key.
-	bills := testUnpaidBills(t, rows...)
+	bills := testUnpaidBills(t, "November 29, 2026", rows...)
 	bills.Mapping["amount"] = -1
 	resp = testPlanHistory(t, testOpenSnapshot(), journal, bills)
 	docs = testBills(t, resp)
@@ -413,40 +414,48 @@ func TestPlanHistoryOpen_TwoBillsWithOneKey(t *testing.T) {
 
 func TestPlanHistoryOpen_TheFileRules(t *testing.T) {
 	journal := testOpenJournal(t)
-	row := [7]string{"", "03/04/2026", "Invoice", "1002", "", "", "30.00"}
+	row := [8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "", "30.00"}
 	// The report is as of another day: each row is an Error, and the entry
 	// comes in whole.
-	resp := testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 30, 2026", [7]string{"QBO case Marina"}, row))
+	resp := testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 30, 2026", [8]string{testBucket}, row))
 	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, fmt.Sprintf(msgAsOfF, "2026-11-30", testCaseDate))
 	testStatus(t, testKind(t, resp, api.KindHistory), 15, api.StatusReady, "")
 	if e := testEntriesByID(t, resp)["7"]; e.entry["memo"] != "QuickBooks Invoice 1002 · QBO case Marina [QB 7]" || len(e.lines) != 2 {
 		t.Errorf("the entry of Invoice 1002: %v %v", e.entry, e.lines)
 	}
+	// The A/P Aging Detail names its day too, with the same rule.
+	bill := [9]string{"", "03/03/2026", "Bill", "", "QBO case Shell", "", "", "40.00", "40.00"}
+	resp = testPlanHistory(t, testOpenSnapshot(), journal, testUnpaidBills(t, "November 30, 2026", [9]string{testBucket}, bill))
+	testStatus(t, testKind(t, resp, api.KindUnpaidBills), 7, api.StatusError, fmt.Sprintf(msgAsOfF, "2026-11-30", testCaseDate))
+	testStatus(t, testKind(t, resp, api.KindHistory), 11, api.StatusReady, "")
+	if e := testEntriesByID(t, resp)["6"]; e.entry["memo"] != "QuickBooks Bill · QBO case Shell [QB 6]" || len(e.lines) != 2 {
+		t.Errorf("the entry of the bill: %v %v", e.entry, e.lines)
+	}
+	if got := len(testBills(t, resp)); got != 0 {
+		t.Errorf("%d bills from a report as of another day", got)
+	}
 	cases := []struct {
 		name   string
-		group  string
-		row    [7]string
+		party  string
+		row    [8]string
 		reason string
 	}{
-		{"no group", "", row, msgOpenNoCustomer},
+		{"no customer", "", row, msgOpenNoCustomer},
 		{"a customer Books does not have", "QBO case Stranger", row, "No customer named QBO case Stranger."},
-		{"no date", "QBO case Marina", [7]string{"", "", "Invoice", "1002", "", "", "30.00"}, msgStockNoDate},
-		{"an open balance that is no amount", "QBO case Marina", [7]string{"", "03/04/2026", "Invoice", "1002", "", "", "thirty"}, msgOpenAmount},
-		{"an open balance of 0", "QBO case Marina", [7]string{"", "03/04/2026", "Invoice", "1002", "", "", "0.00"}, msgOpenNotAboveZero},
-		{"a due date that is no date", "QBO case Marina", [7]string{"", "03/04/2026", "Invoice", "1002", "", "soon", "30.00"}, `The due date "soon" is not a date in the format M/D/YYYY.`},
+		{"no date", "QBO case Marina", [8]string{"", "", "Invoice", "1002", "", "", "", "30.00"}, msgStockNoDate},
+		{"an open balance that is no amount", "QBO case Marina", [8]string{"", "03/04/2026", "Invoice", "1002", "", "", "", "thirty"}, msgOpenAmount},
+		{"an open balance of 0", "QBO case Marina", [8]string{"", "03/04/2026", "Invoice", "1002", "", "", "", "0.00"}, msgOpenNotAboveZero},
+		{"a due date that is no date", "QBO case Marina", [8]string{"", "03/04/2026", "Invoice", "1002", "", "", "soon", "30.00"}, `The due date "soon" is not a date in the format M/D/YYYY.`},
 	}
 	// Each case file has a second row with a date, so that Inspect finds the
 	// date format of the file also when the case row has no date.
-	other := [7]string{"", "03/05/2026", "Payment", "", "", "", "-1.00"}
+	other := [8]string{"", "03/05/2026", "Payment", "", "QBO case Marina", "", "", "-1.00"}
 	for _, c := range cases {
-		rows, number := [][7]string{c.row, other}, 6
-		if c.group != "" {
-			rows, number = [][7]string{{c.group}, c.row, other}, 7
-		}
-		resp := testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 29, 2026", rows...))
+		c.row[4] = c.party
+		resp := testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 29, 2026", [8]string{testBucket}, c.row, other))
 		k := testKind(t, resp, api.KindOpenInvoices)
-		if got := testRow(t, k, number); len(k.Rows) != 2 || got.Status != api.StatusError || got.Reason != c.reason {
-			t.Errorf("%s: rows %+v; want row %d an Error %q", c.name, k.Rows, number, c.reason)
+		if got := testRow(t, k, 7); len(k.Rows) != 2 || got.Status != api.StatusError || got.Reason != c.reason {
+			t.Errorf("%s: rows %+v; want row 7 an Error %q", c.name, k.Rows, c.reason)
 		}
 		if got := len(testInvoices(t, resp)); got != 0 {
 			t.Errorf("%s: %d invoices", c.name, got)
@@ -457,12 +466,12 @@ func TestPlanHistoryOpen_TheFileRules(t *testing.T) {
 	snap := testOpenSnapshot()
 	snap.CloseDate = "2026-03-04"
 	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000007", Number: "JE-7", Memo: "QuickBooks Invoice 1002 [QB 7 open]", Status: "posted"}}
-	resp = testPlanHistory(t, snap, journal, testOpenInvoices(t, "November 29, 2026", [7]string{"QBO case Marina"}, row))
+	resp = testPlanHistory(t, snap, journal, testOpenInvoices(t, "November 29, 2026", [8]string{testBucket}, row))
 	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, fmt.Sprintf(msgClosedF, "2026-03-04"))
 	testStatus(t, testKind(t, resp, api.KindHistory), 15, api.StatusSkipped, reasonExists)
 	// A due date before the date is not written.
-	early := [7]string{"", "03/04/2026", "Invoice", "1002", "", "03/01/2026", "30.00"}
-	resp = testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 29, 2026", [7]string{"QBO case Marina"}, early))
+	early := [8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "03/01/2026", "30.00"}
+	resp = testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 29, 2026", [8]string{testBucket}, early))
 	if docs := testInvoices(t, resp); len(docs) != 1 || docs[0].body["due_date"] != "2026-03-04" {
 		t.Errorf("an invoice with a due date before its date: %+v", docs)
 	}
@@ -475,8 +484,8 @@ func TestPlanHistoryOpen_AProductThatCannotBeUsed(t *testing.T) {
 	snap := testOpenSnapshot()
 	snap.Products = []api.SnapshotProduct{{ID: "snapopenprod001", Name: api.OpenBalanceProductName, Type: "inventory"}}
 	invoices := testOpenInvoices(t, "November 29, 2026",
-		[7]string{"QBO case Marina"},
-		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "30.00"})
+		[8]string{testBucket},
+		[8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "", "30.00"})
 	resp := testPlanHistory(t, snap, testOpenJournal(t), invoices)
 	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, msgOpenProductType)
 	testStatus(t, testKind(t, resp, api.KindHistory), 15, api.StatusError, "Row 7 of the A/R Aging Detail file has an error.")
@@ -496,10 +505,10 @@ func TestPlanHistoryOpen_TheNumOfABill(t *testing.T) {
 		testOpenBlock("1", "03/03/2026", "Bill", "B-55", "QBO case Shell", "40.00"),
 		testOpenBlock("2", "03/04/2026", "Bill", long, "QBO case Shell", "60.00"),
 	)...)
-	bills := testUnpaidBills(t,
-		[8]string{"QBO case Shell"},
-		[8]string{"", "03/03/2026", "Bill", "B-55", "", "", "40.00", "40.00"}, // row 7
-		[8]string{"", "03/04/2026", "Bill", long, "", "", "60.00", "60.00"})   // row 8
+	bills := testUnpaidBills(t, "November 29, 2026",
+		[9]string{testBucket},
+		[9]string{"", "03/03/2026", "Bill", "B-55", "QBO case Shell", "", "", "40.00", "40.00"}, // row 7
+		[9]string{"", "03/04/2026", "Bill", long, "QBO case Shell", "", "", "60.00", "60.00"})   // row 8
 	resp := testPlanHistory(t, testOpenSnapshot(), journal, bills)
 	docs := testBills(t, resp)
 	if len(docs) != 2 || docs[0].body["ref_no"] != "B-55" || docs[1].body["ref_no"] != nil {
@@ -522,9 +531,9 @@ func TestPlanHistoryOpen_AClearingAccountThatCannotBeUsed(t *testing.T) {
 		ID: "snapclearing001", FullName: clearingDetails[clearingBills].name, Type: "expense", Inactive: true,
 	})
 	journal := testJournal(t, testOpenBlock("1", "03/03/2026", "Bill", "B-55", "QBO case Shell", "40.00")...)
-	bills := testUnpaidBills(t,
-		[8]string{"QBO case Shell"},
-		[8]string{"", "03/03/2026", "Bill", "B-55", "", "", "40.00", "40.00"})
+	bills := testUnpaidBills(t, "November 29, 2026",
+		[9]string{testBucket},
+		[9]string{"", "03/03/2026", "Bill", "B-55", "QBO case Shell", "", "", "40.00", "40.00"})
 	resp := testPlanHistory(t, snap, journal, bills)
 	if got := testRow(t, testKind(t, resp, api.KindUnpaidBills), 7); got.Status != api.StatusError || got.Reason == "" {
 		t.Errorf("row 7: %+v, want an Error with the reason of the account", got)
@@ -545,8 +554,8 @@ func TestPlanHistoryOpen_ASplitOverTheLinesBound(t *testing.T) {
 	}
 	block = append(block, [9]string{"Total for 1", "", "", "", "", "", "", "9.99", "9.99"})
 	invoices := testOpenInvoices(t, "November 29, 2026",
-		[7]string{"QBO case Marina"},
-		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "5.00"})
+		[8]string{testBucket},
+		[8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "", "5.00"})
 	resp := testPlanHistory(t, testOpenSnapshot(), testJournal(t, block...), invoices)
 	lines := "Books takes at most 1,000 lines in one entry; the transaction has 1001."
 	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusError, lines)
@@ -560,11 +569,11 @@ func TestPlanHistoryOpen_ASplitOverTheLinesBound(t *testing.T) {
 // have a balance until the rows come in.
 func TestPlanHistoryOpen_ANoteForErrorRows(t *testing.T) {
 	invoices := testOpenInvoices(t, "November 29, 2026",
-		[7]string{"QBO case Marina"},
-		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "thirty"})
-	bills := testUnpaidBills(t,
-		[8]string{"QBO case Shell"},
-		[8]string{"", "03/03/2026", "Bill", "", "", "", "40.00", "forty"})
+		[8]string{testBucket},
+		[8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "", "thirty"})
+	bills := testUnpaidBills(t, "November 29, 2026",
+		[9]string{testBucket},
+		[9]string{"", "03/03/2026", "Bill", "", "QBO case Shell", "", "", "40.00", "forty"})
 	resp := testPlanHistory(t, testOpenSnapshot(), testOpenJournal(t), invoices, bills)
 	sides := []struct{ kind, label, account string }{
 		{api.KindOpenInvoices, api.KindOpenInvoicesName, api.ClearingInvoicesName},
@@ -651,6 +660,26 @@ func TestPlanHistoryOpen_TheRealSet(t *testing.T) {
 	}
 }
 
+// Spec 3.3.10: the party has no other source than its column, so a file whose
+// party column is not mapped is refused at Plan.
+func TestOpenKinds_PartyIsRequired(t *testing.T) {
+	for _, c := range []struct {
+		file File
+		want string
+	}{
+		{testOpenInvoices(t, "November 29, 2026"), "A/R Aging Detail: Customer needs a column."},
+		{testUnpaidBills(t, "November 29, 2026"), "A/P Aging Detail: Vendor needs a column."},
+	} {
+		c.file.Mapping["party"] = -1
+		req := api.PlanRequest{Date: testCaseDate, History: true, Files: []api.PlanFile{
+			{Kind: c.file.Kind, Part: c.file.Name, Mapping: c.file.Mapping, DateFormat: c.file.DateFormat},
+		}}
+		if _, err := (Planner{NewID: testCounter()}).Plan(req, []File{c.file}); err == nil || err.Error() != c.want {
+			t.Errorf("%s with no party column: Plan error %v, want %q", c.file.Kind, err, c.want)
+		}
+	}
+}
+
 // testOpenParty is the party and the open balance of a row.
 type testOpenParty struct {
 	party string
@@ -679,10 +708,11 @@ func testOpenParties(t *testing.T, kind, name string, side *openSide) map[string
 
 // The party of an A/R Aging Detail row is its Customer full name cell; the
 // aging bucket over it is no party. The parties and the open balances are
-// those of the old layouts' rows (TestGroupPaths_AParentWithItsOwnRows,
+// those that the old layouts' groups gave (TestGroupPaths_AParentWithItsOwnRows,
 // TestGroupPaths_ASubsNameOfALaterGroup).
 func TestOpenRows_PartyFromNameColumn(t *testing.T) {
-	got := testOpenParties(t, api.KindOpenInvoices, "case-ar-aging-groups.csv", openInvoicesSide)
+	got := testOpenParties(t, api.KindOpenInvoices, "case-open-invoices-groups.csv", openInvoicesSide)
+	maps.Copy(got, testOpenParties(t, api.KindOpenInvoices, "case-open-invoices-groups-sub-name.csv", openInvoicesSide))
 	want := map[string]testOpenParty{
 		"2001": {"Parent Co", 1000},
 		"2002": {"Parent Co:Branch", 2000},
@@ -698,20 +728,18 @@ func TestOpenRows_PartyFromNameColumn(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("rows = %v, want %v", got, want)
 	}
-	old := testOpenParties(t, api.KindOpenInvoices, "case-open-invoices-groups.csv", openInvoicesSide)
-	maps.Copy(old, testOpenParties(t, api.KindOpenInvoices, "case-open-invoices-groups-sub-name.csv", openInvoicesSide))
-	if !reflect.DeepEqual(got, old) {
-		t.Errorf("rows = %v, the old layouts read %v", got, old)
-	}
 	for number, row := range got {
 		if row.party == "Current" || row.party == "1 - 30 days past due" {
 			t.Errorf("row %s: the bucket %q is the party", number, row.party)
 		}
 	}
 
-	bills := testOpenParties(t, api.KindUnpaidBills, "case-ap-aging.csv", unpaidBillsSide)
-	oldBills := testOpenParties(t, api.KindUnpaidBills, "case-history-unpaid-bills.csv", unpaidBillsSide)
-	if want := (map[string]testOpenParty{"": {"QBO hist Vendor", 8000}}); !reflect.DeepEqual(bills, want) || !reflect.DeepEqual(oldBills, want) {
-		t.Errorf("bills = %v, the old layout %v; want %v", bills, oldBills, want)
+	invoices := testOpenParties(t, api.KindOpenInvoices, "case-history-open-invoices.csv", openInvoicesSide)
+	if want := (map[string]testOpenParty{"9101": {"QBO hist Customer", 12000}}); !reflect.DeepEqual(invoices, want) {
+		t.Errorf("invoices = %v, want %v", invoices, want)
+	}
+	bills := testOpenParties(t, api.KindUnpaidBills, "case-history-unpaid-bills.csv", unpaidBillsSide)
+	if want := (map[string]testOpenParty{"": {"QBO hist Vendor", 8000}}); !reflect.DeepEqual(bills, want) {
+		t.Errorf("bills = %v, want %v", bills, want)
 	}
 }

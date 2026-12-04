@@ -43,6 +43,12 @@ func Inspect(name string, data []byte, forceKind string) api.InspectResponse {
 		return answer
 	}
 
+	if problem, oldKind, source := oldLayout(grid[header]); problem != "" {
+		answer.Source = source
+		answer.Kind = oldKind
+		return refused(answer, problem)
+	}
+
 	// Before the row limit: a cut file has 32,768 rows, more than 20,000.
 	if isDesktopHeader(grid, header, kind) && desktopCut(grid, header, kind) {
 		answer.Source = api.SourceDesktop

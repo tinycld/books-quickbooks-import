@@ -33,8 +33,7 @@ func TestDetectDesktop_Real(t *testing.T) {
 	}
 }
 
-// The A/R and A/P Aging Detail of Desktop: the Name column is the party. The
-// old Open Invoices layout (no Name) still reads as before.
+// The A/R and A/P Aging Detail of Desktop: the Name column is the party.
 func TestDetectDesktop_Aging(t *testing.T) {
 	for _, c := range []struct {
 		name, kind string
@@ -45,9 +44,6 @@ func TestDetectDesktop_Aging(t *testing.T) {
 		}},
 		{"desktop-ap-aging-detail.csv", api.KindUnpaidBills, map[string]int{
 			"date": 2, "type": 1, "number": 3, "party": 4, "due_date": 5, "amount": -1, "open_balance": 7,
-		}},
-		{"desktop-open-invoices.csv", api.KindOpenInvoices, map[string]int{
-			"date": 2, "type": 1, "number": 3, "party": -1, "terms": 5, "due_date": 6, "open_balance": 9,
 		}},
 	} {
 		data := fileBytes(t, testDesktopDir, c.name)
@@ -65,6 +61,15 @@ func TestDetectDesktop_Aging(t *testing.T) {
 		}
 		requireColumns(t, c.name, got.Mapping, c.want)
 	}
+}
+
+// Spec 3.3.10: the Desktop Open Invoices and Unpaid Bills reports have no Name
+// column; they are refused, not read.
+func TestDetectDesktop_OldLayoutsAreRefused(t *testing.T) {
+	requireOldLayoutRefused(t, "desktop-open-invoices.csv", fileBytes(t, testDesktopDir, "desktop-open-invoices.csv"), api.SourceDesktop, api.KindOpenInvoices,
+		"This is the Open Invoices report. Export the A/R Aging Detail report as of the starting date.")
+	requireOldLayoutRefused(t, "desktop-unpaid-bills.csv", fileBytes(t, testDesktopDir, "desktop-unpaid-bills.csv"), api.SourceDesktop, api.KindUnpaidBills,
+		"This is the Unpaid Bills report. Export the A/P Aging Detail report as of the starting date.")
 }
 
 // Review focus 1: no Online file takes the Desktop branch.

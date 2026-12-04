@@ -3,6 +3,8 @@ package qbo
 import (
 	"bytes"
 	"encoding/csv"
+	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,20 +18,51 @@ const (
 	testRealTxnList = "testdrive-transaction-list.csv"
 )
 
-// The aging case files look like real reports: as of Nov 29, 2026, a row under
-// `Current` is not yet due and a row under `1 - 30 days past due` fell due 1-30
-// days before.
+// testAgingCaseFiles are the Aging Detail files of qbo-cases, each as of Nov
+// 29, 2026.
+var testAgingCaseFiles = []string{
+	"case-history-open-invoices.csv", "case-history-unpaid-bills.csv",
+	"case-open-invoices-groups.csv", "case-open-invoices-groups-sub-name.csv",
+}
+
+// agingBucket answers the days past due of a row under the bucket.
+func agingBucket(bucket string) (lo, hi int, known bool) {
+	switch bucket {
+	case "Current":
+		return math.MinInt, 0, true
+	case "1 - 30 days past due":
+		return 1, 30, true
+	case "31 - 60 days past due":
+		return 31, 60, true
+	case "61 - 90 days past due":
+		return 61, 90, true
+	case "> 90 days past due":
+		return 91, math.MaxInt, true
+	}
+	return 0, 0, false
+}
+
+// The aging case files look like real reports: as of Nov 29, 2026, each row is
+// under the bucket of its days past due (`Current` is not yet due).
 func TestAgingCaseFiles_BucketsFollowDueDates(t *testing.T) {
 	asOf := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
-	for _, c := range []struct{ name, due string }{
-		{"case-ar-aging-groups.csv", "Due date"},
-		{"case-ap-aging.csv", "Due date"},
-	} {
-		records, err := csv.NewReader(bytes.NewReader(fileBytes(t, testCasesDir, c.name))).ReadAll()
+	for _, name := range testAgingCaseFiles {
+		reader := csv.NewReader(bytes.NewReader(fileBytes(t, testCasesDir, name)))
+		reader.FieldsPerRecord = -1
+		records, err := reader.ReadAll()
 		if err != nil {
 			t.Fatal(err)
 		}
-		dueColumn := 5
+		dueColumn := -1
+		for _, rec := range records {
+			if i := slices.Index(rec, "Due date"); i >= 0 {
+				dueColumn = i
+				break
+			}
+		}
+		if dueColumn < 0 {
+			t.Fatalf("%s has no Due date column", name)
+		}
 		bucket := ""
 		for _, rec := range records {
 			if rec[0] != "" && !strings.HasPrefix(rec[0], "Total for") && rec[0] != "TOTAL" {
@@ -40,17 +73,15 @@ func TestAgingCaseFiles_BucketsFollowDueDates(t *testing.T) {
 			}
 			due, err := time.Parse("01/02/2006", rec[dueColumn])
 			if err != nil {
-				t.Fatalf("%s: due date %q: %v", c.name, rec[dueColumn], err)
+				t.Fatalf("%s: due date %q: %v", name, rec[dueColumn], err)
 			}
 			days := int(asOf.Sub(due).Hours() / 24)
-			inBucket := days <= 0
-			if bucket == "1 - 30 days past due" {
-				inBucket = days >= 1 && days <= 30
-			} else if bucket != "Current" {
-				t.Fatalf("%s: bucket %q is neither", c.name, bucket)
+			lo, hi, known := agingBucket(bucket)
+			if !known {
+				t.Fatalf("%s: bucket %q is no aging bucket", name, bucket)
 			}
-			if !inBucket {
-				t.Errorf("%s: %s %s due %s is %d days past due, under %q", c.name, rec[2], rec[3], rec[dueColumn], days, bucket)
+			if days < lo || days > hi {
+				t.Errorf("%s: %s %s due %s is %d days past due, under %q", name, rec[2], rec[3], rec[dueColumn], days, bucket)
 			}
 		}
 	}
@@ -73,14 +104,12 @@ func TestDetect_AgingReports(t *testing.T) {
 		dir, name, kind string
 		party           int
 	}{
-		{testCasesDir, "case-ar-aging-groups.csv", api.KindOpenInvoices, 4},
-		{testCasesDir, "case-ap-aging.csv", api.KindUnpaidBills, 4},
+		{testCasesDir, "case-open-invoices-groups.csv", api.KindOpenInvoices, 4},
+		{testCasesDir, "case-open-invoices-groups-sub-name.csv", api.KindOpenInvoices, 4},
+		{testCasesDir, "case-history-open-invoices.csv", api.KindOpenInvoices, 4},
+		{testCasesDir, "case-history-unpaid-bills.csv", api.KindUnpaidBills, 4},
 		{testRealDir, testRealARAging, api.KindOpenInvoices, 4},
-		// The old layouts read as today: no party column.
-		{testCasesDir, "case-open-invoices-groups.csv", api.KindOpenInvoices, -1},
-		{testCasesDir, "case-open-invoices-groups-sub-name.csv", api.KindOpenInvoices, -1},
-		{testCasesDir, "case-history-open-invoices.csv", api.KindOpenInvoices, -1},
-		{testCasesDir, "case-history-unpaid-bills.csv", api.KindUnpaidBills, -1},
+		{testRealDir, "testdrive-ap-aging-detail.csv", api.KindUnpaidBills, 4},
 	} {
 		got := Inspect(c.name, fileBytes(t, c.dir, c.name), "")
 		requireKind(t, c.name, got, c.kind)
@@ -90,12 +119,16 @@ func TestDetect_AgingReports(t *testing.T) {
 		requireColumns(t, c.name, got.Mapping, map[string]int{"party": c.party})
 	}
 
-	ar := Inspect("ar.csv", fileBytes(t, testCasesDir, "case-ar-aging-groups.csv"), "")
-	requireColumns(t, "case-ar-aging-groups.csv", ar.Mapping, map[string]int{
+	ar := Inspect("ar.csv", fileBytes(t, testRealDir, testRealARAging), "")
+	requireColumns(t, testRealARAging, ar.Mapping, map[string]int{
 		"date": 1, "type": 2, "number": 3, "party": 4, "due_date": 5, "amount": 6, "open_balance": 7, "terms": -1,
 	})
-	ap := Inspect("ap.csv", fileBytes(t, testCasesDir, "case-ap-aging.csv"), "")
-	requireColumns(t, "case-ap-aging.csv", ap.Mapping, map[string]int{
+	arTerms := Inspect("ar-terms.csv", fileBytes(t, testCasesDir, "case-history-open-invoices.csv"), "")
+	requireColumns(t, "case-history-open-invoices.csv", arTerms.Mapping, map[string]int{
+		"date": 1, "type": 2, "number": 3, "party": 4, "terms": 5, "due_date": 6, "amount": 7, "open_balance": 8,
+	})
+	ap := Inspect("ap.csv", fileBytes(t, testCasesDir, "case-history-unpaid-bills.csv"), "")
+	requireColumns(t, "case-history-unpaid-bills.csv", ap.Mapping, map[string]int{
 		"date": 1, "type": 2, "number": 3, "party": 4, "due_date": 5, "amount": 7, "open_balance": 8,
 	})
 
@@ -120,4 +153,43 @@ func TestDetect_AgingReports(t *testing.T) {
 	got = Inspect("ap-terms.csv", []byte(terms), "")
 	requireKind(t, "ap-terms.csv", got, api.KindUnpaidBills)
 	requireColumns(t, "ap-terms.csv", got.Mapping, map[string]int{"party": 4})
+}
+
+// requireOldLayoutRefused checks that Inspect, with no kind and with each open
+// item kind set by hand, and ReadTable refuse a file of an old layout with the
+// problem.
+func requireOldLayoutRefused(t *testing.T, name string, data []byte, source, kind, problem string) {
+	t.Helper()
+	for _, force := range []string{"", api.KindOpenInvoices, api.KindUnpaidBills} {
+		got := Inspect(name, data, force)
+		if !got.Refused || got.Problem != problem || got.Source != source || got.Kind != kind {
+			t.Errorf("%s (kind %q): refused %v, problem %q, source %q, kind %q; want refused, %q, %q, %q",
+				name, force, got.Refused, got.Problem, got.Source, got.Kind, problem, source, kind)
+		}
+	}
+	for _, id := range []string{api.KindOpenInvoices, api.KindUnpaidBills} {
+		if _, err := ReadTable(data, kindOf(t, id)); err == nil || err.Error() != problem {
+			t.Errorf("%s: ReadTable as %s = %v, want %q", name, id, err, problem)
+		}
+	}
+}
+
+// Spec 3.3.10: the Open Invoices and Unpaid Bills reports of Online have no
+// party column; they are refused, not read.
+func TestDetect_OldOpenItemLayoutsAreRefused(t *testing.T) {
+	const (
+		invoices = "This is the Open Invoices report. Export the A/R Aging Detail report as of the starting date."
+		bills    = "This is the Unpaid Bills report. Export the A/P Aging Detail report as of the starting date."
+	)
+	requireOldLayoutRefused(t, "case-old-open-invoices.csv", fileBytes(t, testCasesDir, "case-old-open-invoices.csv"),
+		api.SourceOnline, api.KindOpenInvoices, invoices)
+	requireOldLayoutRefused(t, "case-old-unpaid-bills.csv", fileBytes(t, testCasesDir, "case-old-unpaid-bills.csv"),
+		api.SourceOnline, api.KindUnpaidBills, bills)
+	// Past due is an optional column of Open Invoices: with it, the file is
+	// still the Open Invoices report, not Unpaid Bills.
+	pastDue := "Open Invoices\n" +
+		",Date,Transaction type,Num,Term,Due date,Past due,Open balance\n" +
+		"Amy's Bird Sanctuary,,,,,,,\n" +
+		",11/01/2026,Invoice,1001,Net 30,12/01/2026,0,100.00\n"
+	requireOldLayoutRefused(t, "past-due.csv", []byte(pastDue), api.SourceOnline, api.KindOpenInvoices, invoices)
 }

@@ -2,82 +2,13 @@
   "name": "desktop-open-invoices.csv",
   "source": "quickbooks-desktop",
   "kind": "open-invoices",
-  "fields": [
-    {
-      "id": "date",
-      "label": "Date",
-      "required": true,
-      "is_date": true
-    },
-    {
-      "id": "type",
-      "label": "Transaction type",
-      "required": true,
-      "is_date": false
-    },
-    {
-      "id": "number",
-      "label": "Number",
-      "required": false,
-      "is_date": false
-    },
-    {
-      "id": "party",
-      "label": "Customer",
-      "required": false,
-      "is_date": false
-    },
-    {
-      "id": "terms",
-      "label": "Terms",
-      "required": false,
-      "is_date": false
-    },
-    {
-      "id": "due_date",
-      "label": "Due date",
-      "required": false,
-      "is_date": false
-    },
-    {
-      "id": "amount",
-      "label": "Amount",
-      "required": false,
-      "is_date": false
-    },
-    {
-      "id": "open_balance",
-      "label": "Open balance",
-      "required": true,
-      "is_date": false
-    }
-  ],
-  "headings": [
-    "",
-    "Type",
-    "Date",
-    "Num",
-    "P. O. #",
-    "Terms",
-    "Due Date",
-    "Class",
-    "Aging",
-    "Open Balance"
-  ],
-  "mapping": {
-    "amount": -1,
-    "date": 2,
-    "due_date": 6,
-    "number": 3,
-    "open_balance": 9,
-    "party": -1,
-    "terms": 5,
-    "type": 1
-  },
-  "date_format": "M/D/YYYY",
-  "row_count": 21,
+  "fields": [],
+  "headings": [],
+  "mapping": {},
+  "date_format": "",
+  "row_count": 0,
   "as_of": "",
   "lists": [],
-  "problem": "",
-  "refused": false
+  "problem": "This is the Open Invoices report. Export the A/R Aging Detail report as of the starting date.",
+  "refused": true
 }

@@ -151,7 +151,7 @@ var kindDetails = map[string]kindDetail{
 			{ID: "date", Label: "Date", Required: true, IsDate: true},
 			required("type", "Transaction type"),
 			field("number", "Number"),
-			field("party", "Customer"),
+			required("party", "Customer"),
 			field("terms", "Terms"),
 			field("due_date", "Due date"),
 			field("amount", "Amount"),
@@ -164,7 +164,7 @@ var kindDetails = map[string]kindDetail{
 			{ID: "date", Label: "Date", Required: true, IsDate: true},
 			required("type", "Transaction type"),
 			field("number", "Number"),
-			field("party", "Vendor"),
+			required("party", "Vendor"),
 			field("due_date", "Due date"),
 			field("amount", "Amount"),
 			required("open_balance", "Open balance"),
@@ -225,8 +225,9 @@ func (k Kind) nameField() string {
 	return k.Fields[0].ID
 }
 
-// asOfKinds are the reports whose title names the day they are as of.
-var asOfKinds = map[string]bool{api.KindInventory: true, api.KindBalances: true, api.KindOpenInvoices: true}
+// asOfKinds are the reports whose title names the day they are as of (Online;
+// a Desktop aging report names no day).
+var asOfKinds = map[string]bool{api.KindInventory: true, api.KindBalances: true, api.KindOpenInvoices: true, api.KindUnpaidBills: true}
 
 // groupKinds are the reports that put a group row above the rows of a group.
 var groupKinds = map[string]bool{
@@ -236,7 +237,8 @@ var groupKinds = map[string]bool{
 
 // pathKinds are the reports whose rows need the group rows they are under
 // (Row.Group): the transaction id of a Journal block, the item of an Inventory
-// Valuation Detail block, the customer or the vendor of an open item.
+// Valuation Detail block, the aging bucket of an open item (not read: the party
+// is its own column).
 var pathKinds = map[string]bool{
 	api.KindHistory: true, api.KindInventoryHistory: true, api.KindOpenInvoices: true, api.KindUnpaidBills: true,
 }

@@ -200,6 +200,9 @@ func ReadTable(data []byte, kind Kind) (Table, error) {
 	if header < 0 {
 		return Table{}, fileProblem(ProblemNoKind)
 	}
+	if problem, _, _ := oldLayout(grid[header]); problem != "" {
+		return Table{}, fileProblem(problem)
+	}
 	if isDesktopHeader(grid, header, kind) && desktopCut(grid, header, kind) {
 		return Table{}, fileProblem(ProblemCutReport)
 	}

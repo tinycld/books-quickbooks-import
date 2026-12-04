@@ -341,9 +341,9 @@ func TestPlanHistorySettles_AfterTheOpenSplit(t *testing.T) {
 		testPaymentTxn("2", "04/01/2026", "", "QBO case Marina", "70.00"),
 	)...)
 	invoices := testOpenInvoices(t, "November 29, 2026",
-		[7]string{"QBO case Marina"},
-		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "50.00"},
-		[7]string{"Total for QBO case Marina"},
+		[8]string{testBucket},
+		[8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "", "50.00"},
+		[8]string{testBucketTotal},
 	)
 	resp := testPlanHistory(t, testOpenSnapshot(), journal, invoices)
 	testAllReady(t, resp)
@@ -429,14 +429,14 @@ func testInvoicePayment(t *testing.T, invoice, payment string) File {
 	)...)
 }
 
-// testInvoiceOpen is an Open Invoices report that flags invoice 1001 of
+// testInvoiceOpen is an A/R Aging Detail report that flags invoice 1001 of
 // testInvoicePayment as open, so a stored entry with no open flag is an Error.
 func testInvoiceOpen(t *testing.T) File {
 	t.Helper()
 	return testOpenInvoices(t, "November 29, 2026",
-		[7]string{"QBO case Marina"},
-		[7]string{"", "07/19/2026", "Invoice", "1001", "", "", "50.00"},
-		[7]string{"Total for QBO case Marina"},
+		[8]string{testBucket},
+		[8]string{"", "07/19/2026", "Invoice", "1001", "QBO case Marina", "", "", "50.00"},
+		[8]string{testBucketTotal},
 	)
 }
 
