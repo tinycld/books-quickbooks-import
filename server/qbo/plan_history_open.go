@@ -18,15 +18,18 @@ import (
 const maxRefNoLength = 40
 
 const (
-	reasonNotDocument    = "Books brings only invoices and bills as documents"
-	msgOpenNoCustomer    = "The row is under no customer."
-	msgOpenNoVendor      = "The row is under no vendor."
-	msgOpenAmount        = "Open balance is not an amount."
-	msgOpenNotAboveZero  = "Open balance is not above 0."
-	msgOpenDueF          = "The due date %q is not a date in the format %s."
-	msgOpenOverF         = "Open balance %s is above the %s amount of the transaction, %s."
-	msgOpenProductType   = "QuickBooks open balance is not a Service in Books."
-	msgEntryOpenF        = "Row %d of the %s file has an error."
+	reasonNotDocument   = "Books brings only invoices and bills as documents"
+	msgOpenNoCustomer   = "The row is under no customer."
+	msgOpenNoVendor     = "The row is under no vendor."
+	msgOpenAmount       = "Open balance is not an amount."
+	msgOpenNotAboveZero = "Open balance is not above 0."
+	msgOpenDueF         = "The due date %q is not a date in the format %s."
+	msgOpenOverF        = "Open balance %s is above the %s amount of the transaction, %s."
+	msgOpenProductType  = "QuickBooks open balance is not a Service in Books."
+	msgEntryOpenF       = "Row %d of the %s file has an error."
+	// msgNoPartyEntry is the plan's text: no path of the plan leaves a row
+	// before the history start without its party's entry.
+	msgNoPartyEntry      = "The row's customer or vendor has no open balance at history start entry."
 	detailOpenF          = "%s, open %s."
 	detailPartPaidF      = "Part paid in QuickBooks: %s of %s is open."
 	detailDueBeforeF     = "Due date %s is before the date: the document is due on its date."
@@ -186,7 +189,7 @@ func matchHistoryOpen(r *run) *historyOpen {
 			if !o.document || o.status == api.StatusSkipped || o.day == "" {
 				continue
 			}
-			if o.partyID != "" && o.day < r.historyStart {
+			if r.beforeStart(o) {
 				h.matchEarly(r, o)
 				continue
 			}
@@ -413,17 +416,21 @@ func (h *historyOpen) match(r *run, o *openRow) {
 // has no "above the amount" Error and no part-paid detail; the other checks of
 // match apply.
 func (h *historyOpen) matchEarly(r *run, o *openRow) {
-	if !o.early {
-		// sideOpenings marks every such row unless the party entries are not
-		// made: a transaction of the period is not read (the side's as-of
-		// Error is set by the caller). Never a Journal transaction instead.
-		if r.unreadProblem == "" {
-			panic(fmt.Sprintf("qbo: row %d dated before the history start has no party entry", o.row.Number))
-		}
+	// sideOpenings marks every such row unless the party entries are not made:
+	// a transaction of the period is not read (the side's as-of Error is set by
+	// the caller). Never a Journal transaction instead. No other path leaves a
+	// row without its party's entry; should one, the row is an Error, not a
+	// document with no clearing line.
+	p, ok := r.partyOpenings[o.side.kind+"\x00"+o.partyID]
+	switch {
+	case !o.early && r.unreadProblem != "":
 		o.fail(r.unreadProblem)
 		return
+	case !o.early || !ok || p.entry == nil:
+		o.fail(msgNoPartyEntry)
+		return
 	}
-	o.entry = r.partyOpenings[o.side.kind+"\x00"+o.partyID].entry
+	o.entry = p.entry
 	if o.status != "" || o.entry.status == api.StatusError {
 		// spread carries the Error between the row and the entry.
 		return
@@ -435,6 +442,13 @@ func (h *historyOpen) matchEarly(r *run, o *openRow) {
 	if problem != "" {
 		o.fail(problem)
 	}
+}
+
+// beforeStart is true for a row of spec 10.4.4: a document row whose party is
+// found, dated before the history start. Its transaction is its party's
+// entry, never a Journal transaction.
+func (r *run) beforeStart(o *openRow) bool {
+	return o.document && o.partyID != "" && o.day != "" && o.day < r.historyStart
 }
 
 // openProductProblem is why a product of Books named "QuickBooks open balance"
@@ -516,8 +530,11 @@ func (h *historyOpen) finish(r *run) {
 			o.status = api.StatusReady
 			r.docs = append(r.docs, h.doc(r, o, i))
 		}
-		// Only a document row moves an amount to the clearing account.
-		failed[o.side] = failed[o.side] || (o.document && o.status == api.StatusError)
+		// Only a document row moves an amount to the clearing account. A row
+		// before the history start that is an Error makes its party entry an
+		// Error too (spread), or its side has no party entries, so neither side
+		// of its clearing amount is written.
+		failed[o.side] = failed[o.side] || (o.document && o.status == api.StatusError && !r.beforeStart(o))
 		details := o.details
 		if o.status == api.StatusReady {
 			details = append([]string{fmt.Sprintf(detailOpenF, o.day, centsText(o.open))}, details...)

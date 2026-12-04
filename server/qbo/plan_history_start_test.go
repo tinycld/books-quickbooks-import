@@ -898,12 +898,19 @@ func testFiscalSnapshot() api.Snapshot {
 // fiscal month and the income and expenses switch given.
 func testPlanFiscal(t *testing.T, start string, month int, income bool, snap api.Snapshot, files ...File) api.PlanResponse {
 	t.Helper()
+	return testPlanFiscalIDs(t, testCounter(), start, month, income, snap, files...)
+}
+
+// testPlanFiscalIDs is testPlanFiscal with the ids of newID: a run on the
+// Books of an earlier plan needs ids other than that plan's.
+func testPlanFiscalIDs(t *testing.T, newID func() string, start string, month int, income bool, snap api.Snapshot, files ...File) api.PlanResponse {
+	t.Helper()
 	snap.FiscalYearStartMonth = month
 	req := api.PlanRequest{Date: testOpeningDate, Snapshot: snap, IncomeAndExpenses: income, History: true, HistoryStart: start}
 	for _, f := range files {
 		req.Files = append(req.Files, api.PlanFile{Kind: f.Kind, Part: f.Name, Mapping: f.Mapping, DateFormat: f.DateFormat})
 	}
-	resp, err := Planner{NewID: testCounter()}.Plan(req, files)
+	resp, err := Planner{NewID: newID}.Plan(req, files)
 	if err != nil {
 		t.Fatalf("Plan: %v", err)
 	}

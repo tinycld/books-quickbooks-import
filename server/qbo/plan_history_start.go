@@ -28,6 +28,11 @@ const (
 	// detailEarlyDocsF is the detail of a clearing line of spec 10.4.4 in
 	// the income and expenses entry: the count of the documents and FY1.
 	detailEarlyDocsF = "%d invoices and bills dated before %s, the first day of the fiscal year."
+	// msgEarlyDocsHeldF holds the income and expenses entry while a document
+	// before the history start dated before FY1 is an Error: written now, it
+	// would never get that document's clearing line (controller ruling,
+	// Task 16 fix round 1).
+	msgEarlyDocsHeldF = "An invoice or bill dated before %s has an error, so the income and expenses entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again."
 )
 
 // historyStartOf is the history start of a request: "" with Include history
@@ -185,13 +190,18 @@ func planHistoryOpening(r *run) {
 	}
 	fiscal := r.fiscalCase()
 	rows = append(append([]*balanceRow{}, rows...), r.deriveOpening(rows, fiscal)...)
+	held := ""
 	if fiscal == incomeAfterFiscalStart {
 		// planHistoryOpening runs after the open rows are final, so the lines
 		// go in with the other rows and no entry is built twice.
-		rows = append(rows, r.earlyDocRows(r.fiscalYearOne())...)
+		fy1 := r.fiscalYearOne()
+		rows = append(rows, r.earlyDocRows(fy1)...)
+		if r.earlyDocsFailed(fy1) {
+			held = fmt.Sprintf(msgEarlyDocsHeldF, fy1)
+		}
 	}
 	// Only in case b does the history bring an income and expenses entry.
-	income := r.planOpeningEntries(rows, r.openingDay, fiscal == incomeAfterFiscalStart)
+	income := r.planOpeningEntries(rows, r.openingDay, fiscal == incomeAfterFiscalStart, held)
 	if fiscal == incomeAfterFiscalStart {
 		r.incomePart = income
 	}
@@ -335,6 +345,9 @@ func (r *run) earlyDocRows(fy1 string) []*balanceRow {
 		if sum == 0 {
 			continue
 		}
+		// A problem of the clearing account is the Error of each row before
+		// the history start (matchEarly), and such rows do not count here, so
+		// the problem is already shown on them.
 		clearing, _ := r.clearingAccount(side.clearing)
 		line := side.signedLine(clearing, -sum)
 		out = append(out, &balanceRow{
@@ -345,6 +358,23 @@ func (r *run) earlyDocRows(fy1 string) []*balanceRow {
 		r.hasIncomeExpenses = true
 	}
 	return out
+}
+
+// earlyDocsFailed is true while a document row before the history start
+// (spec 10.4.4) dated before fy1 is an Error, on either side. Its clearing
+// line is not in the income and expenses entry, and once the user corrects
+// the row the entry is in Books: the next run would never write the line, and
+// the fiscal year would keep a clearing balance that QuickBooks does not
+// show. So the entry waits for the correction.
+func (r *run) earlyDocsFailed(fy1 string) bool {
+	for _, side := range openSides {
+		for _, o := range r.openRowsOf(side) {
+			if r.beforeStart(o) && o.day < fy1 && o.status == api.StatusError {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // deriveIncome treats an income or expense row by the fiscal case (spec

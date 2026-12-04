@@ -232,6 +232,12 @@ func (r *run) addPartyEntry(p *partyOpening) {
 		// The equity line is on the other side of the opening.
 		lines = append(lines, side.signedLine(obe, -p.opening))
 	}
+	// Spec 4.3: one clearing line for each document can pass the bound of an
+	// entry. The rows follow the entry's Error by spread.
+	if len(lines) > maxEntryLines {
+		e.fail(fmt.Sprintf(msgHistoryLinesF, len(lines)))
+		return
+	}
 	e.Lines = lines
 	e.Out = append([]historyEntryLine{}, e.Lines...)
 }
