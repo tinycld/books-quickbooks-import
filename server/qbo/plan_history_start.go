@@ -37,6 +37,12 @@ const (
 	// Error (earlyDocsFailed), in each fiscal case (controller rulings, Task
 	// 16 fix round 1 and Task 22 fix round 2). %s is FY1.
 	msgEarlyDocsOpeningHeldF = "An invoice or bill dated before %s has an error, so the opening balance entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again."
+	// msgEarlyDocsHeldF is the Error, in the same hold, of the rows whose
+	// amounts belong to the income and expenses entry when the run plans that
+	// entry: its income and expense rows and the clearing rows of rule 8
+	// (controller rulings 61 and 63, Task 16 fix round 1; Task 22 fix round
+	// 3). %s is FY1.
+	msgEarlyDocsHeldF = "An invoice or bill dated before %s has an error, so the income and expenses entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again."
 )
 
 // historyStartOf is the history start of a request: "" with Include history
@@ -190,11 +196,18 @@ func planHistoryOpening(r *run) {
 	}
 	// planHistoryOpening runs after the open rows are final.
 	fy1 := r.fiscalYearOne()
+	incomeHeld := ""
 	if r.balancesProblem == "" && r.earlyDocsFailed(fy1) {
 		r.balancesProblem = fmt.Sprintf(msgEarlyDocsOpeningHeldF, fy1)
+		if r.incomeInRun() {
+			// The rows of the held income and expenses entry, the clearing
+			// rows of rule 8 too, keep the text of ruling 61.
+			incomeHeld = fmt.Sprintf(msgEarlyDocsHeldF, fy1)
+			rows = append(append([]*balanceRow{}, rows...), r.earlyDocRows(fy1)...)
+		}
 	}
 	if r.balancesProblem != "" {
-		r.failBalances(rows)
+		r.failBalances(rows, incomeHeld)
 		return
 	}
 	if r.foreignOpening() {
@@ -232,6 +245,19 @@ const (
 // Starting date.
 func (r *run) fiscalYearOne() string {
 	return fiscalYearStart(r.req.Date, r.req.Snapshot.FiscalYearStartMonth)
+}
+
+// incomeInRun is true when the run would plan the income and expenses entry
+// (planOpeningEntries): case b of spec 10.3, with the switch on, and neither
+// a posted entry of its own nor opening balances that are not the history's
+// in Books.
+func (r *run) incomeInRun() bool {
+	snap := r.req.Snapshot
+	if r.fiscalCase() != incomeAfterFiscalStart || !r.req.IncomeAndExpenses || r.foreignOpening() {
+		return false
+	}
+	incomeDraft := snap.IncomeExpensesID != "" && snap.IncomeExpensesStatus == "draft"
+	return incomeDraft || !snap.IncomeExpensesEntry
 }
 
 // fiscalCase is the case of spec 10.3 of the run.

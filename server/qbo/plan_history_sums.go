@@ -57,7 +57,9 @@ func checkReportSums(r *run) {
 // the balances Error would hide it. A row of an inactive account has its own
 // Error only when deriveOpening would give it one (its line is not 0); the
 // row's other read Error is the cutover's, so it is judged here as there.
-func (r *run) failBalances(rows []*balanceRow) {
+// With incomeProblem not "", a row of the income and expenses entry gets that
+// Error instead.
+func (r *run) failBalances(rows []*balanceRow, incomeProblem string) {
 	fiscal := r.fiscalCase()
 	sums := r.periodSums()
 	before, early := r.retainedLess(fiscal)
@@ -75,6 +77,9 @@ func (r *run) failBalances(rows []*balanceRow) {
 			continue
 		}
 		b.status, b.reason = api.StatusError, r.balancesProblem
+		if incomeProblem != "" && b.found && b.incomeExpenses {
+			b.reason = incomeProblem
+		}
 	}
 }
 

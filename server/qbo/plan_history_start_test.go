@@ -1252,7 +1252,17 @@ func TestHistoryOpening_EarlyDocErrorHoldsOpening(t *testing.T) {
 		balances := c.balances
 		first := testPlanFiscal(t, c.start, c.month, true, base, journal, balances, invoices("Bee"))
 		testStatus(t, testKind(t, first, api.KindOpenInvoices), 6, api.StatusError, fmt.Sprintf(msgNoCustomerF, "Bee"))
-		testEveryRow(t, testKind(t, first, api.KindBalances), api.StatusError, fmt.Sprintf(msgEarlyDocsOpeningHeldF, c.fy1))
+		// In case b the Sales row (row 10) belongs to the income and expenses
+		// entry and keeps the text of ruling 61.
+		for _, row := range testKind(t, first, api.KindBalances).Rows {
+			want := fmt.Sprintf(msgEarlyDocsOpeningHeldF, c.fy1)
+			if c.label == "case b" && row.Row == 10 {
+				want = fmt.Sprintf(msgEarlyDocsHeldF, c.fy1)
+			}
+			if row.Status != api.StatusError || row.Reason != want {
+				t.Errorf("%s: balances row %d (%s): %q %q, want the Error %q", c.label, row.Row, row.Name, row.Status, row.Reason, want)
+			}
+		}
 		testNoOpeningEntry(t, first)
 		if n := testGroupsOf(first, api.KindIncomeExpenses); n != 0 {
 			t.Errorf("%s: %d groups of the kind income-expenses, want 0", c.label, n)

@@ -816,13 +816,35 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 		t.Errorf("(5) %d groups of the kind income-expenses, want 0", n)
 	}
 	testNoOpeningEntry(t, first)
-	held := fmt.Sprintf(msgEarlyDocsOpeningHeldF, fy1)
-	testEveryRow(t, testKind(t, first, api.KindBalances), api.StatusError, held)
-	for _, name := range clearingNames {
-		if row, ok := rowZero(first, name); ok {
-			t.Errorf("(5) a row 0 of %s: %+v", name, row)
+	// The rows whose amounts belong to the income and expenses entry, the
+	// Sales row and the clearing rows of rule 8, keep the text of ruling 61;
+	// the other rows show the hold of the opening balance entry.
+	held, openingHeld := fmt.Sprintf(msgEarlyDocsHeldF, fy1), fmt.Sprintf(msgEarlyDocsOpeningHeldF, fy1)
+	wantHeld := func(label string, resp api.PlanResponse) {
+		t.Helper()
+		k := testKind(t, resp, api.KindBalances)
+		for _, row := range k.Rows {
+			want := openingHeld
+			if row.Row == 0 || row.Row == 7 {
+				want = held
+			}
+			if row.Status != api.StatusError || row.Reason != want {
+				t.Errorf("%s: balances row %d (%s): %q %q, want the Error %q", label, row.Row, row.Name, row.Status, row.Reason, want)
+			}
+		}
+		if row := testRowZero(t, k, api.ClearingBillsName); row.Detail != detail {
+			t.Errorf("%s: the row 0 of %s: detail %q, want %q", label, api.ClearingBillsName, row.Detail, detail)
 		}
 	}
+	wantHeld("(5)", first)
+	// Row 6, the invoice before FY1, is an Error: no clearing row of it.
+	if row, ok := rowZero(first, api.ClearingInvoicesName); ok {
+		t.Errorf("(5) a row 0 of %s: %+v", api.ClearingInvoicesName, row)
+	}
+	// With the switch off the income entry is not part of the run: every row
+	// shows the hold of the opening balance entry.
+	heldOff := plan(start, 1, false, testPartySnapshot(), "900.00", "350.00", bad)
+	testEveryRow(t, testKind(t, heldOff, api.KindBalances), api.StatusError, openingHeld)
 	if _, ok := testPartyEntries(t, first)["ar-"+testPartyA]; ok {
 		t.Error("(5) the entry of A is written")
 	}
@@ -902,7 +924,10 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 			t.Errorf("(8) %s: %d groups of the kind income-expenses, want 0", c.label, n)
 		}
 		testNoOpeningEntry(t, resp)
-		testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, held)
+		wantHeld("(8) "+c.label, resp)
+		if _, ok := rowZero(resp, api.ClearingInvoicesName); !ok {
+			t.Errorf("(8) %s: no row 0 of %s", c.label, api.ClearingInvoicesName)
+		}
 	}
 }
 
