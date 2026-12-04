@@ -1,0 +1,38 @@
+Mill Creek Pool and Patio Services,,,,,,,
+A/R Aging Detail Report,,,,,,,
+"As of Dec 2, 2026",,,,,,,
+
+,Date,Transaction type,Num,Customer full name,Due date,Amount,Open balance
+61 - 90 days past due,,,,,,,
+,08/31/2026,Invoice,1024,Blue Fern Cafe,09/30/2026,156.00,156.00
+Total for 61 - 90 days past due,,,,,,$156.00,$156.00
+31 - 60 days past due,,,,,,,
+,09/20/2026,Invoice,1016,Muffins by Maria,10/20/2026,75.00,75.00
+,09/21/2026,Invoice,1027,Hank's Kayak Rentals,10/21/2026,85.00,85.00
+,09/21/2026,Invoice,1028,Hartley Outdoor Supply:81 Lark Lane,10/21/2026,81.00,81.00
+Total for 31 - 60 days past due,,,,,,$241.00,$241.00
+1 - 30 days past due,,,,,,,
+,10/14/2026,Invoice,1007,Paul Hensey,11/13/2026,750.00,450.00
+,10/17/2026,Invoice,1021,Ada's Orchid Gardens,11/16/2026,459.00,239.00
+,10/17/2026,Invoice,1022,Ray's Roadsters,11/16/2026,81.00,81.00
+,10/25/2026,Invoice,1012,Nadia Colburn:Colburn Studio,11/24/2026,274.50,274.50
+,10/30/2026,Invoice,1005,Hartley Outdoor Supply:81 Lark Lane,11/29/2026,54.00,4.00
+,10/30/2026,Invoice,1018,Tacos by Florencia,11/29/2026,80.00,80.00
+Total for 1 - 30 days past due,,,,,,"$1,698.50","$1,128.50"
+CURRENT,,,,,,,
+,11/05/2026,Invoice,1032,Derek Ashforth,12/05/2026,414.72,414.72
+,11/06/2026,Invoice,1010,Lindgren Consulting,12/06/2026,375.00,375.00
+,11/06/2026,Invoice,1015,Brandt Dental Laboratory,12/06/2026,954.75,954.75
+,11/06/2026,Invoice,1019,Tacos by Florencia,12/06/2026,80.00,80.00
+,11/06/2026,Invoice,1023,Blue Fern Cafe,12/06/2026,70.00,70.00
+,11/07/2026,Invoice,1033,Priya Ramanathan,12/07/2026,629.10,629.10
+,11/07/2026,Invoice,1034,Halvorsen Fish and Bread,12/07/2026,78.60,78.60
+,11/08/2026,Invoice,1035,Alan Yee,12/08/2026,314.28,314.28
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,12/08/2026,477.50,477.50
+,11/08/2026,Invoice,1037,Rosenberger Family Market,12/08/2026,362.07,362.07
+Total for CURRENT,,,,,,"$3,756.02","$3,756.02"
+TOTAL,,,,,,"$5,851.52","$5,281.52"
+
+
+
+" Friday, December 04, 2026 04:36 AM GMTZ",,,,,,,

@@ -327,6 +327,52 @@ func TestDesktopTable_UnpaidBills(t *testing.T) {
 	}
 }
 
+// The old Desktop Open Invoices and Unpaid Bills files (no Name column) read as
+// before: the party is the group path. Task 8h removes them.
+func TestDesktopTable_OldOpenItems(t *testing.T) {
+	for _, c := range []struct {
+		name, kind string
+		side       *openSide
+		rows       int
+		column     int
+		sum        int64
+		parties    map[int]string
+	}{
+		{"desktop-open-invoices.csv", api.KindOpenInvoices, openInvoicesSide, 21, 9, 7580480, map[int]string{
+			4:  "Paola Sanand:26-0578- 313 Flofl Zouzorc Rd",
+			77: "Dosza Joussn LLC:Dosza Joussn LLC - Other",
+		}},
+		{"desktop-unpaid-bills.csv", api.KindUnpaidBills, unpaidBillsSide, 22, 6, 364140, map[int]string{
+			3:  "Worket Licktreartre Company",
+			26: "Dosza Joussn  LLC",
+		}},
+	} {
+		table := readDesktopTable(t, c.name, c.kind)
+		if len(table.Rows) != c.rows {
+			t.Fatalf("%s: %d rows, want %d", c.name, len(table.Rows), c.rows)
+		}
+		if got := sumColumnCents(t, c.name, table.Rows, c.column); got != c.sum {
+			t.Errorf("%s: sum of Open Balance = %d, want %d", c.name, got, c.sum)
+		}
+		data := fileBytes(t, testDesktopDir, c.name)
+		seen := Inspect(c.name, data, "")
+		s, err := readSheet(File{Name: c.name, Kind: c.kind, Data: data, Mapping: seen.Mapping, DateFormat: seen.DateFormat})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := newRun(api.PlanRequest{Date: testDate}, testCounter(), map[string]sheet{c.kind: s})
+		parties := map[int]string{}
+		for _, row := range s.table.Rows {
+			parties[row.Number] = readOpenRow(r, c.side, s, row).party
+		}
+		for number, want := range c.parties {
+			if parties[number] != want {
+				t.Errorf("%s row %d: party %q, want %q", c.name, number, parties[number], want)
+			}
+		}
+	}
+}
+
 // The party of a Desktop aging row is its Name cell, never the aging bucket
 // (the group) the row is under.
 func TestDesktopHistory_AgingParty(t *testing.T) {

@@ -658,7 +658,7 @@ type testOpenParty struct {
 }
 
 // testOpenParties reads each row of a case file with readOpenRow and answers
-// them by Num.
+// them by Num; a duplicate Num fails the test.
 func testOpenParties(t *testing.T, kind, name string, side *openSide) map[string]testOpenParty {
 	t.Helper()
 	s, err := readSheet(testFile(t, kind, name, fileBytes(t, testCasesDir, name), nil))
@@ -669,6 +669,9 @@ func testOpenParties(t *testing.T, kind, name string, side *openSide) map[string
 	out := map[string]testOpenParty{}
 	for _, row := range s.table.Rows {
 		o := readOpenRow(r, side, s, row)
+		if _, dup := out[o.number]; dup {
+			t.Fatalf("%s: a second row has the Num %q; a merge would hide a row", name, o.number)
+		}
 		out[o.number] = testOpenParty{party: o.party, open: o.open}
 	}
 	return out
