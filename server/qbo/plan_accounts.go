@@ -129,8 +129,21 @@ func planAccounts(r *run) {
 		}
 	}
 	r.addGroups("accounts", accountGroupSize, writes)
+	for _, a := range p.rows {
+		if a.status == api.StatusReady {
+			r.addHidden(s, "accounts", a.row.Number, a.node.id, a.node.parentRecord())
+		}
+	}
 	for _, n := range nodes {
 		r.addAccount(n.fullName, nodeRef(n))
+		// Books refuses an active account below an inactive parent, and a new
+		// Retained earnings account that is inactive.
+		if !r.isHidden(n.id) {
+			r.use(n.parentRecord())
+		}
+		if n.detailType == detailRetainedEarnings {
+			r.use(n.id)
+		}
 	}
 	for _, a := range p.rows {
 		// A report names an account by the number of its row, also by one
@@ -156,6 +169,15 @@ func planAccounts(r *run) {
 		}
 		r.blockAccountNumber(strings.TrimSpace(p.s.cell(a.row, "number")))
 	}
+}
+
+// parentRecord is the id of the parent of an emitted node: a node of the
+// plan or a Books account, or "".
+func (n *accountNode) parentRecord() string {
+	if n.parent != nil {
+		return n.parent.id
+	}
+	return n.parentID
 }
 
 // nodeRef is the account of a node the plan creates.
@@ -375,13 +397,9 @@ func (p *accountPlan) emit(n *accountNode, writes *[]pendingWrite, nodes *[]*acc
 		p.emit(n.parent, writes, nodes)
 	}
 	n.id = p.r.id()
-	parentID := n.parentID
-	if n.parent != nil {
-		parentID = n.parent.id
-	}
 	fields := map[string]any{
 		"id": n.id, "name": n.name, "number": n.number, "type": n.typ,
-		"detail_type": n.detailType, "parent": parentID, "description": n.description,
+		"detail_type": n.detailType, "parent": n.parentRecord(), "description": n.description,
 	}
 	w := pendingWrite{write: api.RecordWrite{
 		Op: api.OpCreate, Collection: "books_accounts", ID: n.id, Body: body(fields),

@@ -195,8 +195,8 @@ func contains(parts []*entryPart, part *entryPart) bool {
 }
 
 // readBalanceRows applies the rules of each trial balance row that need no
-// other row: the account, the amounts, an inactive account, a second row of
-// one account, and a row with no amount.
+// other row: the account, the amounts, an inactive account (Skipped with no
+// amount), a second row of one account, and a row with no amount.
 func readBalanceRows(r *run, s sheet) []*balanceRow {
 	var rows []*balanceRow
 	byAccount := firstRows{}
@@ -223,10 +223,6 @@ func readBalanceRow(r *run, s sheet, b *balanceRow, byAccount firstRows) {
 		return
 	}
 	b.account, b.found, b.incomeExpenses = account, true, !balanceSheetTypes[account.typ]
-	if account.inactive {
-		fail(fmt.Sprintf(msgInactiveF, b.name))
-		return
-	}
 	debitText, creditText := strings.TrimSpace(s.cell(b.row, "debit")), strings.TrimSpace(s.cell(b.row, "credit"))
 	debit, ok := centsOrZero(debitText)
 	if !ok {
@@ -236,6 +232,16 @@ func readBalanceRow(r *run, s sheet, b *balanceRow, byAccount firstRows) {
 	credit, ok := centsOrZero(creditText)
 	if !ok {
 		fail(msgCreditAmount)
+		return
+	}
+	// Spec 4.1.6: a row of an account that is inactive in Books gives no
+	// line when its amount is blank or 0.
+	if account.inactive {
+		if debit == credit {
+			b.status, b.reason = api.StatusSkipped, reasonNoBalance
+			return
+		}
+		fail(fmt.Sprintf(msgInactiveF, b.name))
 		return
 	}
 	if first, twice := byAccount.earlier(account.id, b.row.Number); twice {
@@ -373,6 +379,15 @@ func (r *run) planEntry(part *entryPart, obe accountRef) {
 	}
 	for _, n := range notes {
 		r.note(n)
+	}
+	// Books refuses a post to an inactive account (../books/server/posting.go:219):
+	// the account of each row with an amount and Opening Balance Equity are
+	// used (spec 4.1.2).
+	r.use(obe.id)
+	for _, b := range ready {
+		if b.amount != 0 {
+			r.use(b.account.id)
+		}
 	}
 	entryID := r.id()
 	first := ready[0].row.Number

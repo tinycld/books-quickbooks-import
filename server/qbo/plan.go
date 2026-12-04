@@ -182,6 +182,12 @@ type run struct {
 	// clearing is the clearing accounts of the history that a rule asked
 	// for, by kind.
 	clearing map[string]*clearingAccount
+	// created is the record id of each create write → the index of its group
+	// in groups and of the write in the group.
+	created map[string][2]int
+	// hidden is the records of the Ready rows that are hidden in QuickBooks
+	// Desktop, by record id.
+	hidden map[string]*hiddenRecord
 }
 
 // Plan reads the files and answers the plan. It answers an error only for a
@@ -244,6 +250,7 @@ func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, erro
 		later(r)
 	}
 	planFullHistory(r)
+	r.applyHidden()
 	return r.response(), nil
 }
 
@@ -371,6 +378,8 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		customers:         map[string]string{},
 		inactiveCustomers: map[string]bool{},
 		clearing:          map[string]*clearingAccount{},
+		created:           map[string][2]int{},
+		hidden:            map[string]*hiddenRecord{},
 		accountNumbers:    map[string]accountRef{},
 		blockedNumbers:    map[string]bool{},
 		itemTexts:         [3]map[string][]productRef{{}, {}, {}},
@@ -443,9 +452,18 @@ func (r *run) addRow(kind string, row api.PlanRow) {
 	}
 }
 
-// addGroup adds the writes of one transaction, after the groups before it.
+// addGroup adds the writes of one transaction, after the groups before it,
+// and files where each create is, for patchBody.
 func (r *run) addGroup(group api.WriteGroup) {
 	r.groups = append(r.groups, group)
+	if r.created == nil {
+		r.created = map[string][2]int{}
+	}
+	for i, w := range group.Writes {
+		if w.Op == api.OpCreate {
+			r.created[w.ID] = [2]int{len(r.groups) - 1, i}
+		}
+	}
 }
 
 // note adds a line of the Notes block once.

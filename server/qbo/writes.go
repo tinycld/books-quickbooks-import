@@ -10,14 +10,11 @@ import (
 
 // body is the JSON text of a record body, keys sorted. A top-level key whose
 // value is nil, "" or false is left out, so Books gives the field its default;
-// a nested object such as an address keeps its empty strings. inactive is
-// never sent: the import makes no inactive record.
+// a nested object such as an address keeps its empty strings. So a record
+// that is not hidden in QuickBooks sends no inactive key (applyHidden).
 func body(fields map[string]any) string {
 	out := make(map[string]any, len(fields))
 	for key, value := range fields {
-		if key == "inactive" {
-			continue
-		}
 		switch v := value.(type) {
 		case nil:
 			continue

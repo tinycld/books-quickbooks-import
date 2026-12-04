@@ -138,6 +138,7 @@ func planProducts(r *run) {
 		if p.status != api.StatusReady {
 			continue
 		}
+		itemStocked := false
 		if p.typ == "inventory" && noStock != "" {
 			// The opening-entry refusal names every Inventory item; a date
 			// rule names only an item that has stock to refuse.
@@ -146,12 +147,23 @@ func planProducts(r *run) {
 			}
 		} else if p.typ == "inventory" {
 			if hasStock, guessed := openingStock(r, p, hasInventory); hasStock {
-				stocked = true
+				stocked, itemStocked = true, true
 				fromQuantity = fromQuantity || guessed
 			}
 		}
 		p.id = r.id()
 		p.fields["id"] = p.id
+		r.addHidden(products, "products", p.row.Number, p.id, "")
+		// Books refuses a new product with an inactive account, also when the
+		// product is inactive itself; an item with opening stock posts it.
+		for _, field := range []string{"income_account", "expense_account", "asset_account"} {
+			if id, ok := p.fields[field].(string); ok {
+				r.use(id)
+			}
+		}
+		if itemStocked {
+			r.use(p.id)
+		}
 		finishes := []string{"products"}
 		if p.inventory != nil && p.inventory.status == "" {
 			p.inventory.status = api.StatusReady
@@ -588,6 +600,14 @@ func openingStock(r *run, p *productRow, hasInventoryFile bool) (bool, bool) {
 	p.fields["opening_value"] = value
 	p.fields["opening_date"] = r.req.Date
 	r.openingValues[assetID] += value
+	// Books posts the opening stock to the asset account against the first
+	// ACTIVE Opening Balance Equity account, and makes a second one when it
+	// finds none (../books/server/stock_posting.go:66,
+	// document_posting.go:163-192): the plan's must stay active.
+	r.use(assetID)
+	if obe, problem := r.openingBalanceEquity(); problem == "" {
+		r.use(obe.id)
+	}
 	return true, guessed
 }
 

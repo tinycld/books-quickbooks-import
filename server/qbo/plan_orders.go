@@ -282,6 +282,10 @@ func planOrder(r *run, order *purchaseOrder, existing map[string]bool) {
 			}),
 			Row: o.row.Number, Name: memo, Kind: "purchase-orders",
 		})
+		// Books refuses a purchase order of an inactive vendor or product
+		// (../books/server/sales_documents.go:261,829-854).
+		r.use(o.vendorID)
+		r.use(o.productID)
 	}
 	r.addGroup(group)
 }

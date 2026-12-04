@@ -195,6 +195,17 @@ func planCustomers(r *run) {
 	}
 	r.addGroups("customers", partyGroupSize, writes)
 	for _, p := range rows {
+		if p.status == api.StatusReady {
+			r.addHidden(s, "customers", p.row.Number, p.id, p.parentRecord())
+		}
+	}
+	for _, p := range rows {
+		// Books refuses an active customer below an inactive parent.
+		if p.status == api.StatusReady && !r.isHidden(p.id) {
+			r.use(p.parentRecord())
+		}
+	}
+	for _, p := range rows {
 		// A row that is Ready or matched a Books customer is a customer a
 		// history line or an open invoice can name.
 		if p.id != "" {
@@ -261,6 +272,7 @@ func planVendors(r *run) {
 		if p.status == api.StatusReady {
 			emitParty(r, p, "vendors", "books_vendors", &writes)
 			r.vendors[r.foldName(p.display)] = p.id
+			r.addHidden(s, "vendors", p.row.Number, p.id, "")
 		}
 		if p.status == api.StatusSkipped {
 			r.vendors[r.foldName(p.display)] = p.id
@@ -332,19 +344,26 @@ func taxIDOf(text string) (taxType, digits, detail string) {
 	return "", "", detailTaxType
 }
 
+// parentRecord is the id of the parent of a sub-customer, of the plan or of
+// Books, or "".
+func (p *partyRow) parentRecord() string {
+	if p.parent != nil {
+		return p.parent.id
+	}
+	return p.parentID
+}
+
 // emitParty adds the write of a Ready row after the write of its parent.
 func emitParty(r *run, p *partyRow, kind, collection string, writes *[]pendingWrite) {
 	if p.emitted {
 		return
 	}
 	p.emitted = true
-	parentID := p.parentID
 	if p.parent != nil {
 		emitParty(r, p.parent, kind, collection, writes)
-		parentID = p.parent.id
 	}
 	p.id = r.id()
-	fields := map[string]any{"id": p.id, "parent": parentID}
+	fields := map[string]any{"id": p.id, "parent": p.parentRecord()}
 	for key, value := range p.fields {
 		fields[key] = value
 	}
