@@ -207,6 +207,7 @@ func planFullHistory(r *run) {
 	planPartyOpenings(r)
 	stock := matchHistoryStock(r)
 	open := matchHistoryOpen(r)
+	useHistory(r)
 	settleHistory(r)
 	stock.settle(r)
 	open.settle(r)

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"strings"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
 // The details of the row of a hidden record.
@@ -41,6 +43,77 @@ func (r *run) isHidden(id string) bool {
 func (r *run) use(id string) {
 	for rec := r.hidden[id]; rec != nil; rec = r.hidden[rec.parent] {
 		rec.used = true
+	}
+}
+
+// useHistory marks the hidden records that the history needs active (spec
+// 4.1.2). It runs once the party entries and the open rows are read, before
+// any status is final: a transaction that is an Error now is written by the
+// run after the user corrects it, and Books refuses a line, a document or a
+// post on an inactive record then.
+func useHistory(r *run) {
+	for _, e := range r.history {
+		switch {
+		case r.inSums(e):
+			for _, line := range e.Lines {
+				r.useLine(line)
+			}
+		// readHistoryEntry kept no lines: the block's own cells name the
+		// records.
+		case e.status == api.StatusError && len(e.Out) == 0 && (e.Block.Day == "" || r.inPeriod(e.Block.Day)):
+			r.useBlock(e.Block)
+		}
+	}
+	// A party entry is dated the opening day, so it is in no sum; its lines
+	// post to the party, its side's account and Opening Balance Equity.
+	for _, p := range r.partyOpenings {
+		if p.entry == nil {
+			continue
+		}
+		r.use(p.partyID)
+		for _, line := range p.entry.Lines {
+			r.useLine(line)
+		}
+	}
+	for _, side := range openSides {
+		for _, o := range r.openRowsOf(side) {
+			if o.document && o.partyID != "" && o.day <= r.req.Date {
+				r.use(o.partyID)
+			}
+		}
+	}
+	if r.stock != nil {
+		for _, st := range r.stock.rows {
+			if st.product != "" && r.inPeriod(st.day) {
+				r.use(st.product)
+			}
+		}
+	}
+}
+
+func (r *run) useLine(line historyEntryLine) {
+	r.use(line.account.id)
+	r.use(line.customer)
+	r.use(line.vendor)
+}
+
+// useBlock marks the records that the lines of a block name: each account
+// that is found, and each name that is a customer or a vendor.
+func (r *run) useBlock(b historyBlock) {
+	for _, line := range b.Lines {
+		if account, problem := r.historyAccount(line.Account); problem == "" {
+			r.use(account.id)
+		}
+		name := b.Name
+		if r.source == api.SourceDesktop {
+			name = line.Name
+		}
+		if name == "" {
+			continue
+		}
+		key := r.foldName(name)
+		r.use(r.customers[key])
+		r.use(r.vendors[key])
 	}
 }
 

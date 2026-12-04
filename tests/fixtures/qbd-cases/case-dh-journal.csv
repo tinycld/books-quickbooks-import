@@ -1,16 +1,54 @@
 "Trans #","Type","Date","Num","Name","Memo","Account","Debit","Credit"
-"211","Invoice","04/10/2026","5000","Bolt Co","Bolt job","1200 · Accounts Receivable",200.00,""
+"101","Invoice","12/15/2025","4001","Acme:Deck","Deck job","1200 · Accounts Receivable",120.00,""
+,,,,"Acme:Deck","Deck work","4000 · Sales","",120.00
+,,,,,,,120.00,120.00
+"106","Inventory Adjust","12/31/2025",,,"Opening stock","1300 · Inventory Asset",125.00,""
+,,,,,"Opening stock","3000 · Opening Balance Equity","",125.00
+,,,,,,,125.00,125.00
+"102","Invoice","01/20/2026","4002","Gone Co","Last job","1200 · Accounts Receivable",50.00,""
+,,,,"Gone Co","Last job","4000 · Sales","",50.00
+,,,,,,,50.00,50.00
+"103","Payment","01/25/2026","77","Gone Co","Final payment","1000 · Checking",50.00,""
+,,,,"Gone Co","Final payment","1200 · Accounts Receivable","",50.00
+,,,,,,,50.00,50.00
+"104","Item Receipt","02/10/2026","IR-3","Vend A","Parts in","2000 · Accounts Payable","",80.00
+,,,,"Vend A","Parts in","6000 · Supplies",80.00,""
+,,,,,,,80.00,80.00
+"105","Credit","02/20/2026","OC-1","Open Vend","Returned","2000 · Accounts Payable",15.00,""
+,,,,"Open Vend","Returned","6000 · Supplies","",15.00
+,,,,,,,15.00,15.00
+"211","Invoice","03/10/2026","5000","Bolt Co","Bolt job","1200 · Accounts Receivable",200.00,""
 ,,,,"Bolt Co","Bolt work","4000 · Sales","",200.00
 ,,,,,,,200.00,200.00
+"221","Check","04/15/2026","1110","Vend A","Poly rolls","1000 · Checking","",50.00
+,,,,"Vend A","Poly rolls","1300 · Inventory Asset",50.00,""
+,,,,,,,50.00,50.00
+"218","Bill","04/20/2026","OV-1","Old Vend","Old parts","2000 · Accounts Payable","",60.00
+,,,,"Old Vend","Old parts","6000 · Supplies",60.00,""
+,,,,,,,60.00,60.00
+"222","Check","05/01/2026","1111","Vend A","Old parts stock","1000 · Checking","",30.00
+,,,,"Vend A","Old parts stock","1300 · Inventory Asset",30.00,""
+,,,,,,,30.00,30.00
+"219","Bill Pmt -Check","05/20/2026","1003","Old Vend","Pay OV-1","2000 · Accounts Payable",60.00,""
+,,,,"Old Vend","Pay OV-1","1000 · Checking","",60.00
+,,,,,,,60.00,60.00
 "204","General Journal","06/01/2026","GJ-1","Pat Worker","Advance","1200 · Accounts Receivable",40.00,""
 ,,,,"Pat Worker","Advance","4000 · Sales","",40.00
 ,,,,,,,40.00,40.00
+"223","Sales Receipt","06/10/2026","3001","Acme","Poly sale","1000 · Checking",60.00,""
+,,,,"Acme","Poly sale","4000 · Sales","",60.00
+,,,,"Acme","Poly sale","5000 · Cost of Goods Sold",25.00,""
+,,,,"Acme","Poly sale","1300 · Inventory Asset","",25.00
+,,,,,,,85.00,85.00
 "205","General Journal","06/15/2026","GJ-2","Bolt Co","Refund","1000 · Checking",40.00,""
 ,,,,,"Unapplied","1200 · Accounts Receivable","",40.00
 ,,,,,,,40.00,40.00
 "206","Transfer","07/01/2026","T-1",,"Advance out","1033 · Cash advance",75.00,""
 ,,,,,"Advance out","1000 · Checking","",75.00
 ,,,,,,,75.00,75.00
+"220","Sales Receipt","07/10/2026","3002","Bolt Co","Old line","1000 · Checking",45.00,""
+,,,,"Bolt Co","Old line","4100 · Old Sales","",45.00
+,,,,,,,45.00,45.00
 "210","Invoice","11/02/2026","5003","Bob's 4"" Co","Quote job","1200 · Accounts Receivable",90.00,""
 ,,,,"Bob's 4"" Co","Quote job","4000 · Sales","",90.00
 ,,,,,,,90.00,90.00
@@ -51,4 +89,4 @@
 "217","Check","11/25/2026","1105","Bolt Co","Refund of overpay","1200 · Accounts Receivable",10.00,""
 ,,,,"Bolt Co","Refund of overpay","1000 · Checking","",10.00
 ,,,,,,,10.00,10.00
-"TOTAL",,,,,,,2120.00,2120.00
+"TOTAL",,,,,,,2890.00,2890.00

@@ -1,0 +1,14 @@
+,"Nov 30, 26"
+,"Debit","Credit"
+"1000 · Checking",205.00,""
+"1030 · Repayment:1033 · Cash advance",75.00,""
+"1200 · Accounts Receivable",865.00,""
+"1300 · Inventory Asset",180.00,""
+"2000 · Accounts Payable","",295.00
+"3000 · Opening Balance Equity","",125.00
+"3900 · Retained Earnings","",120.00
+"4000 · Sales","",1240.00
+"4100 · Old Sales","",45.00
+"5000 · Cost of Goods Sold",25.00,""
+"6000 · Supplies",475.00,""
+"TOTAL",1825.00,1825.00

@@ -2,6 +2,7 @@ package qbo
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,22 +27,37 @@ const (
 const (
 	testDHLineChecking    = 4
 	testDHLineCashAdvance = 6
-	testDHLineAcme        = 15
-	testDHLineAcmeRoof    = 16
-	testDHLineBolt        = 18
-	testDHLineBob         = 19
-	testDHLineVendA       = 21
-	testDHLineVendB       = 22
+	testDHLineAcme        = 19
+	testDHLineAcmeRoof    = 20
+	testDHLineBolt        = 22
+	testDHLineBob         = 23
+	testDHLineVendA       = 26
+	testDHLineVendB       = 27
+	testDHLineOBE         = 12
+	testDHLineOldSales    = 15
+	testDHLineGoneCo      = 24
+	testDHLineOldVend     = 28
+	testDHLineOpenVend    = 29
+	testDHLineOldPart     = 31
+	testDHLinePoly        = 32
+)
+
+// The other case files of a Desktop history: with testDHCase's four, the
+// seven of the golden case.
+const (
+	testDHBalances  = "case-dh-trial-balance.csv"
+	testDHInventory = "case-dh-inventory.csv"
+	testDHDetail    = "case-dh-valuation-detail.csv"
 )
 
 // The rows of the case files: the first row of a Journal transaction, and
 // the rows of the two aging reports.
 const (
-	testDHRowDeposit  = 38
-	testDHRowStranger = 5
-	testDHRowNoName   = 8
-	testDHRowAdvance  = 11
-	testDHRowQuote    = 14
+	testDHRowDeposit  = 76
+	testDHRowStranger = 35
+	testDHRowNoName   = 43
+	testDHRowAdvance  = 46
+	testDHRowQuote    = 52
 	testDHRowRoof     = 3
 	testDHRowBob      = 4
 	testDHRowAcme     = 7
@@ -337,5 +353,294 @@ func TestDesktopHistory_QuoteFold(t *testing.T) {
 	invoice := testDocCreate(t, resp, api.KindOpenInvoices, "books_invoices", testDHRowBob)
 	if invoice["customer"] != bob || invoice["memo"] != "QuickBooks Invoice 5003 [QB 210]" {
 		t.Errorf("invoice of Bob's 4\" Co: %v", invoice)
+	}
+}
+
+// testDesktopHistoryCase is the seven case files of a Desktop history, each
+// with its kind, the Desktop mapping and the date format M/D/YYYY.
+func testDesktopHistoryCase(t *testing.T) []File {
+	t.Helper()
+	files := []File{testDHLists(t)}
+	for _, c := range []struct{ kind, name string }{
+		{api.KindHistory, testDHJournal},
+		{api.KindOpenInvoices, testDHInvoices},
+		{api.KindUnpaidBills, testDHBills},
+		{api.KindBalances, testDHBalances},
+		{api.KindInventory, testDHInventory},
+		{api.KindInventoryHistory, testDHDetail},
+	} {
+		f := testDHReport(t, c.kind, c.name)
+		f.DateFormat = api.FormatMDY
+		files = append(files, f)
+	}
+	return files
+}
+
+// testDHWithout is the files less those of the kinds, with the lists file in
+// place of the case lists when lists is not "".
+func testDHWithout(files []File, lists string, kinds ...string) []File {
+	var out []File
+	for _, f := range files {
+		switch {
+		case slices.Contains(kinds, f.Kind):
+		case lists != "" && f.Name == testDHListsFile:
+			out = append(out, testListsFile(testDHListsFile, []byte(lists)))
+		default:
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// testCreateRow is the row of the create write of the kind named name.
+func testCreateRow(t *testing.T, resp api.PlanResponse, kind, name string) int {
+	t.Helper()
+	for _, w := range testWrites(resp, kind) {
+		if w.Op == api.OpCreate && w.Name == name {
+			return w.Row
+		}
+	}
+	t.Fatalf("%s: no create of %s", kind, name)
+	return 0
+}
+
+// testHiddenUse fails unless the hidden record of the row comes in active
+// with detailHiddenUsed (used), or inactive with detailHidden.
+func testHiddenUse(t *testing.T, resp api.PlanResponse, kind string, row int, used bool) {
+	t.Helper()
+	w, b := testWriteOf(t, resp, kind, row)
+	inactive, has := b["inactive"]
+	detail := testRow(t, testKind(t, resp, kind), row).Detail
+	switch {
+	case used && (has || !strings.Contains(detail, detailHiddenUsed)):
+		t.Errorf("%s row %d (%s): inactive %v, detail %q; want active with %q", kind, row, w.Name, inactive, detail, detailHiddenUsed)
+	case !used && (inactive != true || !strings.Contains(detail, detailHidden)):
+		t.Errorf("%s row %d (%s): inactive %v, detail %q; want inactive with %q", kind, row, w.Name, inactive, detail, detailHidden)
+	}
+}
+
+func TestDesktopHistory_UsesMakeHiddenRecordsActive(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{FiscalYearStartMonth: 1}, testDesktopHistoryCase(t)...)
+	for _, c := range []struct {
+		kind string
+		row  int
+		used bool
+	}{
+		{api.KindVendors, testDHLineOldVend, true},   // use 1: a bill of the period, paid in it
+		{api.KindAccounts, testDHLineOldSales, true}, // use 1: its Trial Balance amount is the period's
+		{api.KindProducts, testDHLineOldPart, true},  // use 4: a stock row of the period, no opening stock
+		{api.KindVendors, testDHLineOpenVend, true},  // use 2: its open balance at history start
+		{api.KindCustomers, testDHLineGoneCo, false}, // only a transaction before the history start
+	} {
+		testHiddenUse(t, resp, c.kind, c.row, c.used)
+	}
+
+	// Use 1b: a transaction of the period that is not read still names its
+	// customer; before the history start it is no use.
+	text := string(fileBytes(t, testDesktopCasesDir, testDHListsFile))
+	lists := strings.Replace(text, "!VEND\t", "CUST\tLate Co\t7\tY\n!VEND\t", 1)
+	lists = strings.Replace(lists, "!INVITEM\t", "VEND\tIdle Vend\t5\tY\n!INVITEM\t", 1)
+	late := func(date string) api.PlanResponse {
+		return testPlanDH(t, api.Snapshot{}, testListsFile(testDHListsFile, []byte(lists)), testDesktopJournal(t, [][9]string{
+			{"9", "Invoice", date, "9", "Late Co", "", "1200 · Accounts Receivable", "25.00", ""},
+			{"", "", "", "", "Late Co", "", "9999 · Nowhere", "", "25.00"},
+		}))
+	}
+	resp = late("07/01/2026")
+	testStatus(t, testKind(t, resp, api.KindHistory), 2, api.StatusError, fmt.Sprintf(msgNoAccountF, "9999 · Nowhere"))
+	testHiddenUse(t, resp, api.KindCustomers, testCreateRow(t, resp, api.KindCustomers, "Late Co"), true)
+	testHiddenUse(t, resp, api.KindVendors, testCreateRow(t, resp, api.KindVendors, "Idle Vend"), false)
+	resp = late("01/10/2026")
+	testStatus(t, testKind(t, resp, api.KindHistory), 2, api.StatusSkipped, reasonBeforeStart)
+	testHiddenUse(t, resp, api.KindCustomers, testCreateRow(t, resp, api.KindCustomers, "Late Co"), false)
+
+	// Use 2: with no Trial Balance there is no opening balance entry, and the
+	// party entries post to Opening Balance Equity. The run has no stock
+	// files either: an item's opening stock would use the account too.
+	hiddenOBE := strings.Replace(text, "OPENBAL\t3000\tN", "OPENBAL\t3000\tY", 1)
+	resp = testPlanDH(t, api.Snapshot{FiscalYearStartMonth: 1},
+		testDHWithout(testDesktopHistoryCase(t), hiddenOBE, api.KindBalances, api.KindInventory, api.KindInventoryHistory)...)
+	testNoOpeningEntry(t, resp)
+	parties := 0
+	for id := range testEntriesByTail(t, resp) {
+		if strings.HasPrefix(id, "ar-") || strings.HasPrefix(id, "ap-") {
+			parties++
+		}
+	}
+	if parties == 0 {
+		t.Errorf("no party entry")
+	}
+	testHiddenUse(t, resp, api.KindAccounts, testDHLineOBE, true)
+}
+
+// testDHEntries are the journal entries that the groups of the kind create,
+// each with its lines.
+func testDHEntries(t *testing.T, resp api.PlanResponse, kind string) []testEntry {
+	t.Helper()
+	var out []testEntry
+	for _, g := range resp.Writes {
+		for _, w := range g.Writes {
+			switch {
+			case g.Kind != kind || w.Op != api.OpCreate:
+			case w.Collection == "books_journal_entries":
+				out = append(out, testEntry{id: w.ID, entry: testBody(t, w)})
+			case w.Collection == "books_journal_lines" && len(out) > 0:
+				out[len(out)-1].lines = append(out[len(out)-1].lines, testBody(t, w))
+			}
+		}
+	}
+	return out
+}
+
+// testCreatesOf are the bodies of the creates of the collection.
+func testCreatesOf(t *testing.T, resp api.PlanResponse, collection string) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	for _, g := range resp.Writes {
+		for _, w := range g.Writes {
+			if w.Op == api.OpCreate && w.Collection == collection {
+				out = append(out, testBody(t, w))
+			}
+		}
+	}
+	return out
+}
+
+func TestDesktopHistory_CaseGolden(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{FiscalYearStartMonth: 1}, testDesktopHistoryCase(t)...)
+	for _, k := range resp.Kinds {
+		if k.Errors != 0 {
+			t.Errorf("%s has %d Error rows: %v", k.Kind, k.Errors, testCounts(k))
+		}
+	}
+	opening := testDHEntries(t, resp, api.KindBalances)
+	if len(opening) != 1 || opening[0].entry["date"] != "2026-02-28" || opening[0].entry["memo"] != memoOpening {
+		t.Errorf("opening balance entries %+v, want one dated 2026-02-28", opening)
+	}
+	income := testDHEntries(t, resp, api.KindIncomeExpenses)
+	if len(income) != 1 {
+		t.Fatalf("income and expenses entries %+v, want one", income)
+	}
+	// The early invoice is dated before the first day of the fiscal year: the
+	// income and expenses entry takes its amount off the clearing account
+	// (spec 10.4.4, 12.20).
+	clearing := ""
+	for _, w := range testWrites(resp, api.KindAccounts) {
+		if testBody(t, w)["name"] == api.ClearingInvoicesName {
+			clearing = w.ID
+		}
+	}
+	found := false
+	for _, l := range income[0].lines {
+		if l["account"] == clearing && testCents(t, l, "credit") == 12000 && testCents(t, l, "debit") == 0 {
+			found = true
+		}
+	}
+	if clearing == "" || !found {
+		t.Errorf("income and expenses lines %v, want a credit of 120.00 on %s %q", income[0].lines, api.ClearingInvoicesName, clearing)
+	}
+	// One customer (Acme:Deck) and two vendors (Vend A, Open Vend) have an
+	// open balance at the history start.
+	parties := map[string]int{}
+	for id := range testEntriesByTail(t, resp) {
+		if prefix, _, ok := strings.Cut(id, "-"); ok && (prefix == "ar" || prefix == "ap") {
+			parties[prefix]++
+		}
+	}
+	if parties["ar"] != 1 || parties["ap"] != 2 {
+		t.Errorf("party entries %v, want 1 ar and 2 ap", parties)
+	}
+	var early []map[string]any
+	for _, b := range testCreatesOf(t, resp, "books_invoices") {
+		if strings.HasSuffix(testText(b["memo"]), "/1]") {
+			early = append(early, b)
+		}
+	}
+	if len(early) != 1 || early[0]["date"] != "2025-12-15" {
+		t.Errorf("early invoices %v, want one dated 2025-12-15", early)
+	}
+	stocked := 0
+	for _, b := range testCreatesOf(t, resp, "books_products") {
+		if _, has := b["opening_quantity"]; has {
+			stocked++
+		}
+	}
+	if stocked != 1 {
+		t.Errorf("%d products with opening stock, want 1 (Poly)", stocked)
+	}
+	receipts := 0
+	for _, b := range testCreatesOf(t, resp, "books_bills") {
+		if strings.HasPrefix(testText(b["memo"]), "QuickBooks Item Receipt") {
+			receipts++
+		}
+	}
+	// IR-7 of the period and IR-3 before the history start.
+	if receipts != 2 {
+		t.Errorf("%d bills of an Item Receipt, want 2", receipts)
+	}
+	for _, note := range resp.Notes {
+		if strings.HasPrefix(note, "No ") || strings.Contains(note, "fiscal year") {
+			t.Errorf("note %q", note)
+		}
+	}
+	if len(resp.JournalGaps) != 0 {
+		t.Errorf("journal gaps %v, want none", resp.JournalGaps)
+	}
+	testGolden(t, "desktop-history-case.plan.json", resp)
+}
+
+// testInactiveFrom marks inactive each record of the snapshot whose create
+// in the plan is inactive: the hidden records that the run did not use.
+func testInactiveFrom(t *testing.T, resp api.PlanResponse, snap *api.Snapshot) {
+	t.Helper()
+	inactive := map[string]bool{}
+	for _, g := range resp.Writes {
+		for _, w := range g.Writes {
+			if w.Op == api.OpCreate && testBody(t, w)["inactive"] == true {
+				inactive[w.ID] = true
+			}
+		}
+	}
+	for i := range snap.Accounts {
+		snap.Accounts[i].Inactive = inactive[snap.Accounts[i].ID]
+	}
+	for i := range snap.Customers {
+		snap.Customers[i].Inactive = inactive[snap.Customers[i].ID]
+	}
+	for i := range snap.Vendors {
+		snap.Vendors[i].Inactive = inactive[snap.Vendors[i].ID]
+	}
+	for i := range snap.Products {
+		snap.Products[i].Inactive = inactive[snap.Products[i].ID]
+	}
+	if len(inactive) == 0 {
+		t.Fatal("the first plan makes no record inactive")
+	}
+}
+
+func TestDesktopHistory_SecondRunImportsNothing(t *testing.T) {
+	files := testDesktopHistoryCase(t)
+	first := testPlanDH(t, api.Snapshot{FiscalYearStartMonth: 1}, files...)
+	if first.ReadyTotal == 0 {
+		t.Fatal("the first plan has nothing Ready")
+	}
+	snap := testFullHistorySnapshot(t, first)
+	testInactiveFrom(t, first, &snap)
+	snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "snapopening0001", "posted", memoOpening, "2026-02-28"
+	snap.IncomeExpensesID, snap.IncomeExpensesStatus, snap.IncomeExpensesEntry = "snapincome00001", "posted", true
+	snap.FiscalYearStartMonth = 1
+	resp := testPlanDH(t, snap, files...)
+	for _, k := range resp.Kinds {
+		for _, row := range k.Rows {
+			if row.Status != api.StatusSkipped {
+				t.Errorf("%s row %d (%s): status %q, reason %q; want skipped", k.Kind, row.Row, row.Name, row.Status, row.Reason)
+			}
+		}
+	}
+	if resp.ReadyTotal != 0 {
+		t.Errorf("ReadyTotal = %d, want 0", resp.ReadyTotal)
+	}
+	if len(resp.Writes) != 0 {
+		t.Errorf("%d write groups, want none: first group %+v", len(resp.Writes), resp.Writes[0])
 	}
 }
