@@ -725,6 +725,7 @@ function rowCountOf(kind: KindId): number {
 export const FILES: InspectResponse[] = [
     {
         name: 'Meridian Hardware_Account List.xlsx',
+        source: 'quickbooks-online',
         kind: 'accounts',
         fields: KIND_FIELDS.accounts,
         headings: ['Account', 'Type', 'Detail Type', 'Account #', 'Description', 'Balance'],
@@ -732,11 +733,13 @@ export const FILES: InspectResponse[] = [
         date_format: '',
         row_count: rowCountOf('accounts'),
         as_of: '',
+        lists: [],
         problem: '',
         refused: false,
     },
     {
         name: 'customers.xlsx',
+        source: 'quickbooks-online',
         kind: 'customers',
         fields: KIND_FIELDS.customers,
         headings: [
@@ -766,11 +769,13 @@ export const FILES: InspectResponse[] = [
         date_format: '',
         row_count: rowCountOf('customers'),
         as_of: '',
+        lists: [],
         problem: '',
         refused: false,
     },
     {
         name: 'vendors.csv',
+        source: 'quickbooks-online',
         kind: 'vendors',
         fields: KIND_FIELDS.vendors,
         headings: [
@@ -801,11 +806,13 @@ export const FILES: InspectResponse[] = [
         date_format: '',
         row_count: rowCountOf('vendors'),
         as_of: '',
+        lists: [],
         problem: '',
         refused: false,
     },
     {
         name: 'ProductsServicesList_Meridian_Hardware_and_Garden_Supply_10-31-2026.xlsx',
+        source: 'quickbooks-online',
         kind: 'products',
         fields: KIND_FIELDS.products,
         headings: [
@@ -833,11 +840,13 @@ export const FILES: InspectResponse[] = [
         date_format: '',
         row_count: rowCountOf('products'),
         as_of: '',
+        lists: [],
         problem: '',
         refused: false,
     },
     {
         name: 'InventoryValuationSummary.xlsx',
+        source: 'quickbooks-online',
         kind: 'inventory',
         fields: KIND_FIELDS.inventory,
         headings: ['', 'SKU', 'Qty', 'Asset Value', 'Calc. Avg'],
@@ -845,11 +854,13 @@ export const FILES: InspectResponse[] = [
         date_format: '',
         row_count: 0,
         as_of: '2026-10-31',
+        lists: [],
         problem: 'The file has no data rows.',
         refused: false,
     },
     {
         name: 'TrialBalance.xlsx',
+        source: 'quickbooks-online',
         kind: 'balances',
         fields: KIND_FIELDS.balances,
         headings: ['Account Name', 'Debit', 'Credit'],
@@ -857,11 +868,13 @@ export const FILES: InspectResponse[] = [
         date_format: '',
         row_count: rowCountOf('balances'),
         as_of: '2026-10-31',
+        lists: [],
         problem: '',
         refused: false,
     },
     {
         name: 'OpenPurchaseOrderDetail.csv',
+        source: 'quickbooks-online',
         kind: 'purchase-orders',
         fields: KIND_FIELDS['purchase-orders'],
         headings: [
@@ -887,6 +900,7 @@ export const FILES: InspectResponse[] = [
         date_format: 'M/D/YYYY',
         row_count: rowCountOf('purchase-orders'),
         as_of: '',
+        lists: [],
         problem: '',
         refused: false,
     },
@@ -904,6 +918,7 @@ export const EMPTY_FILES: AddedFile[] = []
 export const UNRECOGNISED_FILES = [
     {
         name: 'Sales by Customer Summary.xlsx',
+        source: '',
         kind: '',
         fields: [],
         headings: [],
@@ -911,6 +926,7 @@ export const UNRECOGNISED_FILES = [
         date_format: '',
         row_count: 0,
         as_of: '',
+        lists: [],
         problem: 'No QuickBooks export has these column headings.',
         refused: false,
     },
@@ -919,6 +935,7 @@ export const UNRECOGNISED_FILES = [
 function refusedFile(name: string, problem: string): InspectResponse {
     return {
         name,
+        source: '',
         kind: '',
         fields: [],
         headings: [],
@@ -926,6 +943,7 @@ function refusedFile(name: string, problem: string): InspectResponse {
         date_format: '',
         row_count: 0,
         as_of: '',
+        lists: [],
         problem,
         refused: true,
     }
