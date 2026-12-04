@@ -112,6 +112,8 @@ type inventoryRow struct {
 	decimals int
 	value    int64
 	product  *productRow
+	// detail is the detail of the row in the review.
+	detail string
 }
 
 // planProducts plans the products file and the Inventory value file in two
@@ -129,9 +131,14 @@ func planProducts(r *run) {
 	}
 	fileProducts(r, products, rows)
 	if _, hasJournal := r.sheets[api.KindHistory]; r.req.History && hasJournal {
-		r.stock = readHistoryStock(r)
+		r.stock = readStockRows(r)
 	}
 	if !hasProducts && !hasInventory {
+		if r.req.History {
+			// The opening of each item is still derived, and the rows are
+			// checked there.
+			planOpeningStock(r, nil, nil)
+		}
 		return
 	}
 	writeProducts(r, products, inventory, rows, invRows)
@@ -168,29 +175,29 @@ func fileProducts(r *run, products sheet, rows []*productRow) {
 func writeProducts(r *run, products, inventory sheet, rows []*productRow, invRows []*inventoryRow) {
 	_, hasInventory := r.sheets["inventory"]
 	linkInventory(r, inventory, rows, invRows)
-	noStock := ""
+	noStock, stocked, stockNote := "", false, ""
 	if r.req.History {
-		noStock = historyStockRule(r, rows, invRows)
+		noStock, stocked = planOpeningStock(r, rows, invRows)
 	} else {
 		noStock = inventoryDateRule(r, inventory, hasInventory, invRows)
 	}
 
-	stocked, stockNote := false, ""
 	var writes []pendingWrite
 	for _, p := range rows {
 		if p.status != api.StatusReady {
 			continue
 		}
-		itemStocked := false
 		if p.typ == "inventory" && noStock != "" {
 			// The opening-entry refusal names every Inventory item; a date
 			// rule names only an item that has stock to refuse.
 			if noStock == msgOpeningStockRefused || r.req.History || hasInventory || p.quantity != 0 {
 				p.details = append(p.details, noStock)
 			}
-		} else if p.typ == "inventory" {
+		} else if p.typ == "inventory" && !r.req.History {
+			// With Include history on, planOpeningStock set the opening
+			// fields already.
 			if hasStock, note := openingStock(r, products, p, hasInventory); hasStock {
-				stocked, itemStocked = true, true
+				stocked = true
 				if note != "" {
 					stockNote = note
 				}
@@ -202,9 +209,6 @@ func writeProducts(r *run, products, inventory sheet, rows []*productRow, invRow
 			if id, ok := p.fields[field].(string); ok {
 				r.use(id)
 			}
-		}
-		if itemStocked {
-			r.use(p.id)
 		}
 		finishes := []string{"products"}
 		if p.inventory != nil && p.inventory.status == "" {
@@ -231,7 +235,11 @@ func writeProducts(r *run, products, inventory sheet, rows []*productRow, invRow
 	}
 	for _, inv := range invRows {
 		finishInventoryRow(r, inv)
-		r.addRow("inventory", rowOf(inv.row, inv.name, nil, inv.status, inv.reason))
+		var details []string
+		if inv.detail != "" {
+			details = []string{inv.detail}
+		}
+		r.addRow("inventory", rowOf(inv.row, inv.name, details, inv.status, inv.reason))
 	}
 }
 
@@ -647,31 +655,55 @@ func openingStock(r *run, s sheet, p *productRow, hasInventoryFile bool) (bool, 
 	default:
 		note = noteNoValuation
 	}
+	// A refused quantity comes before a VALUE that is not an amount.
+	if quantity != 0 && quantityRefusal(quantity, decimals) == "" {
+		if !valueOK {
+			p.details = append(p.details, fmt.Sprintf(detailListsValueF, valueText))
+			return false, ""
+		}
+		if note == noteNoValuation {
+			value = quantityValue(quantity, max(p.cost, 0))
+		}
+	}
+	if !setOpeningStock(r, p, quantity, decimals, value, r.req.Date) {
+		return false, ""
+	}
+	return true, note
+}
+
+// quantityRefusal answers the detail of an opening quantity that Books does
+// not take, or "".
+func quantityRefusal(quantity float64, decimals int) string {
 	switch {
-	case quantity == 0:
-		return false, ""
 	case quantity < 0:
-		p.details = append(p.details, detailBelowZero)
-		return false, ""
+		return detailBelowZero
 	case quantity > maxOpeningQuantity:
-		p.details = append(p.details, detailQuantityOver)
-		return false, ""
+		return detailQuantityOver
 	case decimals > maxQuantityDecimals:
-		p.details = append(p.details, detailDecimals)
-		return false, ""
-	case !valueOK:
-		p.details = append(p.details, fmt.Sprintf(detailListsValueF, valueText))
-		return false, ""
+		return detailDecimals
+	}
+	return ""
+}
+
+// setOpeningStock sets the opening fields of a Ready Inventory item, dated
+// day, when Books takes the quantity and the value; else it adds the detail
+// of the refusal. A quantity of 0 gives no stock and no detail. It answers
+// whether the item has opening stock.
+func setOpeningStock(r *run, p *productRow, quantity float64, decimals int, value int64, day string) bool {
+	if quantity == 0 {
+		return false
+	}
+	refusal := quantityRefusal(quantity, decimals)
+	switch {
+	case refusal != "":
 	case value < 0:
-		p.details = append(p.details, detailValueNegative)
-		return false, ""
+		refusal = detailValueNegative
+	case value > maxOpeningValue:
+		refusal = detailValueOver
 	}
-	if note == noteNoValuation {
-		value = quantityValue(quantity, max(p.cost, 0))
-	}
-	if value > maxOpeningValue {
-		p.details = append(p.details, detailValueOver)
-		return false, ""
+	if refusal != "" {
+		p.details = append(p.details, refusal)
+		return false
 	}
 	assetID, ok := p.fields["asset_account"].(string)
 	if !ok {
@@ -679,21 +711,22 @@ func openingStock(r *run, s sheet, p *productRow, hasInventoryFile bool) (bool, 
 	}
 	if !ok {
 		p.details = append(p.details, detailNoAsset)
-		return false, ""
+		return false
 	}
 	p.fields["opening_quantity"] = quantity
 	p.fields["opening_value"] = value
-	p.fields["opening_date"] = r.req.Date
+	p.fields["opening_date"] = day
 	r.openingValues[assetID] += value
 	// Books posts the opening stock to the asset account against the first
 	// ACTIVE Opening Balance Equity account, and makes a second one when it
 	// finds none (../books/server/stock_posting.go:66,
 	// document_posting.go:163-192): the plan's must stay active.
+	r.use(p.id)
 	r.use(assetID)
 	if obe, problem := r.openingBalanceEquity(); problem == "" {
 		r.use(obe.id)
 	}
-	return true, note
+	return true
 }
 
 // quantityValue is quantity × cost cents, rounded half away from zero to a

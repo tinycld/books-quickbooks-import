@@ -1097,7 +1097,7 @@
         {
           "row": 10,
           "name": "Pump",
-          "detail": "The history brings the stock.",
+          "detail": "",
           "status": "ready",
           "reason": ""
         },
@@ -1111,7 +1111,7 @@
         {
           "row": 12,
           "name": "Sand Filter",
-          "detail": "The history brings the stock.",
+          "detail": "",
           "status": "ready",
           "reason": ""
         },
@@ -1146,14 +1146,14 @@
         {
           "row": 17,
           "name": "Return Jets",
-          "detail": "The history brings the stock.",
+          "detail": "",
           "status": "ready",
           "reason": ""
         },
         {
           "row": 18,
           "name": "PVC Pipes",
-          "detail": "The history brings the stock.",
+          "detail": "",
           "status": "ready",
           "reason": ""
         },
@@ -1168,37 +1168,37 @@
     },
     {
       "kind": "inventory",
-      "ready": 0,
-      "skipped": 4,
+      "ready": 4,
+      "skipped": 0,
       "errors": 0,
       "rows": [
         {
           "row": 8,
           "name": "Pump",
-          "detail": "",
-          "status": "skipped",
-          "reason": "the history brings the stock"
+          "detail": "On hand 25 and value 250.00, less the period's 25 and 250.00: opening stock 0 at 0.00.",
+          "status": "ready",
+          "reason": ""
         },
         {
           "row": 9,
           "name": "Sand Filter",
-          "detail": "",
-          "status": "skipped",
-          "reason": "the history brings the stock"
+          "detail": "On hand 2 and value 250.00, less the period's 2 and 250.00: opening stock 0 at 0.00.",
+          "status": "ready",
+          "reason": ""
         },
         {
           "row": 14,
           "name": "Return Jets",
-          "detail": "",
-          "status": "skipped",
-          "reason": "the history brings the stock"
+          "detail": "On hand 25 and value 18.75, less the period's 25 and 18.75: opening stock 0 at 0.00.",
+          "status": "ready",
+          "reason": ""
         },
         {
           "row": 15,
           "name": "PVC Pipes",
-          "detail": "",
-          "status": "skipped",
-          "reason": "the history brings the stock"
+          "detail": "On hand 31 and value 77.50, less the period's 31 and 77.50: opening stock 0 at 0.00.",
+          "status": "ready",
+          "reason": ""
         }
       ]
     },
@@ -2758,7 +2758,7 @@
   ],
   "notes": [],
   "has_income_expenses": false,
-  "ready_total": 329,
+  "ready_total": 333,
   "run_totals": [
     {
       "kind": "accounts",
@@ -2775,6 +2775,10 @@
     {
       "kind": "products",
       "rows": 18
+    },
+    {
+      "kind": "inventory",
+      "rows": 4
     },
     {
       "kind": "purchase-orders",
@@ -4133,6 +4137,10 @@
         {
           "kind": "products",
           "rows": 18
+        },
+        {
+          "kind": "inventory",
+          "rows": 4
         }
       ],
       "writes": [

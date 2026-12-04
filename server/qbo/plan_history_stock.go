@@ -150,6 +150,10 @@ type historyStock struct {
 	// item in file order, the items in the order of their first rows.
 	keys  []*stockKey
 	items [][]*stockRow
+	// opening is the derived opening stock of each item that has stock rows,
+	// by product id (planOpeningStock): also of a product in Books and of an
+	// item whose opening fields were refused.
+	opening map[string]openingStockOf
 }
 
 // readHistoryStock reads the Inventory Valuation Detail: the rows, the rows
@@ -170,7 +174,7 @@ func readStockRows(r *run) *historyStock {
 	if !ok {
 		return nil
 	}
-	h := &historyStock{}
+	h := &historyStock{opening: map[string]openingStockOf{}}
 	keys := map[string]*stockKey{}
 	for _, row := range s.table.Rows {
 		st := readStockRow(r, s, row)

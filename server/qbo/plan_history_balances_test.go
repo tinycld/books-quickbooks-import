@@ -95,11 +95,27 @@ func TestPlanHistoryBalances_NoOpeningStock(t *testing.T) {
 	if testHasNote(with, noteNoStockHistory) != 0 {
 		t.Error("the note of the missing Inventory history, with the file")
 	}
-	if told := testDetailCount(t, with, detailHistoryStock); told != stocked {
-		t.Errorf("with the file, %d product rows say that the history brings the stock, want %d", told, stocked)
+	// With both inventory files the Summary less the period is the opening
+	// stock: the real set is All Dates, so every opening is 0 and 0, and each
+	// Inventory value row is Ready with its derivation.
+	for _, text := range []string{detailHistoryStock, detailNoStockHistory} {
+		if told := testDetailCount(t, with, text); told != 0 {
+			t.Errorf("with the file, %d product rows say %q, want 0", told, text)
+		}
 	}
-	if told := testDetailCount(t, with, detailNoStockHistory); told != 0 {
-		t.Errorf("with the file, %d product rows say that the item comes in without stock, want 0", told)
+	inv = testKind(t, with, "inventory")
+	if counts := testCounts(inv); counts["ready: "] != len(inv.Rows) || len(inv.Rows) != stocked {
+		t.Errorf("with the file, inventory rows: %v, want %d Ready", counts, stocked)
+	}
+	for _, row := range inv.Rows {
+		if !strings.HasPrefix(row.Detail, "On hand ") || !strings.HasSuffix(row.Detail, ": opening stock 0 at 0.00.") {
+			t.Errorf("with the file, inventory row %d: detail %q, want an opening stock of 0", row.Row, row.Detail)
+		}
+	}
+	for _, w := range testWrites(with, "products") {
+		if _, has := testBody(t, w)["opening_quantity"]; has {
+			t.Errorf("with the file, %s has opening stock", w.Name)
+		}
 	}
 }
 
