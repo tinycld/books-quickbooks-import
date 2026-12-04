@@ -1,6 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import {
+    HISTORY_CLOSING,
+    HISTORY_OFF,
+    HISTORY_ON,
+} from '~/tinycld/books-quickbooks-import/lib/history-compare'
 
 const root = path.resolve(import.meta.dirname, '..')
 const topicPath = path.join(root, 'help', 'include-history.md')
@@ -10,21 +15,9 @@ const [, frontmatter = '', body = ''] = text.match(/^---\n([\s\S]*?)\n---\n([\s\
 // The body without bold marks, so a sentence reads as plain words.
 const said = body.replaceAll('**', '')
 
-// The comparison of the two choices (full history spec 10.1), word for word: the same
-// text as the Files step.
-const SCREEN_POINTS = [
-    'Balances come from the Trial Balance, as of the starting date.',
-    'Accounts receivable and Accounts payable come in as one total each. There are no open invoices or bills to collect or pay.',
-    'Open purchase orders and stock on hand come in.',
-    'Books has no transactions before the starting date. Reports for earlier periods are empty.',
-    'You export fewer files.',
-    'Every QuickBooks transaction through the starting date comes in as a posted journal entry. The ledger and the reports for earlier periods match QuickBooks.',
-    "Stock comes in with its history, at QuickBooks' costs.",
-    'Open invoices and unpaid bills come in as documents that you can collect and pay.',
-    'You export four more reports: Journal, Inventory Valuation Detail, A/R Aging Detail, A/P Aging Detail.',
-    'Books must have no opening balances yet.',
-    'Choose Off for a clean start. Choose On to keep the full ledger and to continue to collect and pay.',
-]
+// The comparison of the two choices (full history spec 10.1 and 10.6) is the text of the
+// Files step itself, so the screen and the topic cannot differ.
+const SCREEN_POINTS = [...HISTORY_OFF.points, ...HISTORY_ON.points, HISTORY_CLOSING]
 
 // The same words in include-history, import-from-quickbooks and command-line.
 const OPENING_PARTS =
@@ -43,8 +36,44 @@ describe('help/include-history.md', () => {
 
     it('holds every point of the comparison of the Files step', () => {
         for (const point of SCREEN_POINTS) expect(said, point).toContain(point)
-        expect(said).toMatch(/^## Off: start from the starting date$/m)
-        expect(said).toMatch(/^## On: bring the full history$/m)
+        expect(said).toMatch(new RegExp(`^## ${HISTORY_OFF.title}$`, 'm'))
+        expect(said).toMatch(new RegExp(`^## ${HISTORY_ON.title}$`, 'm'))
+    })
+
+    it('has the two-date points of the On column, in this order', () => {
+        expect(HISTORY_ON.points[0]).toBe(
+            'Every QuickBooks transaction from the history start through the starting date comes in as a posted journal entry. Reports for that period match QuickBooks.'
+        )
+        expect(HISTORY_ON.points[1]).toBe(
+            'Balances, stock and open amounts at the history start are worked out from the reports of the starting date.'
+        )
+        expect(HISTORY_ON.points).toContain('Books must have no opening balances yet.')
+    })
+
+    it('names the history start and the opening day', () => {
+        expect(said).toMatch(/history start is the first day that the history brings/)
+        expect(said).toMatch(/opening day is the day before the history start/)
+        expect(said).toMatch(/History start/)
+    })
+
+    it('says balance sheet accounts are not checked against the Journal', () => {
+        expect(said).toMatch(/balance sheet accounts are not checked against the Journal/)
+    })
+
+    it('says each customer and vendor gets one open balance at the history start', () => {
+        expect(said).toMatch(
+            /Each customer and each vendor gets one "Open balance at history start" entry/
+        )
+        expect(said).toMatch(/payments of the period settle it first/)
+        expect(said).toMatch(
+            /invoice or bill that is still open and is dated before the history start comes in as an invoice or bill with its own date/
+        )
+    })
+
+    it('says an invoice from before the fiscal year is in the income and expenses entry on the clearing account', () => {
+        expect(said).toMatch(
+            /history start is after the first day of the fiscal year and such an invoice or bill is dated before the fiscal year, the income and expenses entry holds its amount on the clearing account, so the fiscal year agrees with QuickBooks/
+        )
     })
 
     // planHistoryOpening writes the history's own opening balance entry, dated the opening
@@ -82,10 +111,21 @@ describe('help/include-history.md', () => {
     it('says which reports are required and what a missing one means', () => {
         expect(said).toContain('With On, the Journal report is required.')
         expect(said).toMatch(/other three reports are optional/)
+        expect(said).not.toMatch(/without stock/)
         expect(said).toMatch(
-            /without the Inventory Valuation Detail.*stock changes of the period are not brought/i
+            /Without the Inventory Valuation Detail report, the stock of the starting date comes in at the history start and the stock changes of the period are not brought/
+        )
+        expect(said).toMatch(
+            /Without A\/R Aging Detail and A\/P Aging Detail, each side is one total at the history start and the payments of the period stay open/
         )
         expect(said).toMatch(/without A\/R Aging Detail and A\/P Aging Detail.*no documents/is)
+    })
+
+    it('says only transactions from the history start through the starting date come in', () => {
+        expect(said).toMatch(
+            /Only transactions dated from the history start through the starting date come in/
+        )
+        expect(said).not.toMatch(/Only transactions dated on or before the starting date come in/)
     })
 
     it('says what comes in as journal entries only', () => {

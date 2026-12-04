@@ -81,7 +81,9 @@ describe('help/command-line.md', () => {
     })
 
     it('starts with the task', () => {
-        expect(firstParagraph).toMatch(/^To import QuickBooks Online data from a terminal/)
+        expect(firstParagraph).toMatch(
+            /^To import QuickBooks Online or QuickBooks Desktop data from a terminal/
+        )
     })
 
     it('reads the group, its alias and its commands from cli/register.go and cli/cutover.go', () => {
@@ -145,6 +147,64 @@ describe('help/command-line.md', () => {
         for (const kind of Object.keys(input.files)) {
             expect(KIND_IDS, kind).toContain(kind)
         }
+        expect(input.history_start).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        expect(input.history_start <= input.date).toBe(true)
+    })
+
+    it('lists both sources', () => {
+        const apiGo = fs.readFileSync(path.join(root, 'server', 'api', 'api.go'), 'utf8')
+        expect(apiGo).toContain('"quickbooks-online"')
+        expect(apiGo).toContain('"quickbooks-desktop"')
+        expect(body).toContain('`quickbooks-online`')
+        expect(body).toContain('`quickbooks-desktop`')
+        expect(body).toMatch(/QuickBooks Desktop/)
+        expect(frontmatter).toMatch(/^summary:.*QuickBooks Desktop/m)
+    })
+
+    it('names the source and the counts of the lists that inspect prints', () => {
+        const inspectGo = cliSource('inspect.go')
+        for (const line of ['Source:', 'Lists:', 'First date:', 'Last date:']) {
+            expect(inspectGo, line).toContain(line)
+            expect(body, line).toContain(line)
+        }
+    })
+
+    it('shows history_start, files.lists and a list of Journal files in an input document', () => {
+        expect(cliSource('cutover_input.go')).toContain('json:"history_start,omitempty"')
+        const documents = jsonExamples.map(example => JSON.parse(example))
+        const input = documents.find(doc => doc.files && typeof doc.files.lists === 'string')
+        expect(input, 'a ```json block with files.lists').toBeDefined()
+        expect(input.history).toBe(true)
+        expect(input.history_start).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        expect(input.history_start <= input.date).toBe(true)
+        expect(Array.isArray(input.files.history)).toBe(true)
+        expect(input.files.history).toHaveLength(2)
+        expect(body).toMatch(/^- `history_start` is/m)
+        expect(body).toMatch(/`files\.history` is one file or a list of files/)
+    })
+
+    it('names --confirm-journal-gaps and when it is needed', () => {
+        expect(cliSource('cutover.go')).toContain('"confirm-journal-gaps"')
+        expect(body).toContain('`--confirm-journal-gaps`')
+        expect(body).toContain(
+            'The Journal has times with no transactions. Run again with --confirm-journal-gaps if the company had no transactions then.'
+        )
+        expect(body).toContain('(help://books-quickbooks-import:desktop-journal-files)')
+    })
+
+    it('says the opening balances and the opening stock are worked out', () => {
+        expect(body).not.toMatch(/is a check only/)
+        expect(body).not.toMatch(/stock comes from the Inventory Valuation Detail report/)
+        expect(body).toMatch(
+            /opening balances at the history start are worked out from the Trial Balance of the starting date, less the transactions of the period/
+        )
+        expect(body).toMatch(
+            /opening stock at the history start is worked out from the Inventory Valuation Summary of the starting date, less the period/
+        )
+        expect(body).toMatch(
+            /from the history start through the starting date, with `history_start`/
+        )
+        expect(body).toMatch(/A Desktop Journal runs from the history start/)
     })
 
     it('names the key and the four kinds of a full history', () => {

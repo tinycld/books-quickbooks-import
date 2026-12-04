@@ -78,7 +78,121 @@ function menuPath(...names: string[]): RegExp {
     return new RegExp(escaped.join('\\s*→\\s*'))
 }
 
+// The Desktop export of each kind, read from the constants of server/api/api.go
+// (KindListsExport and Kind<Kind>DesktopExport), so the topic and the screen cannot differ.
+const apiGo = fs.readFileSync(path.join(root, 'server', 'api', 'api.go'), 'utf8')
+const DESKTOP_EXPORTS = new Map(
+    [...apiGo.matchAll(/\b(KindListsExport|Kind\w+DesktopExport)\s*=\s*"([^"]*)"/g)].map(match => [
+        match[1],
+        match[2],
+    ])
+)
+
+// The Desktop heading of each kind, in the order of the spec's table.
+const DESKTOP_KINDS = [
+    { heading: 'Lists', constant: 'KindListsExport' },
+    { heading: 'Inventory value', constant: 'KindInventoryDesktopExport' },
+    { heading: 'Opening balances', constant: 'KindBalancesDesktopExport' },
+    { heading: 'Open purchase orders', constant: 'KindPurchaseOrdersDesktopExport' },
+    { heading: 'History', constant: 'KindHistoryDesktopExport' },
+    { heading: 'Inventory history', constant: 'KindInventoryHistoryDesktopExport' },
+    { heading: 'A/R Aging Detail', constant: 'KindOpenInvoicesDesktopExport' },
+    { heading: 'A/P Aging Detail', constant: 'KindUnpaidBillsDesktopExport' },
+]
+
+const DESKTOP_HEADING = 'Export the files from QuickBooks Desktop'
+const JOURNAL_HEADING = 'QuickBooks Desktop: a long Journal in more than one file'
+
+// The sections under the Desktop heading, up to the next heading of its own level.
+const desktopSections: Section[] = (() => {
+    const start = sections.findIndex(section => section.heading === DESKTOP_HEADING)
+    if (start < 0) return []
+    const out: Section[] = []
+    for (const section of sections.slice(start + 1)) {
+        if (section.level <= sections[start].level) break
+        out.push(section)
+    }
+    return out
+})()
+
+function desktopText(heading: string): string {
+    const found = desktopSections.find(section => section.heading === heading)
+    return (found?.text ?? '').replaceAll('**', '')
+}
+
 describe('help/import-from-quickbooks.md', () => {
+    it('reads the eight Desktop export names from server/api/api.go', () => {
+        expect(DESKTOP_EXPORTS.size).toBe(8)
+        for (const { constant } of DESKTOP_KINDS) expect(DESKTOP_EXPORTS.has(constant)).toBe(true)
+    })
+
+    it('names the QuickBooks Desktop export of each kind in its own section', () => {
+        expect(desktopSections.map(section => section.heading)).toEqual(
+            DESKTOP_KINDS.map(kind => kind.heading)
+        )
+        for (const { heading, constant } of DESKTOP_KINDS) {
+            expect(desktopText(heading), heading).toContain(DESKTOP_EXPORTS.get(constant))
+        }
+        expect(desktopText('Lists')).toMatch(
+            /chart of accounts, the customers, the vendors and the items/
+        )
+    })
+
+    it('says accrual basis for the Trial Balance and all dates for the Inventory Valuation Detail', () => {
+        expect(desktopText('Opening balances')).toMatch(/accrual basis/)
+        expect(desktopText('Inventory history')).toMatch(/all dates/)
+        expect(desktopText('Open purchase orders')).toMatch(/all dates/)
+    })
+
+    it('tells to set the report date of each aging report to the starting date', () => {
+        for (const heading of ['A/R Aging Detail', 'A/P Aging Detail']) {
+            expect(desktopText(heading), heading).toContain(
+                'Set the report date to the starting date.'
+            )
+        }
+    })
+
+    it('gives the 32,768-row limit and links the Desktop Journal topic', () => {
+        expect(plainTree(new RegExp(`^${DESKTOP_HEADING}$`))).toMatch(
+            /QuickBooks Desktop cuts a CSV report export at 32,768 rows and gives no warning/
+        )
+        const journal = sectionNamed(new RegExp(`^${JOURNAL_HEADING}$`))
+        expect(journal).toBeDefined()
+        expect(journal?.text ?? '').toContain(
+            '(help://books-quickbooks-import:desktop-journal-files)'
+        )
+    })
+
+    it('brings a transaction from the history start through the starting date', () => {
+        const history = plainText(/^History$/)
+        expect(history).toMatch(
+            /Each QuickBooks transaction dated from the history start through the starting date becomes one posted journal entry/
+        )
+        expect(history).toMatch(/An earlier or a later transaction is skipped/)
+        expect(history).not.toMatch(/dated on or before the starting date/)
+    })
+
+    it('names the Source choice, the .iif file and the History start field', () => {
+        const files = plainText(stepHeading('Files'))
+        expect(files).toMatch(/Source/)
+        expect(files).toMatch(/QuickBooks Desktop/)
+        expect(files).toMatch(/`\.iif`/)
+        expect(files).toMatch(/History start/)
+        expect(files).toContain(
+            'Transactions from this day through the starting date come in. Balances, stock and open amounts at this day are worked out from the reports.'
+        )
+    })
+
+    it('names the warning box on the Review step', () => {
+        expect(plainText(stepHeading('Review'))).toContain(
+            'The company had no transactions in these times.'
+        )
+    })
+
+    it('names QuickBooks Desktop in the summary', () => {
+        expect(frontmatter).toMatch(/^summary:.*QuickBooks Desktop/m)
+    })
+
     it('says the Customers and Vendors .xls files are read as QuickBooks gives them', () => {
         for (const kind of [/^Customers$/, /^Vendors$/]) {
             const said = plainText(kind)
@@ -200,6 +314,9 @@ describe('help/import-from-quickbooks.md', () => {
         expect(balances).toContain(
             'The open balances of the customers and vendors and the opening stock of the items come in their own entries. Together with the opening balance entry, they are the Trial Balance less the transactions of the history.'
         )
+        expect(balances).toMatch(
+            /balances at the history start are worked out from the Trial Balance of the starting date, less the transactions of the period/
+        )
         expect(balances).toMatch(/balance sheet accounts are not checked against the Journal/)
         expect(balances).toMatch(
             /income and expense accounts are checked only when the history starts on the first day of the fiscal year/
@@ -221,6 +338,7 @@ describe('help/import-from-quickbooks.md', () => {
             /less the stock changes of the period in the Inventory Valuation Detail/
         )
         expect(value).toMatch(/stock changes of the period are not brought/)
+        expect(value).toMatch(/stock at the history start is worked out from this file/)
         expect(value).toMatch(
             /Without this file, the opening stock is worked out from the Inventory Valuation Detail/
         )
