@@ -49,6 +49,9 @@ type openSide struct {
 	// lineParent is the field of a line that names its document.
 	collection, lineCollection, lineParent string
 	noParty, noPartyF                      string
+	// tailPrefix starts the memo tail id of a party entry (spec 10.4.2), and
+	// noFileNote is the note of a run without the side's file (10.4.7).
+	tailPrefix, noFileNote string
 }
 
 var (
@@ -58,6 +61,7 @@ var (
 		clearing: clearingInvoices, clearingName: api.ClearingInvoicesName,
 		collection: "books_invoices", lineCollection: "books_invoice_lines", lineParent: "invoice",
 		noParty: msgOpenNoCustomer, noPartyF: msgNoCustomerF,
+		tailPrefix: "ar-", noFileNote: noteNoOpenInvoices,
 	}
 	unpaidBillsSide = &openSide{
 		kind: api.KindUnpaidBills, fileName: api.KindUnpaidBillsName, typ: "Bill",
@@ -65,6 +69,7 @@ var (
 		clearing: clearingBills, clearingName: api.ClearingBillsName,
 		collection: "books_bills", lineCollection: "books_bill_lines", lineParent: "bill",
 		noParty: msgOpenNoVendor, noPartyF: msgNoVendorF,
+		tailPrefix: "ap-", noFileNote: noteNoUnpaidBills,
 	}
 	openSides = []*openSide{openInvoicesSide, unpaidBillsSide}
 )
@@ -109,10 +114,16 @@ type openRow struct {
 	// bucket), and partyID its Books record.
 	party, partyID    string
 	due, terms, refNo string
-	// open is the Open balance in cents. amount is the Amount of the row, when
-	// the file has the column and the cell is an amount.
+	// open is the Open balance in cents of a document row that the plan
+	// takes. amount is the Amount of the row, when the file has the column and
+	// the cell is an amount.
 	open, amount int64
 	hasAmount    bool
+	// balance is the Open balance cell of a row of any type, any sign, when
+	// hasBalance; badBalance is true when the cell is not blank and is no
+	// amount.
+	balance                int64
+	hasBalance, badBalance bool
 	// entry is the Journal transaction of the row.
 	entry *historyEntry
 	// status is "" until the plan knows what it does with the row.
@@ -160,8 +171,7 @@ func matchHistoryOpen(r *run) *historyOpen {
 		if day := s.table.AsOf; day != "" && day != r.req.Date {
 			asOf = fmt.Sprintf(msgAsOfF, day, r.req.Date)
 		}
-		for _, row := range s.table.Rows {
-			o := readOpenRow(r, side, s, row)
+		for _, o := range r.openRowsOf(side) {
 			h.rows = append(h.rows, o)
 			if asOf != "" {
 				o.status, o.reason = api.StatusError, asOf
@@ -177,8 +187,29 @@ func matchHistoryOpen(r *run) *historyOpen {
 	return h
 }
 
-// readOpenRow reads the cells of one row. A row of another type, and a row
-// after the starting date, are Skipped, whatever their other cells hold.
+// openRowsOf answers the rows of the side's file, read once and kept on the
+// run, so the party entries and the documents hold the same rows; nil
+// without the file.
+func (r *run) openRowsOf(side *openSide) []*openRow {
+	if rows, ok := r.openRows[side.kind]; ok {
+		return rows
+	}
+	s, ok := r.sheets[side.kind]
+	if !ok {
+		return nil
+	}
+	rows := make([]*openRow, 0, len(s.table.Rows))
+	for _, row := range s.table.Rows {
+		rows = append(rows, readOpenRow(r, side, s, row))
+	}
+	r.openRows[side.kind] = rows
+	return rows
+}
+
+// readOpenRow reads the cells of one row. The party, the date and the Open
+// balance are read for a row of every type, for the party entries. A row of
+// another type, and a row after the starting date, are Skipped, whatever
+// their other cells hold.
 func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 	o := &openRow{side: side, row: row, party: strings.TrimSpace(s.cell(row, "party"))}
 	typ := strings.TrimSpace(s.cell(row, "type"))
@@ -188,38 +219,49 @@ func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 	if o.party != "" {
 		o.name += " · " + o.party
 	}
-	if Fold(typ) != Fold(side.typ) {
-		o.status, o.reason = api.StatusSkipped, reasonNotDocument
-		return o
-	}
-	var problems []string
+	dateProblem := ""
 	if text := strings.TrimSpace(s.cell(row, "date")); text == "" {
-		problems = append(problems, msgStockNoDate)
+		dateProblem = msgStockNoDate
 	} else if day, ok := ParseDay(text, s.file.DateFormat); ok {
 		o.day = day
 	} else {
-		problems = append(problems, fmt.Sprintf(msgStockDateF, text, s.file.DateFormat))
-	}
-	if o.day != "" && o.day > r.req.Date {
-		o.status, o.reason = api.StatusSkipped, reasonAfterStart
-		return o
+		dateProblem = fmt.Sprintf(msgStockDateF, text, s.file.DateFormat)
 	}
 	byName, inactive := r.customers, r.inactiveCustomers
 	if side == unpaidBillsSide {
 		byName, inactive = r.vendors, r.inactiveVendors
 	}
 	id, found := byName[r.foldName(o.party)]
+	partyProblem := ""
 	switch {
 	case o.party == "":
-		problems = append(problems, side.noParty)
+		partyProblem = side.noParty
 	case !found:
-		problems = append(problems, fmt.Sprintf(side.noPartyF, o.party))
+		partyProblem = fmt.Sprintf(side.noPartyF, o.party)
 	case inactive[id]:
-		problems = append(problems, fmt.Sprintf(msgInactiveF, o.party))
+		partyProblem = fmt.Sprintf(msgInactiveF, o.party)
 	default:
 		o.partyID = id
 	}
-	open, ok := ParseCents(strings.TrimSpace(s.cell(row, "open_balance")))
+	if text := strings.TrimSpace(s.cell(row, "open_balance")); text != "" {
+		o.balance, o.hasBalance = ParseCents(text)
+		o.badBalance = !o.hasBalance
+	}
+	if Fold(typ) != Fold(side.typ) {
+		o.status, o.reason = api.StatusSkipped, reasonNotDocument
+		return o
+	}
+	if o.day != "" && o.day > r.req.Date {
+		o.status, o.reason = api.StatusSkipped, reasonAfterStart
+		return o
+	}
+	var problems []string
+	for _, p := range []string{dateProblem, partyProblem} {
+		if p != "" {
+			problems = append(problems, p)
+		}
+	}
+	open, ok := o.balance, o.hasBalance
 	switch {
 	case !ok:
 		problems = append(problems, msgOpenAmount)
@@ -405,7 +447,7 @@ func (h *historyOpen) spread() bool {
 			changed = e.failPending(fmt.Sprintf(msgEntryOpenF, o.row.Number, o.side.fileName)) || changed
 		}
 		if e.status == api.StatusError {
-			changed = o.fail(fmt.Sprintf(msgStockBlockF, historyName(e.Block), e.reason)) || changed
+			changed = o.fail(fmt.Sprintf(msgStockBlockF, e.name(), e.reason)) || changed
 		}
 	}
 	return changed

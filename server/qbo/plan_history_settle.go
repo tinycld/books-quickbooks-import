@@ -177,7 +177,7 @@ func (h *historySettle) spread() bool {
 	for _, links := range [][]historyPair{h.pairs, h.drafts} {
 		for _, p := range links {
 			if p.target.status == api.StatusError {
-				changed = p.settler.failPending(fmt.Sprintf(msgSettleTargetF, historyName(p.target.Block))) || changed
+				changed = p.settler.failPending(fmt.Sprintf(msgSettleTargetF, p.target.name())) || changed
 			}
 		}
 	}

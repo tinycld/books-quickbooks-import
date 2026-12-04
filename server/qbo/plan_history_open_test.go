@@ -266,8 +266,14 @@ func TestPlanHistoryOpen_Rows(t *testing.T) {
 
 	// The entries: the open balance is on the clearing account.
 	byID := testEntriesByID(t, resp)
-	if len(byID) != 3 {
-		t.Fatalf("%d entries, want 3 (transactions 5, 6, 7)", len(byID))
+	// The fourth is the party entry of QBO case Marina (spec 10.4): its rows
+	// add to 50.00 and its period lines to 120.00, so it opens at 70.00
+	// credit.
+	if len(byID) != 4 {
+		t.Fatalf("%d entries, want 4 (transactions 5, 6, 7 and the party entry of Marina)", len(byID))
+	}
+	if e := byID["ar-"+testMarina]; len(e.lines) != 2 || e.lines[0]["account"] != testReceivable || testNet(t, e.lines[0]) != -7000 || e.lines[0]["customer"] != testMarina {
+		t.Errorf("the party entry of Marina: %v %v", e.entry, e.lines)
 	}
 	if e := byID["5"]; e.entry["memo"] != "QuickBooks Invoice 1001 · QBO case Marina:Dock 4 [QB 5 open]" || len(e.lines) != 2 ||
 		e.lines[0]["account"] != invoiceClearing || e.lines[0]["debit"] != float64(7500) || e.lines[0]["customer"] != nil {
@@ -560,8 +566,16 @@ func TestPlanHistoryOpen_ASplitOverTheLinesBound(t *testing.T) {
 	lines := "Books takes at most 1,000 lines in one entry; the transaction has 1001."
 	testStatus(t, testKind(t, resp, api.KindHistory), 7, api.StatusError, lines)
 	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, "The transaction Invoice 1002 · QBO case Marina has an error in the Journal: "+lines)
-	if len(resp.Writes) != 0 {
-		t.Errorf("%d groups, want none", len(resp.Writes))
+	// The one entry is the party entry of QBO case Marina (spec 10.4): its row
+	// is 5.00 and its period line 9.99, so it opens at 4.99 credit.
+	byID := testEntriesByID(t, resp)
+	if e, ok := byID["ar-"+testMarina]; !ok || len(byID) != 1 || testNet(t, e.lines[0]) != -499 {
+		t.Errorf("entries %v, want only the party entry of Marina", byID)
+	}
+	for _, g := range resp.Writes {
+		if g.Kind != api.KindHistory {
+			t.Errorf("a group of the kind %s", g.Kind)
+		}
 	}
 }
 

@@ -663,9 +663,15 @@ func TestPlanHistorySettles_HeldError(t *testing.T) {
 				return
 			}
 			testWantRow(t, resp, testPaymentName, api.StatusReady, "")
-			payment := testEntriesByID(t, resp)["2"].lines
-			if len(payment) != 2 || payment[1]["settles"] != nil {
-				t.Errorf("the payment's lines %v; want 2, with no settles", payment)
+			// The A/R Aging Detail holds 50.00 for Marina and the period
+			// nets to 0, so Marina's party entry (spec 10.4) opens at 50.00:
+			// the payment settles that line alone, never a line of the file's
+			// invoice.
+			byID := testEntriesByID(t, resp)
+			party := byID["ar-"+testMarina].lines
+			payment := byID["2"].lines
+			if len(party) != 2 || len(payment) != 3 || payment[1]["settles"] != nil || payment[2]["settles"] != party[0]["id"] || testNet(t, payment[2]) != -5000 {
+				t.Errorf("the payment's lines %v; want 3, the last settling the party line %v", payment, party)
 			}
 		})
 	}

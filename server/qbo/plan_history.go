@@ -79,6 +79,18 @@ type historyEntry struct {
 	// transaction, ref (spec 13.3.1), whatever the status of the transaction.
 	held bool
 	ref  api.HistoryEntryRef
+	// memo, when set, is the memo of the entry before its tail, in place of
+	// historyMemo; rowName, when set, is its name in the review and in the
+	// writes. A party entry (spec 10.4) has both: it is no Journal block.
+	memo, rowName string
+}
+
+// name is the name of the entry's transaction in the review.
+func (e *historyEntry) name() string {
+	if e.rowName != "" {
+		return e.rowName
+	}
+	return historyName(e.Block)
 }
 
 func (e *historyEntry) fail(reason string) {
@@ -136,8 +148,14 @@ func historyMemo(b historyBlock, flags ...string) string {
 	if len(b.Lines) > 0 && b.Lines[0].Description != "" {
 		parts = append(parts, b.Lines[0].Description)
 	}
-	tail := historyTailText(b.ID, flags...)
-	text, _ := cut(strings.Join(parts, " · "), maxMemoLength-utf8.RuneCountInString(tail)-1)
+	return historyMemoWith(strings.Join(parts, " · "), b.ID, flags...)
+}
+
+// historyMemoWith is the text with the tail of the id and the flags, the text
+// cut so the memo fits the Books bound.
+func historyMemoWith(text, id string, flags ...string) string {
+	tail := historyTailText(id, flags...)
+	text, _ = cut(text, maxMemoLength-utf8.RuneCountInString(tail)-1)
 	return strings.TrimSpace(text) + " " + tail
 }
 
@@ -181,6 +199,7 @@ func planFullHistory(r *run) {
 	}
 	planHistory(r)
 	r.checkUnread()
+	planPartyOpenings(r)
 	stock := matchHistoryStock(r)
 	open := matchHistoryOpen(r)
 	settleHistory(r)
@@ -373,7 +392,7 @@ func finishHistory(r *run) {
 			details = append([]string{b.Day + ", " + centsText(historyTotal(e.Out)) + "."}, details...)
 		}
 		r.addRow(api.KindHistory, api.PlanRow{
-			Row: b.Row, Name: historyName(b), Detail: strings.Join(details, " "), Status: e.status, Reason: e.reason,
+			Row: b.Row, Name: e.name(), Detail: strings.Join(details, " "), Status: e.status, Reason: e.reason,
 			File: r.rowFile(b),
 		})
 	}
@@ -392,7 +411,11 @@ func historyTotal(lines []historyEntryLine) int64 {
 // the post. An entry that an earlier run left as a draft is only posted.
 func (r *run) entryDoc(e *historyEntry) plannedDoc {
 	b := e.Block
-	name := historyName(b)
+	name := e.name()
+	memo := historyMemo(b, e.flags()...)
+	if e.memo != "" {
+		memo = historyMemoWith(e.memo, b.ID, e.flags()...)
+	}
 	doc := plannedDoc{
 		day: b.Day, rank: docRankEntry, order: e.order, kind: api.KindHistory,
 		done: []api.KindCount{{Kind: api.KindHistory, Rows: 1}},
@@ -406,7 +429,7 @@ func (r *run) entryDoc(e *historyEntry) plannedDoc {
 			Op: api.OpCreate, Collection: "books_journal_entries", ID: id,
 			Body: body(map[string]any{
 				"id": id, "date": b.Day, "status": "draft", "origin": "manual", "doc_type": "journal",
-				"memo": historyMemo(b, e.flags()...),
+				"memo": memo,
 			}),
 			Row: b.Row, Name: name, Kind: api.KindHistory,
 		})

@@ -571,7 +571,7 @@ func (h *historyStock) spread() bool {
 		}
 		for _, e := range k.entries {
 			if k.problem == "" && e.status == api.StatusError {
-				k.problem = fmt.Sprintf(msgStockBlockF, historyName(e.Block), e.reason)
+				k.problem = fmt.Sprintf(msgStockBlockF, e.name(), e.reason)
 			}
 		}
 		if k.problem == "" {
