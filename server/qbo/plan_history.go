@@ -288,28 +288,33 @@ func readHistoryEntry(r *run, e *historyEntry) {
 		return
 	}
 	for _, line := range b.Lines {
-		account, problem := usableAccount(r, line.Account)
+		account, problem := r.historyAccount(line.Account)
 		if problem != "" {
 			e.fail(problem)
 			return
 		}
 		out := historyEntryLine{historyLine: line, account: account}
+		// Spec 7.2: a Desktop line names its own party; an Online block names
+		// the party of all its lines.
+		name := b.Name
+		if r.source == api.SourceDesktop {
+			name = line.Name
+		}
 		switch account.typ {
 		case "accounts_receivable":
-			out.customer = r.historyParty(e, r.customers, r.inactiveCustomers, detailNoCustomerF)
+			out.customer = r.historyParty(e, name, r.customers, r.inactiveCustomers, detailNoCustomerF)
 		case "accounts_payable":
-			out.vendor = r.historyParty(e, r.vendors, r.inactiveVendors, detailNoVendorF)
+			out.vendor = r.historyParty(e, name, r.vendors, r.inactiveVendors, detailNoVendorF)
 		}
 		e.Lines = append(e.Lines, out)
 	}
 	e.Out = append([]historyEntryLine{}, e.Lines...)
 }
 
-// historyParty answers the id of the customer or vendor that the block's Name
-// is, or "" with a detail on the entry: Books refuses an inactive name on a
-// line, and a name it does not have cannot be on one.
-func (r *run) historyParty(e *historyEntry, byName map[string]string, inactive map[string]bool, noneF string) string {
-	name := e.Block.Name
+// historyParty answers the id of the customer or vendor that name is, or ""
+// with a detail on the entry: Books refuses an inactive name on a line, and a
+// name it does not have cannot be on one.
+func (r *run) historyParty(e *historyEntry, name string, byName map[string]string, inactive map[string]bool, noneF string) string {
 	if name == "" {
 		return ""
 	}

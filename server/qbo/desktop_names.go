@@ -77,6 +77,20 @@ func (r *run) findReportAccount(text string) (accountRef, string) {
 	return r.namedAccount(name, text)
 }
 
+// historyAccount answers the account of a Journal line's Account cell (spec
+// 7.3), or the problem of its transaction: findReportAccount, then the
+// inactive check, as usableAccount does.
+func (r *run) historyAccount(name string) (accountRef, string) {
+	account, problem := r.findReportAccount(name)
+	switch {
+	case problem != "":
+		return accountRef{}, problem
+	case account.inactive:
+		return accountRef{}, fmt.Sprintf(msgInactiveF, name)
+	}
+	return account, ""
+}
+
 // namedAccount answers the account of a full name, else the one account whose
 // leaf it is, else the problem, which names text.
 func (r *run) namedAccount(name, text string) (accountRef, string) {

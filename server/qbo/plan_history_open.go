@@ -35,6 +35,8 @@ const (
 	detailDueBeforeF     = "Due date %s is before the date: the document is due on its date."
 	detailRefNo          = "Num not imported: it is over 40 characters."
 	detailOpenEarlierRun = "Written by an earlier run: the document is posted now."
+	detailItemReceipt    = "Item receipt in QuickBooks: imported as a bill."
+	typeItemReceipt      = "Item Receipt"
 	openLineDescription  = "Open balance in QuickBooks"
 	typeService          = "service"
 )
@@ -42,8 +44,9 @@ const (
 // openSide is what differs between the A/R Aging Detail and the A/P Aging Detail.
 type openSide struct {
 	kind, fileName string
-	// typ is the Transaction type of a row that becomes a document.
-	typ string
+	// types are the Transaction types of a row that becomes a document (spec
+	// 7.6: a Desktop Item Receipt is a bill).
+	types []string
 	// accountType is the Books type of the account whose line is split, and
 	// accountLabel its name in a text.
 	accountType, accountLabel string
@@ -61,7 +64,7 @@ type openSide struct {
 
 var (
 	openInvoicesSide = &openSide{
-		kind: api.KindOpenInvoices, fileName: api.KindOpenInvoicesName, typ: "Invoice",
+		kind: api.KindOpenInvoices, fileName: api.KindOpenInvoicesName, types: []string{"Invoice"},
 		accountType: "accounts_receivable", accountLabel: "Accounts receivable",
 		clearing: clearingInvoices, clearingName: api.ClearingInvoicesName,
 		collection: "books_invoices", lineCollection: "books_invoice_lines", lineParent: "invoice",
@@ -69,7 +72,7 @@ var (
 		tailPrefix: "ar-", noFileNote: noteNoOpenInvoices, report: "A/R Aging Detail",
 	}
 	unpaidBillsSide = &openSide{
-		kind: api.KindUnpaidBills, fileName: api.KindUnpaidBillsName, typ: "Bill",
+		kind: api.KindUnpaidBills, fileName: api.KindUnpaidBillsName, types: []string{"Bill", typeItemReceipt},
 		accountType: "accounts_payable", accountLabel: "Accounts payable",
 		clearing: clearingBills, clearingName: api.ClearingBillsName,
 		collection: "books_bills", lineCollection: "books_bill_lines", lineParent: "bill",
@@ -78,6 +81,16 @@ var (
 	}
 	openSides = []*openSide{openInvoicesSide, unpaidBillsSide}
 )
+
+// isDocument is true for a Transaction type of the side's documents.
+func (side *openSide) isDocument(typ string) bool {
+	for _, t := range side.types {
+		if Fold(typ) == Fold(t) {
+			return true
+		}
+	}
+	return false
+}
 
 // signed is the amount of a line on the side's account: a debit of A/R, a
 // credit of A/P.
@@ -112,9 +125,10 @@ func (side *openSide) amountOf(lines []historyEntryLine) int64 {
 type openRow struct {
 	side *openSide
 	row  Row
-	// name is the name of the row in the review; title is "Invoice 1021".
-	name, title string
-	day, number string
+	// name is the name of the row in the review; title is "Invoice 1021"; typ
+	// is the row's Transaction type, which its key holds.
+	name, title, typ string
+	day, number      string
 	// party is the customer or vendor cell of the row (never its aging
 	// bucket), and partyID its Books record.
 	party, partyID    string
@@ -231,7 +245,7 @@ func (o *openRow) matchesBlock(r *run) bool {
 // takeEntry binds the row to its Journal transaction (takeOpenEntry), whose
 // Block.ID is the tail of its document.
 func (o *openRow) takeEntry(byKey map[string][]*historyEntry, used map[*historyEntry]bool) {
-	o.entry = takeOpenEntry(byKey[historyKey(o.day, o.side.typ, o.number, o.party)], used, o)
+	o.entry = takeOpenEntry(byKey[historyKey(o.day, o.typ, o.number, o.party)], used, o)
 	if o.entry != nil {
 		o.tail = o.entry.Block.ID
 	}
@@ -262,9 +276,9 @@ func (r *run) openRowsOf(side *openSide) []*openRow {
 // their other cells hold.
 func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 	o := &openRow{side: side, row: row, party: strings.TrimSpace(s.cell(row, "party"))}
-	typ := strings.TrimSpace(s.cell(row, "type"))
+	o.typ = strings.TrimSpace(s.cell(row, "type"))
 	o.number = strings.TrimSpace(s.cell(row, "number"))
-	o.title = historyTitle(typ, o.number)
+	o.title = historyTitle(o.typ, o.number)
 	o.name = historyRowName(s, row)
 	if o.party != "" {
 		o.name += " · " + o.party
@@ -297,7 +311,7 @@ func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 		o.balance, o.hasBalance = ParseCents(text)
 		o.badBalance = !o.hasBalance
 	}
-	o.document = Fold(typ) == Fold(side.typ)
+	o.document = side.isDocument(o.typ)
 	if !o.document {
 		o.status, o.reason = api.StatusSkipped, reasonNotDocument
 		// The cell counts in the party's open sum (spec 10.4.6): its problem
@@ -310,6 +324,9 @@ func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 	if o.day != "" && o.day > r.req.Date {
 		o.status, o.reason = api.StatusSkipped, reasonAfterStart
 		return o
+	}
+	if Fold(o.typ) == Fold(typeItemReceipt) {
+		o.details = append(o.details, detailItemReceipt)
 	}
 	var problems []string
 	for _, p := range []string{dateProblem, partyProblem} {

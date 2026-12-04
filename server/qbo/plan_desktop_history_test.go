@@ -1,0 +1,322 @@
+package qbo
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
+)
+
+// The readings of a Desktop history (spec 7.1 to 7.4, 7.6, 7.7, 3.3.7): the
+// party of a line is the Name of its own row, an account cell has the number
+// of its last level, an aging row's party is its Name cell, and an Item
+// Receipt is a bill.
+
+// The case files of a Desktop history (tests/fixtures/qbd-cases).
+const (
+	testDHListsFile = "case-dh-lists.iif"
+	testDHJournal   = "case-dh-journal.csv"
+	testDHInvoices  = "case-dh-open-invoices.csv"
+	testDHBills     = "case-dh-unpaid-bills.csv"
+	testDHStart     = "2026-03-01"
+)
+
+// The lines of case-dh-lists.iif.
+const (
+	testDHLineChecking    = 4
+	testDHLineCashAdvance = 6
+	testDHLineAcme        = 13
+	testDHLineAcmeRoof    = 14
+	testDHLineBolt        = 16
+	testDHLineBob         = 17
+	testDHLineVendA       = 19
+	testDHLineVendB       = 20
+)
+
+// The rows of the case files: the first row of a Journal transaction, and
+// the rows of the two aging reports.
+const (
+	testDHRowDeposit  = 8
+	testDHRowStranger = 12
+	testDHRowNoName   = 15
+	testDHRowAdvance  = 18
+	testDHRowQuote    = 30
+	testDHRowRoof     = 3
+	testDHRowBob      = 4
+	testDHRowAcme     = 7
+	testDHRowPayment  = 8
+	testDHRowCheck    = 9
+	testDHRowBill1    = 3
+	testDHRowBill2    = 4
+	testDHRowReceipt  = 5
+	testDHRowCredit   = 8
+	testDHRowEarly    = 11
+)
+
+// testDHCase is the four case files of a Desktop history.
+func testDHCase(t *testing.T) []File {
+	t.Helper()
+	return []File{
+		testDHLists(t),
+		testDHReport(t, api.KindHistory, testDHJournal),
+		testDHReport(t, api.KindOpenInvoices, testDHInvoices),
+		testDHReport(t, api.KindUnpaidBills, testDHBills),
+	}
+}
+
+func testDHLists(t *testing.T) File {
+	t.Helper()
+	return testListsFile(testDHListsFile, fileBytes(t, testDesktopCasesDir, testDHListsFile))
+}
+
+func testDHReport(t *testing.T, kind, name string) File {
+	t.Helper()
+	return testFile(t, kind, name, fileBytes(t, testDesktopCasesDir, name), nil)
+}
+
+// testPlanDH plans the files with Include history on from testDHStart.
+func testPlanDH(t *testing.T, snapshot api.Snapshot, files ...File) api.PlanResponse {
+	t.Helper()
+	return testPlanHistoryFrom(t, testDHStart, testDesktopDate, snapshot, files...)
+}
+
+// testEntriesByTail are the history entries by the id of their memo tail.
+func testEntriesByTail(t *testing.T, resp api.PlanResponse) map[string]testEntry {
+	t.Helper()
+	out := map[string]testEntry{}
+	for _, e := range testHistoryEntries(t, resp) {
+		id, _, _, ok := historyTail(testText(e.entry["memo"]))
+		if !ok {
+			t.Fatalf("entry %s has no tail: %v", e.id, e.entry)
+		}
+		out[id] = e
+	}
+	return out
+}
+
+// testEntryOf is the entry of the tail id, with at least lines lines.
+func testEntryOf(t *testing.T, entries map[string]testEntry, id string, lines int) testEntry {
+	t.Helper()
+	e, ok := entries[id]
+	if !ok || len(e.lines) < lines {
+		t.Fatalf("entry %s: %+v, want %d lines or more", id, e, lines)
+	}
+	return e
+}
+
+// testDocCreate is the body of the create of the collection for the row.
+func testDocCreate(t *testing.T, resp api.PlanResponse, kind, collection string, row int) map[string]any {
+	t.Helper()
+	for _, w := range testWrites(resp, kind) {
+		if w.Op == api.OpCreate && w.Collection == collection && w.Row == row {
+			return testBody(t, w)
+		}
+	}
+	t.Fatalf("%s: no create of %s for row %d", kind, collection, row)
+	return nil
+}
+
+func testText(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
+func TestDesktopHistory_LineParty(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{}, testDHCase(t)...)
+	k := testKind(t, resp, api.KindHistory)
+	roof := testWriteID(t, resp, api.KindCustomers, testDHLineAcmeRoof)
+	bolt := testWriteID(t, resp, api.KindCustomers, testDHLineBolt)
+	entries := testEntriesByTail(t, resp)
+	// The case set has no Error row: Task 22 builds on it.
+	for _, kind := range historyKinds {
+		for _, k := range resp.Kinds {
+			for _, row := range k.Rows {
+				if k.Kind == kind && row.Status == api.StatusError {
+					t.Errorf("%s row %d (%s): Error %q", kind, row.Row, row.Name, row.Reason)
+				}
+			}
+		}
+	}
+
+	testStatus(t, k, testDHRowDeposit, api.StatusReady, "")
+	deposit := testEntryOf(t, entries, "203", 3)
+	if got, want := deposit.entry["memo"], "QuickBooks Deposit D-1 · Acme:Roof · Deposit batch [QB 203]"; got != want {
+		t.Errorf("Deposit memo %q, want %q", got, want)
+	}
+	for i, want := range []struct{ customer, memo string }{{"", "Deposit batch"}, {roof, "Roof pay"}, {bolt, "Bolt pay"}} {
+		l := deposit.lines[i]
+		if testText(l["customer"]) != want.customer || l["memo"] != want.memo {
+			t.Errorf("Deposit line %d: customer %v, memo %v; want %q, %q", i+1, l["customer"], l["memo"], want.customer, want.memo)
+		}
+	}
+
+	testStatus(t, k, testDHRowStranger, api.StatusReady, "")
+	if got := testRow(t, k, testDHRowStranger).Detail; !strings.Contains(got, fmt.Sprintf(detailNoCustomerF, "Pat Worker")) {
+		t.Errorf("row %d: detail %q", testDHRowStranger, got)
+	}
+	if l := testEntryOf(t, entries, "204", 1).lines[0]; testText(l["customer"]) != "" {
+		t.Errorf("the A/R line of Pat Worker names a customer: %v", l)
+	}
+
+	testStatus(t, k, testDHRowNoName, api.StatusReady, "")
+	if got := testRow(t, k, testDHRowNoName).Detail; strings.Contains(got, "is not a customer") {
+		t.Errorf("row %d: detail %q names a party", testDHRowNoName, got)
+	}
+	if l := testEntryOf(t, entries, "205", 2).lines[1]; testText(l["customer"]) != "" {
+		t.Errorf("the A/R line with a blank Name has a customer: %v", l)
+	}
+
+	// Online: the block's Name is the party of every line of the block.
+	snap := testBalanceSnapshot()
+	snap.Accounts = append(snap.Accounts,
+		api.SnapshotAccount{ID: "snapar000000001", FullName: "QBO case Receivable", Type: "accounts_receivable", DetailType: "accounts_receivable"})
+	snap.Customers = []api.SnapshotCustomer{
+		{ID: "snapcust0000001", DisplayName: "QBO case Marina"},
+		{ID: "snapcust0000002", DisplayName: "Dock 4", Parent: "snapcust0000001"},
+	}
+	online := testPlanHistoryFrom(t, "2026-02-01", testCaseDate, snap, testJournal(t,
+		[9]string{"9"},
+		[9]string{"", "03/02/2026", "Invoice", "1001", "QBO case Marina:Dock 4", "Pool", "QBO case Receivable", "40.00", ""},
+		[9]string{"", "", "", "", "", "Spa", "QBO case Receivable", "35.00", ""},
+		[9]string{"", "", "", "", "", "Service", "QBO case Sales", "", "75.00"},
+		[9]string{"Total for 9", "", "", "", "", "", "", "75.00", "75.00"},
+	))
+	block := testEntryOf(t, testEntriesByTail(t, online), "9", 3)
+	for i := range 2 {
+		if l := block.lines[i]; l["customer"] != "snapcust0000002" {
+			t.Errorf("Online A/R line %d: %v, want the block's customer", i+1, l)
+		}
+	}
+}
+
+func TestDesktopHistory_Accounts(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{}, testDHCase(t)...)
+	testStatus(t, testKind(t, resp, api.KindHistory), testDHRowAdvance, api.StatusReady, "")
+	advance := testEntryOf(t, testEntriesByTail(t, resp), "206", 2)
+	if got, want := advance.lines[0]["account"], testWriteID(t, resp, api.KindAccounts, testDHLineCashAdvance); got != want {
+		t.Errorf("1033 · Cash advance posts to %v, want Repayment:Cash advance %s", got, want)
+	}
+	if got, want := advance.lines[1]["account"], testWriteID(t, resp, api.KindAccounts, testDHLineChecking); got != want {
+		t.Errorf("1000 · Checking posts to %v, want Checking %s", got, want)
+	}
+
+	// Two Error transactions, beside the case lists only: a period transaction
+	// that is not read would hold back the party entries of the case set.
+	snap := api.Snapshot{Accounts: []api.SnapshotAccount{
+		{ID: "snapoldloan0001", FullName: "Old Loan", Type: "expense", DetailType: "utilities", Inactive: true},
+	}}
+	journal := testDesktopJournal(t,
+		[][9]string{
+			{"1", "Check", "07/01/2026", "1", "", "", "1000 · Checking", "", "5.00"},
+			{"", "", "", "", "", "", "9999 · Nope", "5.00", ""},
+		},
+		[][9]string{
+			{"2", "Check", "07/02/2026", "2", "", "", "1000 · Checking", "", "6.00"},
+			{"", "", "", "", "", "", "Old Loan", "6.00", ""},
+		},
+	)
+	failed := testPlanDH(t, snap, testDHLists(t), journal)
+	k := testKind(t, failed, api.KindHistory)
+	testStatus(t, k, 2, api.StatusError, fmt.Sprintf(msgNoAccountF, "9999 · Nope"))
+	testStatus(t, k, 5, api.StatusError, fmt.Sprintf(msgInactiveF, "Old Loan"))
+}
+
+func TestDesktopHistory_OpenItems(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{}, testDHCase(t)...)
+	invoices := testKind(t, resp, api.KindOpenInvoices)
+	for _, c := range []struct {
+		row          int
+		customer     int
+		name, memo   string
+		transactions string
+	}{
+		{testDHRowRoof, testDHLineAcmeRoof, "Invoice 5001 · Acme:Roof", "QuickBooks Invoice 5001 [QB 201]", "201"},
+		{testDHRowAcme, testDHLineAcme, "Invoice 5002 · Acme", "QuickBooks Invoice 5002 [QB 202]", "202"},
+	} {
+		testStatus(t, invoices, c.row, api.StatusReady, "")
+		if got := testRow(t, invoices, c.row).Name; got != c.name {
+			t.Errorf("open invoices row %d: name %q, want %q (no bucket is a party)", c.row, got, c.name)
+		}
+		invoice := testDocCreate(t, resp, api.KindOpenInvoices, "books_invoices", c.row)
+		if want := testWriteID(t, resp, api.KindCustomers, c.customer); invoice["customer"] != want || invoice["memo"] != c.memo {
+			t.Errorf("invoice of row %d: customer %v, memo %v; want %s, %q", c.row, invoice["customer"], invoice["memo"], want, c.memo)
+		}
+	}
+	for _, row := range []int{testDHRowPayment, testDHRowCheck} {
+		testStatus(t, invoices, row, api.StatusSkipped, reasonNotDocument)
+	}
+
+	bills := testKind(t, resp, api.KindUnpaidBills)
+	testStatus(t, bills, testDHRowReceipt, api.StatusReady, "")
+	if got := testRow(t, bills, testDHRowReceipt).Detail; !strings.Contains(got, detailItemReceipt) {
+		t.Errorf("Item Receipt row: detail %q, want %q", got, detailItemReceipt)
+	}
+	receipt := testDocCreate(t, resp, api.KindUnpaidBills, "books_bills", testDHRowReceipt)
+	if want := testWriteID(t, resp, api.KindVendors, testDHLineVendA); receipt["vendor"] != want || receipt["memo"] != "QuickBooks Item Receipt IR-7 [QB 207]" {
+		t.Errorf("bill of the Item Receipt: %v", receipt)
+	}
+	// No Amount column: the two Bills of one key take the Journal
+	// transactions of the key in order (spec 7.7).
+	vendB := testWriteID(t, resp, api.KindVendors, testDHLineVendB)
+	for _, c := range []struct {
+		row  int
+		memo string
+	}{{testDHRowBill1, "QuickBooks Bill B-9 [QB 208]"}, {testDHRowBill2, "QuickBooks Bill B-9 [QB 209]"}} {
+		testStatus(t, bills, c.row, api.StatusReady, "")
+		bill := testDocCreate(t, resp, api.KindUnpaidBills, "books_bills", c.row)
+		if bill["vendor"] != vendB || bill["memo"] != c.memo {
+			t.Errorf("bill of row %d: %v, want the memo %q", c.row, bill, c.memo)
+		}
+	}
+	testStatus(t, bills, testDHRowCredit, api.StatusSkipped, reasonNotDocument)
+}
+
+func TestDesktopHistory_EarlyItemReceipt(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{}, testDHCase(t)...)
+	bills := testKind(t, resp, api.KindUnpaidBills)
+	testStatus(t, bills, testDHRowEarly, api.StatusReady, "")
+	if got := testRow(t, bills, testDHRowEarly).Detail; !strings.Contains(got, detailItemReceipt) {
+		t.Errorf("early Item Receipt row: detail %q, want %q", got, detailItemReceipt)
+	}
+	vendA := testWriteID(t, resp, api.KindVendors, testDHLineVendA)
+	bill := testDocCreate(t, resp, api.KindUnpaidBills, "books_bills", testDHRowEarly)
+	if want := "QuickBooks Item Receipt IR-3 [QB ap-" + vendA + "/1]"; bill["memo"] != want || bill["date"] != "2026-02-10" || bill["vendor"] != vendA {
+		t.Errorf("bill of the early Item Receipt: %v, want the memo %q", bill, want)
+	}
+	line := testDocCreate(t, resp, api.KindUnpaidBills, "books_bill_lines", testDHRowEarly)
+	if testCents(t, line, "amount") != 8000 {
+		t.Errorf("bill line of the early Item Receipt: %v, want 80.00", line)
+	}
+	clearing := testText(line["account"])
+
+	party := testEntryOf(t, testEntriesByTail(t, resp), "ap-"+vendA, 1)
+	if memo := testText(party.entry["memo"]); !strings.HasSuffix(memo, "[QB ap-"+vendA+" open]") {
+		t.Errorf("party entry of Vend A: memo %q", memo)
+	}
+	found := false
+	for _, l := range party.lines {
+		if l["account"] == clearing && testCents(t, l, "credit") == 8000 && testCents(t, l, "debit") == 0 {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("party entry of Vend A: lines %v, want 80.00 credit on the clearing account %s", party.lines, clearing)
+	}
+}
+
+func TestDesktopHistory_QuoteFold(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{}, testDHCase(t)...)
+	bob := testWriteID(t, resp, api.KindCustomers, testDHLineBob)
+	testStatus(t, testKind(t, resp, api.KindHistory), testDHRowQuote, api.StatusReady, "")
+	// The invoice is part paid: the paid 30.00 stays on the A/R line, with
+	// the customer, and the open 60.00 moves to the clearing account.
+	if l := testEntryOf(t, testEntriesByTail(t, resp), "210", 1).lines[0]; l["customer"] != bob || testCents(t, l, "debit") != 3000 {
+		t.Errorf("the A/R line of Bob's 4\" Co: %v, want 30.00 with the customer %s", l, bob)
+	}
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), testDHRowBob, api.StatusReady, "")
+	invoice := testDocCreate(t, resp, api.KindOpenInvoices, "books_invoices", testDHRowBob)
+	if invoice["customer"] != bob || invoice["memo"] != "QuickBooks Invoice 5003 [QB 210]" {
+		t.Errorf("invoice of Bob's 4\" Co: %v", invoice)
+	}
+}

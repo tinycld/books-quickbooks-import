@@ -1,0 +1,33 @@
+"Trans #","Type","Date","Num","Name","Memo","Account","Debit","Credit"
+"201","Invoice","03/10/2026","5001","Acme:Roof","Roof job","1200 · Accounts Receivable",500.00,""
+,,,,"Acme:Roof","Roofing","4000 · Sales","",500.00
+,,,,,,,500.00,500.00
+"202","Invoice","04/05/2026","5002","Acme","Shop work","1200 · Accounts Receivable",300.00,""
+,,,,"Acme","Shop work","4000 · Sales","",300.00
+,,,,,,,300.00,300.00
+"203","Deposit","05/01/2026","D-1",,"Deposit batch","1000 · Checking",300.00,""
+,,,,"Acme:Roof","Roof pay","1200 · Accounts Receivable","",100.00
+,,,,"Bolt Co","Bolt pay","1200 · Accounts Receivable","",200.00
+,,,,,,,300.00,300.00
+"204","General Journal","06/01/2026","GJ-1","Pat Worker","Advance","1200 · Accounts Receivable",50.00,""
+,,,,"Pat Worker","Advance","4000 · Sales","",50.00
+,,,,,,,50.00,50.00
+"205","General Journal","06/15/2026","GJ-2","Bolt Co","Refund","1000 · Checking",40.00,""
+,,,,,"Unapplied","1200 · Accounts Receivable","",40.00
+,,,,,,,40.00,40.00
+"206","Transfer","07/01/2026","T-1",,"Advance out","1033 · Cash advance",75.00,""
+,,,,,"Advance out","1000 · Checking","",75.00
+,,,,,,,75.00,75.00
+"207","Item Receipt","08/03/2026","IR-7","Vend A","Parts in","2000 · Accounts Payable","",120.00
+,,,,"Vend A","Parts in","6000 · Supplies",120.00,""
+,,,,,,,120.00,120.00
+"208","Bill","09/10/2026","B-9","Vend B","First","2000 · Accounts Payable","",100.00
+,,,,"Vend B","First","6000 · Supplies",100.00,""
+,,,,,,,100.00,100.00
+"209","Bill","09/10/2026","B-9","Vend B","Second","2000 · Accounts Payable","",150.00
+,,,,"Vend B","Second","6000 · Supplies",150.00,""
+,,,,,,,150.00,150.00
+"210","Invoice","10/01/2026","5003","Bob's 4"" Co","Quote job","1200 · Accounts Receivable",90.00,""
+,,,,"Bob's 4"" Co","Quote job","4000 · Sales","",90.00
+,,,,,,,90.00,90.00
+"TOTAL",,,,,,,1725.00,1725.00
