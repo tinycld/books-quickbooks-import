@@ -9,6 +9,7 @@ import { log } from '@tinycld/core/lib/logger'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo } from 'react'
 import { booksCollection } from '../lib/books-collections'
+import { openingLinesOf } from '../lib/opening-lines'
 import { useImportStore } from '../stores/import-store'
 import { useHistorySnapshot } from './useHistorySnapshot'
 
@@ -53,6 +54,7 @@ export function useBooksSnapshot(): BooksSnapshot {
     const settingsCollection = booksCollection('books_settings')
     const entriesCollection = booksCollection('books_journal_entries')
     const ordersCollection = booksCollection('books_purchase_orders')
+    const linesCollection = booksCollection('books_journal_lines')
 
     // The lists have no `where`: the plan matches every row of a file by name.
     const accounts = useLiveQuery({
@@ -136,6 +138,24 @@ export function useBooksSnapshot(): BooksSnapshot {
         },
         queryKey: [KEY, 'opening', isActive],
     })
+    // The lines of the opening entry: off until its id is known (a blank id matches the
+    // lines whose entry is empty). `isEnabled` of an off query is false, so the snapshot
+    // waits for these lines when an opening entry exists.
+    const openingId = opening.data?.[0]?.id ?? ''
+    const openingLines = useLiveQuery({
+        query: q => {
+            if (!isActive || !linesCollection || openingId === '') return null
+            return q
+                .from({ line: linesCollection })
+                .where(({ line }) => eq(line.entry, openingId))
+                .select(({ line }) => ({
+                    account: line.account,
+                    debit: line.debit,
+                    credit: line.credit,
+                }))
+        },
+        queryKey: [KEY, 'opening-lines', isActive, openingId],
+    })
     // The exact memo of this Starting date: an entry of another date is not this run's.
     const incomeMemo = `${MemoIncomeExpensesPrefix}${date}`
     const income = useLiveQuery({
@@ -171,8 +191,9 @@ export function useBooksSnapshot(): BooksSnapshot {
         income,
         orders,
     ]
-    const isError = reads.some(read => read.isError) || history.isError
-    const isLoaded = reads.every(read => read.isEnabled && read.isReady)
+    const isError = reads.some(read => read.isError) || openingLines.isError || history.isError
+    const linesLoaded = openingId === '' || (openingLines.isEnabled && openingLines.isReady)
+    const isLoaded = reads.every(read => read.isEnabled && read.isReady) && linesLoaded
     const historyLists = history.lists
 
     const snapshot = useMemo(() => {
@@ -213,6 +234,7 @@ export function useBooksSnapshot(): BooksSnapshot {
             opening_balance_id: openingEntry?.id ?? '',
             opening_balance_status: openingEntry?.status ?? '',
             opening_balance_memo: openingEntry?.memo ?? '',
+            opening_balance_lines: openingLinesOf(openingLines.data),
             income_expenses_id: incomeEntry?.id ?? '',
             income_expenses_status: incomeEntry?.status ?? '',
             income_expenses_entry: incomeEntry !== undefined,
@@ -237,6 +259,7 @@ export function useBooksSnapshot(): BooksSnapshot {
         products.data,
         settings.data,
         opening.data,
+        openingLines.data,
         income.data,
         orders.data,
     ])
@@ -250,6 +273,7 @@ export function useBooksSnapshot(): BooksSnapshot {
             settingsCollection,
             entriesCollection,
             ordersCollection,
+            linesCollection,
         ].filter(source => source !== undefined)
         void recoverLiveQueries({
             queries: [
@@ -259,6 +283,7 @@ export function useBooksSnapshot(): BooksSnapshot {
                 products.collection,
                 settings.collection,
                 opening.collection,
+                openingLines.collection,
                 income.collection,
                 orders.collection,
                 ...history.queries,

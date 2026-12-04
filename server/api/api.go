@@ -281,6 +281,14 @@ type HistoryLineRef struct {
 	Settles string `json:"settles"`
 }
 
+// OpeningLine is one line of the opening balance entry of Books: the Books
+// account id and the cents of the line.
+type OpeningLine struct {
+	Account string `json:"account"`
+	Debit   int64  `json:"debit"`
+	Credit  int64  `json:"credit"`
+}
+
 // Snapshot is what the client reads from Books and sends with the files.
 type Snapshot struct {
 	Accounts           []SnapshotAccount  `json:"accounts"`
@@ -292,7 +300,10 @@ type Snapshot struct {
 	// OpeningBalanceStatus is draft or posted.
 	OpeningBalanceStatus string `json:"opening_balance_status"`
 	OpeningBalanceMemo   string `json:"opening_balance_memo"`
-	IncomeExpensesID     string `json:"income_expenses_id"`
+	// OpeningBalanceLines are the lines of the opening balance entry; [] when
+	// there is no entry.
+	OpeningBalanceLines []OpeningLine `json:"opening_balance_lines"`
+	IncomeExpensesID    string        `json:"income_expenses_id"`
 	// IncomeExpensesStatus is draft or posted.
 	IncomeExpensesStatus string `json:"income_expenses_status"`
 	CloseDate            string `json:"close_date"`

@@ -12,6 +12,9 @@ import (
 // and hooks/useBooksSnapshot.ts reads too.
 const (
 	openingEntriesFilter = "origin = 'opening_balance' && status != 'void'"
+	// The lines of the opening entry: found by the entry's origin, and Go keeps
+	// the lines of the entry the snapshot names.
+	openingLinesFilter   = "entry.origin = 'opening_balance' && entry.status != 'void'"
 	incomeEntriesFilter  = "memo ~ '" + api.MemoIncomeExpensesPrefix + "%' && status != 'void'"
 	importedOrdersFilter = "memo ~ '" + api.MemoOrderPrefix + "%'"
 	// The records of an earlier full history: not void, and the memo holds
@@ -33,6 +36,13 @@ type snapshotSettings struct {
 	CloseDate     string `json:"close_date"`
 	CostingMethod string `json:"costing_method"`
 	CostingLocked bool   `json:"costing_locked"`
+}
+
+type snapshotOpeningLine struct {
+	Entry   string `json:"entry"`
+	Account string `json:"account"`
+	Debit   int64  `json:"debit"`
+	Credit  int64  `json:"credit"`
 }
 
 type snapshotEntry struct {
@@ -89,6 +99,19 @@ func loadSnapshot(ctx context.Context, c *client.Client, date string, history bo
 		snap.OpeningBalanceID = opening[0].ID
 		snap.OpeningBalanceStatus = opening[0].Status
 		snap.OpeningBalanceMemo = opening[0].Memo
+	}
+	// Empty, not nil, so the request holds [] and not null.
+	snap.OpeningBalanceLines = []api.OpeningLine{}
+	if snap.OpeningBalanceID != "" {
+		lines, err := client.ListAll[snapshotOpeningLine](ctx, c, "books_journal_lines", openingLinesFilter, "")
+		if err != nil {
+			return snap, err
+		}
+		for _, line := range lines {
+			if line.Entry == snap.OpeningBalanceID {
+				snap.OpeningBalanceLines = append(snap.OpeningBalanceLines, api.OpeningLine{Account: line.Account, Debit: line.Debit, Credit: line.Credit})
+			}
+		}
 	}
 	for _, entry := range income {
 		if entry.Memo == api.MemoIncomeExpensesPrefix+date {

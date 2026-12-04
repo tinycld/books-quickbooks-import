@@ -146,8 +146,9 @@ func TestCutoverPlanWithHistoryAndNoEarlierRunSendsEmptyLists(t *testing.T) {
 // The filters of the reads of the party lines of the history entries and of
 // the entries that a posted entry reverses (spec 13.4).
 const (
-	wantLinesFilter    = "(customer != '' || vendor != '') && entry.origin = 'manual' && entry.status != 'void' && entry.memo ~ '[QB '"
-	wantReversedFilter = "status = 'posted' && reverses != '' && reverses.origin = 'manual' && reverses.status != 'void' && reverses.memo ~ '[QB '"
+	wantLinesFilter        = "(customer != '' || vendor != '') && entry.origin = 'manual' && entry.status != 'void' && entry.memo ~ '[QB '"
+	wantOpeningLinesFilter = "entry.origin = 'opening_balance' && entry.status != 'void'"
+	wantReversedFilter     = "status = 'posted' && reverses != '' && reverses.origin = 'manual' && reverses.status != 'void' && reverses.memo ~ '[QB '"
 )
 
 // countOf is the number of filters equal to want.
@@ -195,8 +196,8 @@ func TestSnapshotReadsTheHistoryLines(t *testing.T) {
 		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
 			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 		}
-		if lines := f.filtersOf("books_journal_lines"); len(lines) != 1 || lines[0] != wantLinesFilter {
-			t.Errorf("books_journal_lines: filters %q, want one %q", lines, wantLinesFilter)
+		if n := countOf(f.filtersOf("books_journal_lines"), wantLinesFilter); n != 1 {
+			t.Errorf("books_journal_lines: %d reads of %q, want 1", n, wantLinesFilter)
 		}
 		if n := countOf(f.filtersOf("books_journal_entries"), wantReversedFilter); n != 1 {
 			t.Errorf("books_journal_entries: %d reads of %q, want 1", n, wantReversedFilter)
@@ -220,8 +221,8 @@ func TestSnapshotReadsTheHistoryLines(t *testing.T) {
 		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
 			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 		}
-		if lines := f.filtersOf("books_journal_lines"); len(lines) != 0 {
-			t.Errorf("books_journal_lines was read %d times, want none", len(lines))
+		if n := countOf(f.filtersOf("books_journal_lines"), wantLinesFilter); n != 0 {
+			t.Errorf("the history lines were read %d times, want none", n)
 		}
 		if n := countOf(f.filtersOf("books_journal_entries"), wantReversedFilter); n != 0 {
 			t.Errorf("books_journal_entries: %d reads of the reversals, want none", n)
@@ -240,6 +241,47 @@ func TestSnapshotReadsTheHistoryLines(t *testing.T) {
 		snapshot := snapshotOf(t, f)
 		requireEmptyArray(t, snapshot, "history_lines")
 		requireEmptyArray(t, snapshot, "history_reversed")
+	})
+}
+
+// The snapshot holds the lines of the opening balance entry, by account id, in
+// cents; with no opening entry it holds [].
+func TestSnapshotSendsTheOpeningEntryLines(t *testing.T) {
+	t.Run("with an opening entry", func(t *testing.T) {
+		f, doc := planFake(t)
+		f.rows["books_journal_lines"] = []map[string]any{
+			{"id": "lineopen0000001", "entry": "entryopen000001", "position": 0, "account": "acctchecking001", "debit": 70000, "credit": 0},
+			{"id": "lineopen0000002", "entry": "entryopen000001", "position": 1, "account": "acctloan0000001", "debit": 0, "credit": 40000},
+			{"id": "lineopen0000003", "entry": "entryopen000001", "position": 2, "account": "accteq000000001", "debit": 0, "credit": 30000},
+			// A line of another entry is not the opening entry's.
+			{"id": "lineother000001", "entry": "entryincome0001", "position": 0, "account": "acctsales000001", "debit": 0, "credit": 90000},
+		}
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		if n := countOf(f.filtersOf("books_journal_lines"), wantOpeningLinesFilter); n != 1 {
+			t.Errorf("books_journal_lines: %d reads of %q, want 1", n, wantOpeningLinesFilter)
+		}
+		want := []any{
+			map[string]any{"account": "acctchecking001", "debit": float64(70000), "credit": float64(0)},
+			map[string]any{"account": "acctloan0000001", "debit": float64(0), "credit": float64(40000)},
+			map[string]any{"account": "accteq000000001", "debit": float64(0), "credit": float64(30000)},
+		}
+		if got, _ := snapshotOf(t, f)["opening_balance_lines"].([]any); !reflect.DeepEqual(got, want) {
+			t.Errorf("snapshot opening_balance_lines = %v\nwant %v", got, want)
+		}
+	})
+
+	t.Run("with no opening entry", func(t *testing.T) {
+		f, doc := planFake(t)
+		f.rows["books_journal_entries"] = f.rows["books_journal_entries"][1:]
+		f.rows["books_journal_lines"] = []map[string]any{
+			{"id": "lineopen0000001", "entry": "entryopen000001", "position": 0, "account": "acctchecking001", "debit": 70000, "credit": 0},
+		}
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		requireEmptyArray(t, snapshotOf(t, f), "opening_balance_lines")
 	})
 }
 
