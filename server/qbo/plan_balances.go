@@ -304,6 +304,12 @@ func readBalanceRow(r *run, s sheet, b *balanceRow, byAccount firstRows) {
 		fail(msgCreditAmount)
 		return
 	}
+	// Before the inactive rule: a second row of an inactive account is a
+	// duplicate, or a history run would derive each row on its own.
+	if first, twice := byAccount.earlier(account.id, b.row.Number); twice {
+		fail(fmt.Sprintf(msgSameNameF, first))
+		return
+	}
 	// Spec 4.1.6: a row of an account that is inactive in Books gives no
 	// line when its amount is blank or 0.
 	if account.inactive {
@@ -313,10 +319,6 @@ func readBalanceRow(r *run, s sheet, b *balanceRow, byAccount firstRows) {
 		}
 		b.inactiveAmount, b.hasInactive = debit-credit, true
 		fail(fmt.Sprintf(msgInactiveF, b.name))
-		return
-	}
-	if first, twice := byAccount.earlier(account.id, b.row.Number); twice {
-		fail(fmt.Sprintf(msgSameNameF, first))
 		return
 	}
 	if debitText == "" && creditText == "" {

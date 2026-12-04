@@ -1202,6 +1202,16 @@ func TestPlanBalances_PostRules(t *testing.T) {
 			t.Error("a line for the inactive account, want none")
 		}
 	})
+	t.Run("a second row of an inactive account", func(t *testing.T) {
+		resp := testPlan(t, testBalanceSnapshot(), testBalancesFile(t, "Nov 29, 2026",
+			[3]string{"QBO case Checking", "100.00", ""},
+			[3]string{"QBO case Old", "5.00", ""},
+			[3]string{"QBO case Old", "3.00", ""},
+		))
+		k := testKind(t, resp, "balances")
+		testStatus(t, k, 7, api.StatusError, "QBO case Old is inactive in Books.")
+		testStatus(t, k, 8, api.StatusError, fmt.Sprintf(msgSameNameF, 7))
+	})
 	t.Run("1,001 lines", func(t *testing.T) {
 		snap, file := testManyBanks(t, 1000)
 		resp := testPlan(t, snap, file)

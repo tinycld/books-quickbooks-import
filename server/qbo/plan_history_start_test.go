@@ -816,6 +816,20 @@ func TestHistoryOpening_InactiveAccount(t *testing.T) {
 	testStatus(t, testKind(t, resp, api.KindBalances), 7, api.StatusSkipped, reasonNoBalance)
 }
 
+// A second row of one inactive account is a duplicate, not a row derived on
+// its own: the period would otherwise be taken off twice.
+func TestHistoryOpening_InactiveSecondRow(t *testing.T) {
+	const old = "snapold00000001"
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
+	testProbe(t, func(r *run) { r.openingLess[old] = 20000 })
+	resp := testPlanOpening(t, testOpeningSnapshot(), journal, testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Checking", "1,000.00", ""},
+		[3]string{"QBO case Old", "200.00", ""},
+		[3]string{"QBO case Old", "100.00", ""},
+	))
+	testStatus(t, testKind(t, resp, api.KindBalances), 8, api.StatusError, fmt.Sprintf(msgSameNameF, 7))
+}
+
 // A file row of an inactive account with a Trial Balance amount is decided by
 // its derived line, as a row 0 is: a line of 0 is Skipped with the
 // derivation, any other line is the Error.
