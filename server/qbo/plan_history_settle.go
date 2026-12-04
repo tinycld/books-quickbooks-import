@@ -54,7 +54,10 @@ func matchHistorySettles(r *run) *historySettle {
 			h.addStored(e, books)
 			continue
 		}
-		if len(e.Out) == 0 || (e.status != "" && e.status != api.StatusError) {
+		// A party entry after the opening entry is no target: the opening
+		// entry in Books is already less the payments of the period, so they
+		// come in and stay unsettled.
+		if len(e.Out) == 0 || e.afterOpening || (e.status != "" && e.status != api.StatusError) {
 			continue
 		}
 		for i := range e.Out {
@@ -89,7 +92,7 @@ func matchHistorySettles(r *run) *historySettle {
 func (h *historySettle) holdForParties(r *run) {
 	failed := map[string]*partyOpening{}
 	for _, p := range r.partyOpenings {
-		if e := p.entry; e != nil && e.status == api.StatusError && !e.held && len(e.Out) == 0 {
+		if e := p.entry; e != nil && e.status == api.StatusError && !e.held && !e.afterOpening && len(e.Out) == 0 {
 			failed[p.side.accountType+"/"+p.partyID] = p
 		}
 	}

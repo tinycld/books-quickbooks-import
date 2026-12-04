@@ -829,20 +829,25 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 			t.Errorf("(5) row %d: %q, want an Error", row, got)
 		}
 	}
-	// The second run, with the row corrected: the entry comes in with both
-	// clearing lines. The bill is Skipped `already exists` and still counts.
+	// The second run, with the row corrected: the first run wrote the opening
+	// balance entry with A's balance in Accounts receivable, so A's entry is
+	// the Error of spec 10.4 and its rows follow it; the income and expenses
+	// entry stays held. The bill is Skipped `already exists`.
 	fixed := bad
 	fixed[7] = "40.00"
-	billClear = testClearingID(t, first, api.ClearingBillsName)
 	second := planAfter(first, fixed)
-	invClear = testClearingID(t, second, api.ClearingInvoicesName)
-	if got, want := testIncomeNets(t, second), map[string]int64{"snapsales000001": -60000, invClear: -30000, billClear: 12000, testOBE: 78000}; !reflect.DeepEqual(got, want) {
-		t.Errorf("(5) the second run: income lines %v, want %v", got, want)
+	testWantRow(t, second, rowPartyOpening+" · A", api.StatusError, msgPartyAfterOpening)
+	if _, ok := testPartyEntries(t, second)["ar-"+testPartyA]; ok {
+		t.Error("(5) the second run: the entry of A is written")
 	}
-	wantRowsZero("(5) the second run", second, api.StatusReady, "")
-	if a := testPartyEntries(t, second)["ar-"+testPartyA]; len(a.lines) != 4 {
-		t.Errorf("(5) the second run: the entry of A %v, want 3 clearing lines and the equity line", a.lines)
+	k = testKind(t, second, api.KindOpenInvoices)
+	for _, row := range []int{6, 7, 8} {
+		testStatus(t, k, row, api.StatusError, fmt.Sprintf(msgStockBlockF, rowPartyOpening+" · A", msgPartyAfterOpening))
 	}
+	if n := testGroupsOf(second, api.KindIncomeExpenses); n != 0 {
+		t.Errorf("(5) the second run: %d groups of the kind income-expenses, want 0", n)
+	}
+	testStatus(t, testKind(t, second, api.KindBalances), 7, api.StatusError, held)
 	testStatus(t, testKind(t, second, api.KindUnpaidBills), 6, api.StatusSkipped, reasonExists)
 
 	// (6) The run after a run that wrote the entry writes nothing again.
@@ -981,5 +986,168 @@ func TestPartyOpening_NoFile(t *testing.T) {
 	resp = testPlanParties(t, testPartySnapshot(), deposit)
 	if got := notes(resp); got != [2]int{0, 0} {
 		t.Errorf("no line and no row: notes %v, want none", got)
+	}
+}
+
+// testOwnOpeningSnapshot is testPartySnapshot with the import's own posted
+// opening balance entry, dated day.
+func testOwnOpeningSnapshot(day string) api.Snapshot {
+	snap := testPartySnapshot()
+	snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "snapopening0001", "posted", memoOpening, day
+	return snap
+}
+
+// testDerivedDetail is the detail of a balance sheet row of the Trial
+// Balance: its amount, the period's, and the opening balance, in cents.
+func testDerivedDetail(amount, period int64) string {
+	return fmt.Sprintf(detailDerivedF, amountText(amount), amountText(period), amountText(amount-period))
+}
+
+func TestPartyOpening_OpeningEntryIsLess(t *testing.T) {
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{"", "02/01/2026", "Journal Entry", "", "A", "", "", "70.00"}, // row 6
+		[8]string{"", "02/01/2026", "Journal Entry", "", "B", "", "", "30.00"}, // row 7
+	)
+	balances := testBalancesFile(t, testOpeningAsOf, [3]string{"QBO case Receivable", "100.00", ""}) // row 6
+	resp := testPlanParties(t, testPartySnapshot(), testEarlyJournal(t), invoices, balances)
+	if n := len(testPartyEntries(t, resp)); n != 2 {
+		t.Fatalf("%d party entries, want those of A and B", n)
+	}
+	if line, ok := testOpeningNetsOn(t, resp, testPartiesDay)[testReceivable]; ok {
+		t.Errorf("the opening balance entry has an Accounts receivable line of %d, want none", line)
+	}
+	row := testRow(t, testKind(t, resp, api.KindBalances), 6)
+	if want := testDerivedDetail(10000, 0); row.Detail != want || row.Status != api.StatusSkipped {
+		t.Errorf("the row of Accounts receivable: %+v, want Skipped with the detail %q", row, want)
+	}
+
+	// A period line of 50.00 credit with no party: the account opens at
+	// 150.00, and the parties hold 100.00 of it.
+	journal := testEarlyJournal(t, testTxn("2", "05/01/2026", "Journal Entry", "", "",
+		[3]string{"QBO case Checking", "50.00", ""}, [3]string{"QBO case Receivable", "", "50.00"}))
+	resp = testPlanParties(t, testPartySnapshot(), journal, invoices, balances)
+	if got := testOpeningNetsOn(t, resp, testPartiesDay)[testReceivable]; got != 5000 {
+		t.Errorf("with a period line: the Accounts receivable line %d, want 5000", got)
+	}
+	row = testRow(t, testKind(t, resp, api.KindBalances), 6)
+	if want := testDerivedDetail(10000, -5000); row.Detail != want {
+		t.Errorf("with a period line: the detail %q, want %q", row.Detail, want)
+	}
+
+	// A vendor: the Accounts payable line is less its 90.00 credit.
+	bills := testUnpaidBills(t, testOpeningAsOf,
+		[9]string{"", "02/01/2026", "Journal Entry", "", "V", "", "", "90.00", "90.00"}) // row 6
+	balances = testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Receivable", "100.00", ""}, [3]string{"QBO case Payable", "", "90.00"})
+	resp = testPlanParties(t, testPartySnapshot(), testEarlyJournal(t), invoices, bills, balances)
+	nets := testOpeningNetsOn(t, resp, testPartiesDay)
+	for _, account := range []string{testReceivable, testPayable} {
+		if line, ok := nets[account]; ok {
+			t.Errorf("with a vendor: a line of %d on %s, want none", line, account)
+		}
+	}
+}
+
+func TestPartyOpening_OpeningLessWithEarlyInvoice(t *testing.T) {
+	var planned *run
+	testProbe(t, func(r *run) { planned = r })
+	balances := testBalancesFile(t, testOpeningAsOf, [3]string{"QBO case Receivable", "350.00", ""})
+	resp := testPlanParties(t, testPartySnapshot(), testEarlyJournal(t), testEarlyInvoices(t), balances)
+	if e := testPartyEntries(t, resp)["ar-"+testPartyA]; len(e.lines) != 3 {
+		t.Fatalf("the entry of A: %v, want two clearing lines and the equity line", e.lines)
+	}
+	if got := planned.openingLess[testReceivable]; got != 35000 {
+		t.Errorf("openingLess of Accounts receivable %d, want 35000", got)
+	}
+	if line, ok := testOpeningNetsOn(t, resp, testPartiesDay)[testReceivable]; ok {
+		t.Errorf("the opening balance entry has an Accounts receivable line of %d, want none", line)
+	}
+}
+
+func TestPartyOpening_ErrorEntryIsNotLess(t *testing.T) {
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{"", "02/01/2026", "Journal Entry", "", "A", "", "", "60.00"}) // row 6
+	journal := testEarlyJournal(t, testPaymentTxn("2", "05/01/2026", "", "A", "40.00"))
+	balances := testBalancesFile(t, testOpeningAsOf, [3]string{"QBO case Receivable", "60.00", ""})
+	tail := "ar-" + testPartyA
+	partyRow := rowPartyOpening + " · A"
+	// A draft of the party entry with the flag open, which the plan's entry
+	// does not have.
+	snap := testPartySnapshot()
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snappartydraft1", Memo: memoPartyOpening + " · A [QB " + tail + " open]", Status: "draft"}}
+	first := testPlanParties(t, snap, journal, invoices, balances)
+	testWantRow(t, first, partyRow, api.StatusError, msgDeleteDraft)
+	if got := testOpeningNetsOn(t, first, testPartiesDay)[testReceivable]; got != 10000 {
+		t.Errorf("the Accounts receivable line %d, want 10000", got)
+	}
+
+	// The user deleted the draft; Books holds the opening balance entry of the
+	// first run and its payment.
+	second := testPlanParties(t, testEarlySnapshotAfter(t, testPartySnapshot(), first), journal, invoices, balances)
+	testWantRow(t, second, partyRow, api.StatusError, msgPartyAfterOpening)
+	if row := testRowNamed(t, testKind(t, second, api.KindHistory), "Payment · A"); row.Status == api.StatusError {
+		t.Errorf("the payment of A: %+v, want no Error", row)
+	}
+	if entries := testPartyEntries(t, second); len(entries) != 0 {
+		t.Errorf("party entries %v, want none", entries)
+	}
+	if n := testGroupsOf(second, api.KindHistory); n != 0 {
+		t.Errorf("%d groups of the kind history, want none", n)
+	}
+}
+
+func TestPartyOpening_AfterOpeningEntry(t *testing.T) {
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{"", "01/15/2026", "Invoice", "901", "A", "", "", "300.00"}) // row 6
+	journal := testEarlyJournal(t, testPaymentTxn("2", "05/01/2026", "", "A", "100.00"))
+	partyRow := rowPartyOpening + " · A"
+	tail := "ar-" + testPartyA
+
+	resp := testPlanParties(t, testOwnOpeningSnapshot(testPartiesDay), journal, invoices)
+	testWantRow(t, resp, partyRow, api.StatusError, msgPartyAfterOpening)
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 6, api.StatusError, fmt.Sprintf(msgStockBlockF, partyRow, msgPartyAfterOpening))
+	if got := len(testInvoices(t, resp)); got != 0 {
+		t.Errorf("%d invoices, want none", got)
+	}
+	testWantRow(t, resp, "Payment · A", api.StatusReady, "")
+	payment, ok := testEntriesByID(t, resp)["2"]
+	if !ok || len(payment.lines) != 2 {
+		t.Fatalf("the payment of A: %v", payment)
+	}
+	for _, line := range payment.lines {
+		if line["settles"] != nil {
+			t.Errorf("the payment's line %v settles, want no settles", line)
+		}
+	}
+
+	// Books holds the party entry.
+	snap := testOwnOpeningSnapshot(testPartiesDay)
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snappartyentry1", Number: "N-1", Memo: memoPartyOpening + " · A [QB " + tail + " open]", Status: "posted"}}
+	resp = testPlanParties(t, snap, journal, invoices)
+	testWantRow(t, resp, partyRow, api.StatusSkipped, reasonExists)
+
+	// An opening entry with the import's memo and another date is not the
+	// history's own.
+	resp = testPlanParties(t, testOwnOpeningSnapshot("2026-01-31"), journal, invoices)
+	testWantRow(t, resp, partyRow, api.StatusError, msgHistoryForeignOpening)
+}
+
+func TestPartyOpening_SecondRun(t *testing.T) {
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Receivable", "150.00", ""}, [3]string{"QBO case Checking", "620.00", ""},
+		[3]string{"QBO case Loan", "", "500.00"})
+	files := []File{testDerivedJournal(t), testDerivedInvoices(t), balances}
+	first := testPlanParties(t, testPartySnapshot(), files...)
+	if testGroupsOf(first, api.KindBalances) == 0 {
+		t.Fatal("the first plan writes no opening balance entry")
+	}
+	snap := testEarlySnapshotAfter(t, testPartySnapshot(), first)
+	if snap.OpeningBalanceID == "" {
+		t.Fatal("the snapshot has no opening balance entry")
+	}
+	resp := testPlanParties(t, snap, files...)
+	testWantRow(t, resp, rowPartyOpening+" · A", api.StatusSkipped, reasonExists)
+	if resp.ReadyTotal != 0 || len(resp.Writes) != 0 {
+		t.Errorf("ReadyTotal %d, %d write groups; want 0 and none: %+v", resp.ReadyTotal, len(resp.Writes), resp.Writes)
 	}
 }

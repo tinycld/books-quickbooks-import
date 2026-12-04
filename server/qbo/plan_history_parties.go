@@ -21,6 +21,9 @@ const (
 	// msgNoSideAccountF is the Error of a party entry when the run has no
 	// account of the side's type. The spec gives no text: it is the plan's.
 	msgNoSideAccountF = "No %s account."
+	// msgPartyAfterOpening is the Error of a party entry that Books does not
+	// hold while it holds the history's own opening balance entry.
+	msgPartyAfterOpening = "Books has opening balances already, and they hold this balance in the total of the account. To bring it for each customer and vendor, void the opening balance entry in Books, then import again."
 )
 
 // partyOpening is the open balance at the history start of one party.
@@ -179,6 +182,7 @@ func (r *run) addPartyEntry(p *partyOpening) {
 		Block: historyBlock{ID: side.tailPrefix + p.partyID, Day: r.openingDay},
 		order: len(r.history),
 		memo:  memoPartyOpening + " · " + p.name, rowName: rowPartyOpening + " · " + p.name,
+		party: true,
 	}
 	p.entry = e
 	r.history = append(r.history, e)
@@ -240,6 +244,31 @@ func (r *run) addPartyEntry(p *partyOpening) {
 	}
 	e.Lines = lines
 	e.Out = append([]historyEntryLine{}, e.Lines...)
+}
+
+// partyOpeningLess adds the opening of each party entry that Books gets or
+// holds to openingLess of its account (spec 10.2.4): the history's opening
+// balance entry brings only the rest of the account. It counts the whole
+// opening, also the part that the documents before the history start bring.
+// A party entry that is an Error gives nothing: its balance stays in the
+// account's line. It runs once every status is final, before
+// planHistoryOpening.
+func partyOpeningLess(r *run) {
+	for _, p := range r.partyOpenings {
+		if p.entry == nil || !p.entry.inBooks() || p.opening == 0 {
+			continue
+		}
+		account := p.account
+		if account.id == "" {
+			// The party line is 0: the documents post to the side's account.
+			var ok bool
+			if account, ok = r.sideAccount(p.side); !ok {
+				continue
+			}
+		}
+		line := p.side.signedLine(account, p.opening)
+		r.openingLess[account.id] += line.Debit - line.Credit
+	}
 }
 
 // signedLine is a line on the account of amount on the side's own sign: a

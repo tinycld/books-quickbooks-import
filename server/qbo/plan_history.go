@@ -83,6 +83,10 @@ type historyEntry struct {
 	// historyMemo; rowName, when set, is its name in the review and in the
 	// writes. A party entry (spec 10.4) has both: it is no Journal block.
 	memo, rowName string
+	// party is true for a party entry. afterOpening is true for a party entry
+	// with the Error msgPartyAfterOpening: it is no settle target, and its
+	// Error does not spread to a payment (spec 10.4).
+	party, afterOpening bool
 }
 
 // name is the name of the entry's transaction in the review.
@@ -219,6 +223,7 @@ func planFullHistory(r *run) {
 	r.emitSetup()
 	open.emitProduct(r)
 	r.emitDocs()
+	partyOpeningLess(r)
 	planHistoryOpening(r)
 }
 
@@ -369,6 +374,14 @@ func settleHistory(r *run) {
 		// history's own entry holds only the balances before the period.
 		case r.foreignOpening():
 			e.fail(msgHistoryForeignOpening)
+		// Spec 10.4: the opening balance entry is written after the party
+		// entries and is less only those that Books got (partyOpeningLess).
+		// In Books without the party's entry, it holds the party's balance in
+		// the account's total: the entry, or its documents, would count it
+		// two times.
+		case e.party && !exists && r.isOwnOpening(r.openingDay):
+			e.fail(msgPartyAfterOpening)
+			e.afterOpening = true
 		case exists:
 			e.draft = ref.ID
 		}
