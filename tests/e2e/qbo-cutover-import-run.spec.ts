@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
-import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import { authStorageKey, login, navigateToPackage } from '@tinycld/core/e2e-helpers'
 import {
     chooseFiles,
     continueToReview,
@@ -12,17 +12,21 @@ import {
     pickReportParty,
     reportCsvRecords,
     toReview,
+    voidOpeningBalanceEntry,
 } from './qbo-helpers'
 
 // The Import step. Two tests store records, and their order in this file is a rule.
 // First "imports a full history, and a second run imports nothing" stores the hand-built
 // set case-history-*.csv (every name starts with "QBO hist"). The two tests after it,
 // "a paid QuickBooks invoice ..." and "a paid QuickBooks bill ...", read what it stored
-// in the Books reports, so they stay right after it. Then "imports the
+// in the Books reports, so they stay right after it. Then "a second import while the
+// opening lines differ ..." stores case-guard-*.csv (every name starts with "QBO guard")
+// with the history's own opening balance entry, and voids that entry through the Books
+// screens at its end. Then "imports the
 // QuickBooks files, and a second run imports nothing" stores the real QuickBooks files
 // and a permanent opening balance entry. With an opening balance entry in Books every
-// history transaction is an Error, so the full history must be first; Playwright runs
-// the tests of one file in their order. This spec runs only with this package's specs,
+// history transaction is an Error, so the full history and the guard test must be
+// first; Playwright runs the tests of one file in their order. This spec runs only with this package's specs,
 // never in one run with Books specs. The refusal tests use case-stop-accounts.csv and
 // fake the batch answer, so its rows are never stored. The lost-answer-after-commit
 // test stores the two rows of case-lost-accounts.csv; no other test uses that file.
@@ -190,6 +194,68 @@ async function historyToReview(page: Page): Promise<void> {
     await continueToReview(page)
 }
 
+// The hand-built set of the guard (tests/fixtures/qbo-cases/case-guard-*.csv). Sums,
+// measured with LC_ALL=C awk over the data rows, in cents:
+// - case-guard-trial-balance.csv: debits 70000, credits 70000 (Checking 70000 Dr, Loan
+//   40000 Cr, Owner Equity 30000 Cr).
+// - case-guard-journal.csv: debits 40000, credits 40000; Checking nets 0 (the owner's
+//   deposit of 200.00 on 11/02, the loan payment of 200.00 on 11/10).
+// - case-guard-journal-added.csv: debits 50000, credits 50000; Checking nets 10000 (the
+//   same two, and a deposit of 100.00 to Checking from Sales on 11/05).
+// So run 1 opens Checking at 700.00 debit, and run 2's files give 600.00: the guard.
+const GUARD_FILES = [
+    'case-guard-accounts.csv',
+    'case-guard-trial-balance.csv',
+    'case-guard-journal.csv',
+]
+const GUARD_FILES_ADDED = [
+    'case-guard-accounts.csv',
+    'case-guard-trial-balance.csv',
+    'case-guard-journal-added.csv',
+]
+const GUARD_BALANCE_ROWS = ['QBO guard Checking', 'QBO guard Loan', 'QBO guard Owner Equity']
+const GUARD_CHECKING_OPENING = 'opening balance 700.00 debit.'
+const GUARD_DEPOSIT = 'Deposit 9311'
+const GUARD_PAYMENT = 'Check 9312'
+const GUARD_ADDED = 'Deposit 9313'
+const GUARD_KIND_IDS = ['accounts', 'balances', 'history']
+const OPENING_LINES_DIFFER =
+    'The opening balances in Books do not agree with the files. Void the opening balance entry in Books, then import again.'
+
+// The Files step with "Include history" on, the guard files and the Starting date, then
+// the Review step.
+async function guardToReview(page: Page, names: string[]): Promise<void> {
+    const toggle = page.getByTestId('qbo-include-history')
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await chooseFiles(page, names)
+    await expectFilesRead(page, names)
+    await expect(page.getByTestId('qbo-kind-history')).not.toContainText('No file')
+    await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+    await continueToReview(page)
+}
+
+// A read-only count of Books journal entries (CLAUDE.md allows a REST read for an
+// assertion, never a write).
+async function entryCount(page: Page, filter: string): Promise<number> {
+    const key = await authStorageKey(page)
+    const token = await page.evaluate(
+        k => (JSON.parse(localStorage.getItem(k) ?? '{}') as { token?: string }).token ?? '',
+        key
+    )
+    const response = await page.request.get('/api/collections/books_journal_entries/records', {
+        params: { filter, perPage: '1' },
+        headers: { Authorization: token },
+    })
+    expect(response.ok(), `read books_journal_entries where ${filter}`).toBe(true)
+    return ((await response.json()) as { totalItems: number }).totalItems
+}
+
+const LIVE_OPENING_ENTRIES = 'origin = "opening_balance" && status != "void"'
+// historyMemoStarter (server/qbo/plan_history.go): every entry of a history import.
+const LIVE_IMPORT_ENTRIES = 'memo ~ "QuickBooks%" && status != "void"'
+
 test.describe('qbo-full-history: run', () => {
     test('imports a full history, and a second run imports nothing', async ({ page }) => {
         await openImport(page)
@@ -284,6 +350,68 @@ test.describe('qbo-full-history: run', () => {
         await openBooksReport(page, 'A/P Aging')
         await pickReportParty(page, 'vendors', 'QBO hist Vendor')
         await expectOnlyTheBooksDocument(page, 'A/P Aging', 'QBO hist Vendor', /^Bill \S+$/, 8000)
+    })
+
+    // Desktop size only: the guard is a server rule, and the phone Review draws the same
+    // rows as cards with the code the other review specs run.
+    test('a second import while the opening lines differ holds back the new transactions and writes nothing', async ({
+        page,
+    }) => {
+        // Run 1 writes the history's own opening balance entry and the two transactions.
+        await openImport(page)
+        await guardToReview(page, GUARD_FILES)
+        await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText('4 ready')
+        await expect(page.getByTestId('qbo-review-tab-history')).toContainText('2 ready')
+        for (const kind of GUARD_KIND_IDS) {
+            await expect(page.getByTestId(`qbo-review-tab-${kind}`), kind).toContainText('0 error')
+        }
+        await page.getByTestId('qbo-review-tab-balances').click()
+        for (const name of GUARD_BALANCE_ROWS) {
+            await expect(reviewRow(page, name), name).toContainText('Ready')
+        }
+        await expect(reviewRow(page, 'QBO guard Checking')).toContainText(GUARD_CHECKING_OPENING)
+        await page.getByTestId('qbo-import-run').click()
+        await expect(page.getByText('The import is finished', { exact: true })).toBeVisible()
+        expect(await importedCount(page, 'history')).toBe(2)
+
+        const openingCount = await entryCount(page, LIVE_OPENING_ENTRIES)
+        expect(openingCount).toBe(1)
+        const importCount1 = await entryCount(page, LIVE_IMPORT_ENTRIES)
+
+        // Run 2: the Journal adds a transaction in the period, so the opening lines the
+        // files give differ from the entry in Books.
+        await page.getByTestId('qbo-import-more').click()
+        await guardToReview(page, GUARD_FILES_ADDED)
+        for (const kind of GUARD_KIND_IDS) {
+            await expect(page.getByTestId(`qbo-review-tab-${kind}`), kind).toContainText('0 ready')
+        }
+        await expect(page.getByTestId('qbo-import-run')).toBeDisabled()
+
+        await page.getByTestId('qbo-review-tab-balances').click()
+        await expect(reviewRows(page)).toHaveCount(GUARD_BALANCE_ROWS.length)
+        for (const name of GUARD_BALANCE_ROWS) {
+            const row = reviewRow(page, name)
+            await expect(row, name).toContainText('Error')
+            await expect(row, name).toContainText(OPENING_LINES_DIFFER)
+        }
+
+        await page.getByTestId('qbo-review-tab-history').click()
+        const added = reviewRow(page, GUARD_ADDED)
+        await expect(added).toContainText('Error')
+        await expect(added).toContainText(OPENING_LINES_DIFFER)
+        for (const name of [GUARD_DEPOSIT, GUARD_PAYMENT]) {
+            const row = reviewRow(page, name)
+            await expect(row, name).toContainText('Skipped')
+            await expect(row, name).toContainText('already exists')
+        }
+
+        // Books is unchanged.
+        expect(await entryCount(page, LIVE_OPENING_ENTRIES)).toBe(openingCount)
+        expect(await entryCount(page, LIVE_IMPORT_ENTRIES)).toBe(importCount1)
+
+        // The later cutover test needs no opening balance entry in Books.
+        await voidOpeningBalanceEntry(page)
+        expect(await entryCount(page, LIVE_OPENING_ENTRIES)).toBe(0)
     })
 })
 

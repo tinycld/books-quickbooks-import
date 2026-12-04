@@ -97,6 +97,27 @@ func TestDetect_TransactionListIsNotAging(t *testing.T) {
 	requireKind(t, testRealTxnList, got, "")
 }
 
+// The hand-built files of the guard e2e test (qbo-cutover-import-run.spec.ts,
+// "a second import while the opening lines differ ..."): the screen gives a
+// file no kind, so the server must know each one by its headings.
+func TestDetect_GuardCaseFiles(t *testing.T) {
+	for _, c := range []struct{ name, kind string }{
+		{"case-guard-accounts.csv", api.KindAccounts},
+		{"case-guard-trial-balance.csv", api.KindBalances},
+		{"case-guard-journal.csv", api.KindHistory},
+		{"case-guard-journal-added.csv", api.KindHistory},
+	} {
+		got := Inspect(c.name, fileBytes(t, testCasesDir, c.name), "")
+		requireKind(t, c.name, got, c.kind)
+		if got.Refused || got.Problem != "" {
+			t.Errorf("%s: Refused = %v, Problem = %q; want a recognised file", c.name, got.Refused, got.Problem)
+		}
+		if got.Source != api.SourceOnline {
+			t.Errorf("%s: Source = %q, want %q", c.name, got.Source, api.SourceOnline)
+		}
+	}
+}
+
 // The A/R and A/P Aging Detail reports of QuickBooks Online: each is its own
 // side, and the name column is the party.
 func TestDetect_AgingReports(t *testing.T) {

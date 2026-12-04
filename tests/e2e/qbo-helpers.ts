@@ -171,6 +171,30 @@ export async function openBooksReport(page: Page, title: string): Promise<void> 
     ).toBeVisible()
 }
 
+// Voids the posted opening balance entry through the Books screens, at desktop width:
+// Chart of Accounts, its Opening balances link, "View journal entry", then the steps of
+// the desktop branch of Books' voidPostedEntry (books/tests/e2e/books-report-helpers.ts),
+// written here from the Books test ids because this package's specs never import a Books
+// test file.
+export async function voidOpeningBalanceEntry(page: Page): Promise<void> {
+    await navigateToPackage(page, 'books')
+    await page.getByTestId('books-nav-accounts').filter({ visible: true }).click()
+    await page.getByTestId('account-opening-balances-link').filter({ visible: true }).click()
+    await expect(page.getByTestId('opening-balances-screen')).toBeVisible()
+    await page.getByTestId('opening-view-entry').click()
+    await expect(page.getByTestId('entry-badge')).toHaveText('Posted')
+    await page
+        .getByTestId('entry-actions')
+        .getByRole('button', { name: 'Void', exact: true })
+        .click()
+    const dialog = page.getByTestId('void-dialog')
+    await expect(dialog).toBeVisible()
+    await page.getByTestId('void-confirm').click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByTestId('entry-badge')).toHaveText('Void')
+    await expect(page.getByTestId('entry-link-reversed-by')).toBeVisible()
+}
+
 // The cents of a money cell ("1,000.00", "-250.00", "(250.00)"); a blank cell is 0.
 export function csvCents(text: string | undefined): number {
     const value = (text ?? '').trim()

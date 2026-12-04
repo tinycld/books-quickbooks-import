@@ -1,0 +1,18 @@
+QBO case Guard Company,,,,,,,,
+Journal,,,,,,,,
+All Dates,,,,,,,,
+
+,Transaction date,Transaction type,Num,Name,Description,Account Name,Debit,Credit
+9301,,,,,,,,
+,11/02/2026,Deposit,9311,,QBO guard owner deposit,QBO guard Checking,200.00,
+,11/02/2026,Deposit,9311,,,QBO guard Owner Equity,,200.00
+Total for 9301,,,,,,,$200.00,$200.00
+9303,,,,,,,,
+,11/05/2026,Deposit,9313,,QBO guard added sale,QBO guard Checking,100.00,
+,11/05/2026,Deposit,9313,,,QBO guard Sales,,100.00
+Total for 9303,,,,,,,$100.00,$100.00
+9302,,,,,,,,
+,11/10/2026,Check,9312,,QBO guard loan payment,QBO guard Loan,200.00,
+,11/10/2026,Check,9312,,,QBO guard Checking,,200.00
+Total for 9302,,,,,,,$200.00,$200.00
+TOTAL,,,,,,,$500.00,$500.00
