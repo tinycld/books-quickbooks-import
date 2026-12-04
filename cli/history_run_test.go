@@ -254,8 +254,8 @@ var fullHistoryFiles = []struct{ kind, name string }{
 	{"purchase-orders", "testdrive-open-po.xlsx"},
 	{api.KindHistory, "testdrive-journal.csv"},
 	{api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"},
-	{api.KindOpenInvoices, "testdrive-open-invoices.csv"},
-	{api.KindUnpaidBills, "testdrive-unpaid-bills.csv"},
+	{api.KindOpenInvoices, "testdrive-ar-aging-detail.csv"},
+	{api.KindUnpaidBills, "testdrive-ap-aging-detail.csv"},
 }
 
 // fullHistoryFake answers the plan of the real set (the golden of the
@@ -276,9 +276,9 @@ func fullHistoryFake(t *testing.T) (*fakeQBO, map[string]any, api.PlanResponse) 
 	files := map[string]string{}
 	for _, file := range fullHistoryFiles {
 		f.knowsKind(file.name, file.kind)
-		files[file.kind] = filepath.Join("..", "tests", "fixtures", "qbo", file.name)
+		files[file.kind] = filepath.Join("..", "tests", "fixtures", "qbo-r2", file.name)
 	}
-	return f, map[string]any{"date": "2026-11-29", "files": files, "history": true}, plan
+	return f, map[string]any{"date": "2026-12-02", "files": files, "history": true}, plan
 }
 
 // The run of a full history writes each group of the planner's plan as one
