@@ -1166,6 +1166,50 @@ func TestHistoryOpening_ExpenseBeforeFiscalStart(t *testing.T) {
 	}
 }
 
+// An invoice before the history start dated before FY1 is income of an
+// earlier year in Books, which its balance sheet adds to Retained earnings;
+// the Trial Balance's Retained earnings holds it too. So the opening line of
+// Retained earnings is less by it (spec 10.4.4), in each fiscal case.
+func TestHistoryOpening_EarlyInvoiceLessRetained(t *testing.T) {
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Checking", "300.00", ""}, // row 6: opening 0
+		testRetainedRow, // row 7
+		[3]string{"QBO case Sales", "", "900.00"},      // row 8
+		[3]string{"QBO case Receivable", "350.00", ""}, // row 9: the A/R Aging Detail's sum
+	)
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{"", "12/15/2025", "Invoice", "901", "A", "", "", "300.00"}, // row 6: before 2026-01-01
+		[8]string{"", "02/01/2026", "Invoice", "902", "A", "", "", "50.00"},  // row 7
+	)
+	snap := testFiscalSnapshot()
+	snap.Customers = append(snap.Customers, api.SnapshotCustomer{ID: testPartyA, DisplayName: "A"})
+	const derived = "Trial Balance 2,000.00 credit, less the period's 0.00: opening balance 2,000.00 credit."
+	for _, c := range []struct {
+		label  string
+		month  int
+		lines  map[string]int64
+		detail string
+	}{
+		// Case b, FY1 2026-01-01: invoice 901 only.
+		{"case b", 1, map[string]int64{testRetained: -170000, testOBE: 170000},
+			derived + " Less 300.00, the income of the invoices and bills dated before 2026-01-01, which the import brings."},
+		// Case c, FY1 2026-07-01: both invoices, and N of the deposit.
+		{"case c", 7, map[string]int64{testRetained: -135000, testOBE: 135000},
+			derived + " Less 300.00, the income of the period before 2026-07-01, which the history brings. Less 350.00, the income of the invoices and bills dated before 2026-07-01, which the import brings."},
+	} {
+		resp := testPlanFiscal(t, "2026-03-01", c.month, true, snap, journal, balances, invoices)
+		if got := testOpeningNetsOn(t, resp, "2026-02-28"); !reflect.DeepEqual(got, c.lines) {
+			t.Errorf("%s: opening lines %v, want %v", c.label, got, c.lines)
+		}
+		k := testKind(t, resp, api.KindBalances)
+		testStatus(t, k, 7, api.StatusReady, "")
+		if got := testRow(t, k, 7).Detail; got != c.detail {
+			t.Errorf("%s: row 7 detail %q, want %q", c.label, got, c.detail)
+		}
+	}
+}
+
 // A Retained earnings row that is an Error for a reason of its own blocks the
 // entry itself: the plan does not say that the Trial Balance has no such
 // account.

@@ -435,24 +435,56 @@ func TestDesktopHistory_UsesMakeHiddenRecordsActive(t *testing.T) {
 		testHiddenUse(t, resp, c.kind, c.row, c.used)
 	}
 
-	// Use 1b: a transaction of the period that is not read still names its
-	// customer; before the history start it is no use.
+	// Use 1b: a transaction of the period that is not read still names the
+	// customer of its Accounts receivable line; before the history start it is
+	// no use. A name on a line whose account is not found, or on a line of
+	// another account (Sales), is no use: readHistoryEntry would put no party
+	// on such a line.
 	text := string(fileBytes(t, testDesktopCasesDir, testDHListsFile))
-	lists := strings.Replace(text, "!VEND\t", "CUST\tLate Co\t7\tY\n!VEND\t", 1)
+	lists := strings.Replace(text, "!VEND\t", "CUST\tLate Co\t7\tY\nCUST\tLost Co\t8\tY\nCUST\tSide Co\t9\tY\nCUST\tDoc Co\t10\tY\nCUST\tAfter Co\t11\tY\n!VEND\t", 1)
 	lists = strings.Replace(lists, "!INVITEM\t", "VEND\tIdle Vend\t5\tY\n!INVITEM\t", 1)
+	// Use 3: Doc Co's only use is its invoice row, dated on or before the
+	// Starting date; After Co's row is dated after it. The transaction that is
+	// not read stops the party entries (spec 10.2.8), so use 2 marks neither.
+	invoices := testFile(t, api.KindOpenInvoices, testDHInvoices, testCSV(t,
+		[]string{"", "Type", "Date", "Num", "P. O. #", "Name", "Terms", "Due Date", "Class", "Aging", "Open Balance"},
+		[]string{"", "Invoice", "07/02/2026", "77", "", "Doc Co", "", "", "", "", "10.00"},
+		[]string{"", "Invoice", "12/05/2026", "78", "", "After Co", "", "", "", "", "15.00"},
+		[]string{"TOTAL", "", "", "", "", "", "", "", "", "", "25.00"},
+	), nil)
 	late := func(date string) api.PlanResponse {
 		return testPlanDH(t, api.Snapshot{}, testListsFile(testDHListsFile, []byte(lists)), testDesktopJournal(t, [][9]string{
 			{"9", "Invoice", date, "9", "Late Co", "", "1200 · Accounts Receivable", "25.00", ""},
-			{"", "", "", "", "Late Co", "", "9999 · Nowhere", "", "25.00"},
-		}))
+			{"", "", "", "", "Lost Co", "", "9999 · Nowhere", "", "10.00"},
+			{"", "", "", "", "Side Co", "", "4000 · Sales", "", "10.00"},
+			{"", "", "", "", "Idle Vend", "", "4000 · Sales", "", "5.00"},
+		}), invoices)
 	}
 	resp = late("07/01/2026")
 	testStatus(t, testKind(t, resp, api.KindHistory), 2, api.StatusError, fmt.Sprintf(msgNoAccountF, "9999 · Nowhere"))
-	testHiddenUse(t, resp, api.KindCustomers, testCreateRow(t, resp, api.KindCustomers, "Late Co"), true)
-	testHiddenUse(t, resp, api.KindVendors, testCreateRow(t, resp, api.KindVendors, "Idle Vend"), false)
+	for _, c := range []struct {
+		kind, name string
+		used       bool
+	}{
+		{api.KindCustomers, "Late Co", true},
+		{api.KindCustomers, "Lost Co", false},
+		{api.KindCustomers, "Side Co", false},
+		{api.KindVendors, "Idle Vend", false},
+		{api.KindCustomers, "Doc Co", true},
+		{api.KindCustomers, "After Co", false},
+	} {
+		testHiddenUse(t, resp, c.kind, testCreateRow(t, resp, c.kind, c.name), c.used)
+	}
 	resp = late("01/10/2026")
 	testStatus(t, testKind(t, resp, api.KindHistory), 2, api.StatusSkipped, reasonBeforeStart)
 	testHiddenUse(t, resp, api.KindCustomers, testCreateRow(t, resp, api.KindCustomers, "Late Co"), false)
+	// Use 1b with no date that is read: the transaction may be one of the
+	// period.
+	resp = late("13/45/2026")
+	if row := testRow(t, testKind(t, resp, api.KindHistory), 2); row.Status != api.StatusError {
+		t.Errorf("the transaction with no date read: %q %q, want an Error", row.Status, row.Reason)
+	}
+	testHiddenUse(t, resp, api.KindCustomers, testCreateRow(t, resp, api.KindCustomers, "Late Co"), true)
 
 	// Use 2: with no Trial Balance there is no opening balance entry, and the
 	// party entries post to Opening Balance Equity. The run has no stock
@@ -586,7 +618,92 @@ func TestDesktopHistory_CaseGolden(t *testing.T) {
 	if len(resp.JournalGaps) != 0 {
 		t.Errorf("journal gaps %v, want none", resp.JournalGaps)
 	}
+	// Books' equity after the run agrees with the Trial Balance's
+	// (case-dh-trial-balance.csv lines 8 and 9): the early invoice's income
+	// is in Books' Retained earnings once, as in QuickBooks.
+	retained, obe := testBooksEquity(t, resp, "2026-01-01")
+	if retained != 12000 || obe != 12500 {
+		t.Errorf("Books' Retained earnings %d, Opening Balance Equity %d (credit, cents); want 12000 and 12500", retained, obe)
+	}
 	testGolden(t, "desktop-history-case.plan.json", resp)
+}
+
+// testBooksEquity is Retained earnings and Opening Balance Equity, credit
+// less debit in cents, as Books' balance sheet shows them on a day from fy1
+// on once the plan's writes are posted (books/server/report_balance_sheet.go
+// balanceSheetSpec): Retained earnings is the lines on its account plus the
+// income and expenses dated before fy1; Opening Balance Equity holds the
+// items' opening stock too (books/server/product_opening_stock.go).
+func testBooksEquity(t *testing.T, resp api.PlanResponse, fy1 string) (retained, obe int64) {
+	t.Helper()
+	var creates []map[string]any
+	collections := []string{}
+	accounts, products, dates, offsets := map[string]map[string]any{}, map[string]map[string]any{}, map[string]string{}, map[string]string{}
+	for _, g := range resp.Writes {
+		for _, w := range g.Writes {
+			if w.Op != api.OpCreate {
+				continue
+			}
+			b := testBody(t, w)
+			creates, collections = append(creates, b), append(collections, w.Collection)
+			switch w.Collection {
+			case "books_accounts":
+				accounts[w.ID] = b
+			case "books_products":
+				products[w.ID] = b
+			case "books_journal_entries", "books_invoices", "books_bills", "books_inventory_adjustments":
+				dates[w.ID] = testText(b["date"])
+				offsets[w.ID] = testText(b["account"])
+			}
+		}
+	}
+	post := func(account, date string, credit int64) {
+		a, ok := accounts[account]
+		if !ok {
+			t.Fatalf("a line on the account %q, which the plan does not create", account)
+		}
+		switch {
+		case a["detail_type"] == detailRetainedEarnings:
+			retained += credit
+		case a["detail_type"] == "opening_balance_equity":
+			obe += credit
+		case !balanceSheetTypes[testText(a["type"])] && date < fy1:
+			retained += credit
+		}
+	}
+	amount := func(b map[string]any) int64 {
+		if _, has := b["amount"]; has {
+			return testCents(t, b, "amount")
+		}
+		quantity, _ := b["quantity"].(float64)
+		return int64(float64(testCents(t, b, "rate")) * quantity)
+	}
+	lineAccount := func(b map[string]any, productField string) string {
+		if account := testText(b["account"]); account != "" {
+			return account
+		}
+		p := products[testText(b["product"])]
+		if productField == "expense_account" && p["type"] == "inventory" {
+			return testText(p["asset_account"])
+		}
+		return testText(p[productField])
+	}
+	for i, b := range creates {
+		switch collections[i] {
+		case "books_journal_lines":
+			post(testText(b["account"]), dates[testText(b["entry"])], -testNet(t, b))
+		case "books_invoice_lines":
+			post(lineAccount(b, "income_account"), dates[testText(b["invoice"])], amount(b))
+		case "books_bill_lines":
+			post(lineAccount(b, "expense_account"), dates[testText(b["bill"])], -amount(b))
+		case "books_inventory_adjustment_lines":
+			adjustment := testText(b["adjustment"])
+			post(offsets[adjustment], dates[adjustment], testCents(t, b, "value"))
+		case "books_products":
+			obe += testCents(t, b, "opening_value")
+		}
+	}
+	return retained, obe
 }
 
 // testInactiveFrom marks inactive each record of the snapshot whose create

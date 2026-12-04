@@ -25,6 +25,10 @@ const (
 	// FY1. The spec gives no text for the note: it is the plan's.
 	detailRetainedF = "Less %s, the income of the period before %s, which the history brings."
 	noteNoRetainedF = "No Retained earnings account in the Trial Balance: %s, the income of the period before %s, stays in Opening Balance Equity."
+	// detailRetainedEarlyF gives earlyIncome and FY1 on the Retained earnings
+	// row (controller ruling, Task 22 fix round 1). The spec gives no text:
+	// it is the plan's.
+	detailRetainedEarlyF = "Less %s, the income of the invoices and bills dated before %s, which the import brings."
 	// detailEarlyDocsF is the detail of a clearing line of spec 10.4.4 in
 	// the income and expenses entry: the count of the documents and FY1.
 	detailEarlyDocsF = "%d invoices and bills dated before %s, the first day of the fiscal year."
@@ -254,12 +258,10 @@ func (r *run) fiscalCase() int {
 func (r *run) deriveOpening(rows []*balanceRow, fiscal int) []*balanceRow {
 	sums := r.periodSums()
 	// In case c the history brings income before FY1 that QuickBooks holds in
-	// Retained earnings: that account's opening is less by it.
+	// Retained earnings, and in each case the documents before the history
+	// start dated before FY1 do: that account's opening is less by both.
 	fy1 := r.fiscalYearOne()
-	var before int64
-	if fiscal == incomeBeforeFiscalStart {
-		before = r.incomeBefore(fy1)
-	}
+	before, early := r.retainedLess(fiscal)
 	// retained is true once a Retained earnings row has N; retainedInFile is
 	// true when the file lists the account at all, an Error row too, whose
 	// Error blocks the entry.
@@ -284,13 +286,17 @@ func (r *run) deriveOpening(rows []*balanceRow, fiscal int) []*balanceRow {
 			r.deriveIncome(b, sums[b.account.id], fiscal)
 			continue
 		}
-		var n int64
-		if isRetained && !retained {
-			retained, n = true, before
+		if !isRetained || retained {
+			r.deriveRow(b, sums[b.account.id], 0)
+			continue
 		}
-		r.deriveRow(b, sums[b.account.id], n)
-		if n != 0 {
-			b.detail += " " + fmt.Sprintf(detailRetainedF, centsText(n), fy1)
+		retained = true
+		r.deriveRow(b, sums[b.account.id], before+early)
+		if before != 0 {
+			b.detail += " " + fmt.Sprintf(detailRetainedF, centsText(before), fy1)
+		}
+		if early != 0 {
+			b.detail += " " + fmt.Sprintf(detailRetainedEarlyF, centsText(early), fy1)
 		}
 	}
 	if before != 0 && !retainedInFile {
@@ -338,14 +344,7 @@ func (r *run) deriveOpening(rows []*balanceRow, fiscal int) []*balanceRow {
 func (r *run) earlyDocRows(fy1 string) []*balanceRow {
 	var out []*balanceRow
 	for _, side := range openSides {
-		var sum int64
-		count := 0
-		for _, o := range r.openRowsOf(side) {
-			if o.early && o.status != api.StatusError && o.day < fy1 {
-				sum += o.open
-				count++
-			}
-		}
+		sum, count := r.earlyDocs(side, fy1)
 		if sum == 0 {
 			continue
 		}
@@ -362,6 +361,47 @@ func (r *run) earlyDocRows(fy1 string) []*balanceRow {
 		r.hasIncomeExpenses = true
 	}
 	return out
+}
+
+// earlyDocs is the sum of the Open balance and the count of the side's
+// documents before the history start (spec 10.4.4) dated before fy1 that are
+// not an Error.
+func (r *run) earlyDocs(side *openSide, fy1 string) (sum int64, count int) {
+	for _, o := range r.openRowsOf(side) {
+		if o.early && o.status != api.StatusError && o.day < fy1 {
+			sum += o.open
+			count++
+		}
+	}
+	return sum, count
+}
+
+// earlyIncome is the income, credits less debits in cents, that the
+// documents of earlyDocs post in Books on their own days, before fy1: each
+// invoice's amount is a credit on the open invoices clearing account, each
+// bill's a debit on the unpaid bills one. Books' balance sheet adds the
+// income of the years before the as-of day's fiscal year to Retained
+// earnings (../books/server/report_balance_sheet.go balanceSheetSpec), and
+// the Trial Balance's Retained earnings holds it already, so the opening line
+// of that account is less by it.
+func (r *run) earlyIncome(fy1 string) int64 {
+	var n int64
+	for _, side := range openSides {
+		sum, _ := r.earlyDocs(side, fy1)
+		line := side.signedLine(accountRef{}, -sum)
+		n += line.Credit - line.Debit
+	}
+	return n
+}
+
+// retainedLess is what the opening line of the Retained earnings account is
+// less by: N of spec 10.3 case c (before) and earlyIncome (early).
+func (r *run) retainedLess(fiscal int) (before, early int64) {
+	fy1 := r.fiscalYearOne()
+	if fiscal == incomeBeforeFiscalStart {
+		before = r.incomeBefore(fy1)
+	}
+	return before, r.earlyIncome(fy1)
 }
 
 // earlyDocsFailed is true while a document row dated before fy1, or whose

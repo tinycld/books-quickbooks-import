@@ -97,13 +97,18 @@ func (r *run) useLine(line historyEntryLine) {
 	r.use(line.vendor)
 }
 
-// useBlock marks the records that the lines of a block name: each account
-// that is found, and each name that is a customer or a vendor.
+// useBlock marks the records that the lines of a block name, as
+// readHistoryEntry would put them on its lines: each account that is found,
+// the customer of a line on an Accounts receivable account and the vendor of
+// a line on an Accounts payable account. A line whose account is not found
+// names no record.
 func (r *run) useBlock(b historyBlock) {
 	for _, line := range b.Lines {
-		if account, problem := r.historyAccount(line.Account); problem == "" {
-			r.use(account.id)
+		account, problem := r.historyAccount(line.Account)
+		if problem != "" {
+			continue
 		}
+		r.use(account.id)
 		name := b.Name
 		if r.source == api.SourceDesktop {
 			name = line.Name
@@ -111,9 +116,12 @@ func (r *run) useBlock(b historyBlock) {
 		if name == "" {
 			continue
 		}
-		key := r.foldName(name)
-		r.use(r.customers[key])
-		r.use(r.vendors[key])
+		switch account.typ {
+		case "accounts_receivable":
+			r.use(r.customers[r.foldName(name)])
+		case "accounts_payable":
+			r.use(r.vendors[r.foldName(name)])
+		}
 	}
 }
 

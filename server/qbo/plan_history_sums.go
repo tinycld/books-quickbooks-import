@@ -60,11 +60,8 @@ func checkReportSums(r *run) {
 func (r *run) failBalances(rows []*balanceRow) {
 	fiscal := r.fiscalCase()
 	sums := r.periodSums()
-	var before int64
-	if fiscal == incomeBeforeFiscalStart {
-		before = r.incomeBefore(r.fiscalYearOne())
-	}
-	// retained gives N to the row that deriveOpening gives it to.
+	before, early := r.retainedLess(fiscal)
+	// retained gives retainedLess to the row that deriveOpening gives it to.
 	retained := false
 	for _, b := range rows {
 		if b.status == api.StatusError && !b.hasInactive {
@@ -72,7 +69,7 @@ func (r *run) failBalances(rows []*balanceRow) {
 		}
 		var n int64
 		if b.found && !b.incomeExpenses && b.account.detail == detailRetainedEarnings && !retained {
-			retained, n = true, before
+			retained, n = true, before+early
 		}
 		if b.hasInactive && r.inactiveError(b, sums[b.account.id], n, fiscal) {
 			continue

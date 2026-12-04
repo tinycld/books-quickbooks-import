@@ -238,8 +238,8 @@
     },
     {
       "kind": "balances",
-      "ready": 7,
-      "skipped": 5,
+      "ready": 6,
+      "skipped": 6,
       "errors": 0,
       "rows": [
         {
@@ -287,9 +287,9 @@
         {
           "row": 9,
           "name": "3900 · Retained Earnings",
-          "detail": "Trial Balance 120.00 credit, less the period's 0.00: opening balance 120.00 credit.",
-          "status": "ready",
-          "reason": ""
+          "detail": "Trial Balance 120.00 credit, less the period's 0.00: opening balance 120.00 credit. Less 120.00, the income of the invoices and bills dated before 2026-01-01, which the import brings.",
+          "status": "skipped",
+          "reason": "no balance"
         },
         {
           "row": 10,
@@ -701,7 +701,7 @@
     "Importing inventory locks the costing method (FIFO)."
   ],
   "has_income_expenses": true,
-  "ready_total": 72,
+  "ready_total": 71,
   "run_totals": [
     {
       "kind": "accounts",
@@ -725,7 +725,7 @@
     },
     {
       "kind": "balances",
-      "rows": 4
+      "rows": 3
     },
     {
       "kind": "income-expenses",
@@ -2725,16 +2725,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000148",
-          "body": "{\"account\":\"id0000000000010\",\"credit\":12000,\"debit\":0,\"entry\":\"id0000000000146\",\"id\":\"id0000000000148\",\"position\":2}",
-          "row": 9,
-          "name": "3900 · Retained Earnings",
-          "kind": "balances"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000149",
-          "body": "{\"account\":\"id0000000000009\",\"credit\":0,\"debit\":7000,\"entry\":\"id0000000000146\",\"id\":\"id0000000000149\",\"position\":3}",
+          "body": "{\"account\":\"id0000000000009\",\"credit\":5000,\"debit\":0,\"entry\":\"id0000000000146\",\"id\":\"id0000000000148\",\"position\":2}",
           "row": 8,
           "name": "Opening Balance Equity",
           "kind": "balances"
@@ -2746,7 +2737,7 @@
       "done": [
         {
           "kind": "balances",
-          "rows": 4
+          "rows": 3
         }
       ],
       "writes": [
@@ -2768,8 +2759,8 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
-          "id": "id0000000000150",
-          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000150\",\"memo\":\"QuickBooks import: income and expenses through 2026-02-28\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "id": "id0000000000149",
+          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000149\",\"memo\":\"QuickBooks import: income and expenses through 2026-02-28\",\"origin\":\"manual\",\"status\":\"draft\"}",
           "row": 10,
           "name": "QuickBooks import: income and expenses through 2026-02-28",
           "kind": "balances"
@@ -2777,8 +2768,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000151",
-          "body": "{\"account\":\"id0000000000011\",\"credit\":5000,\"debit\":0,\"entry\":\"id0000000000150\",\"id\":\"id0000000000151\",\"position\":1}",
+          "id": "id0000000000150",
+          "body": "{\"account\":\"id0000000000011\",\"credit\":5000,\"debit\":0,\"entry\":\"id0000000000149\",\"id\":\"id0000000000150\",\"position\":1}",
           "row": 10,
           "name": "4000 · Sales",
           "kind": "balances"
@@ -2786,8 +2777,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000152",
-          "body": "{\"account\":\"id0000000000014\",\"credit\":0,\"debit\":6500,\"entry\":\"id0000000000150\",\"id\":\"id0000000000152\",\"position\":2}",
+          "id": "id0000000000151",
+          "body": "{\"account\":\"id0000000000014\",\"credit\":0,\"debit\":6500,\"entry\":\"id0000000000149\",\"id\":\"id0000000000151\",\"position\":2}",
           "row": 13,
           "name": "6000 · Supplies",
           "kind": "balances"
@@ -2795,8 +2786,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000153",
-          "body": "{\"account\":\"id0000000000027\",\"credit\":12000,\"debit\":0,\"entry\":\"id0000000000150\",\"id\":\"id0000000000153\",\"position\":3}",
+          "id": "id0000000000152",
+          "body": "{\"account\":\"id0000000000027\",\"credit\":12000,\"debit\":0,\"entry\":\"id0000000000149\",\"id\":\"id0000000000152\",\"position\":3}",
           "row": 0,
           "name": "QuickBooks open invoices clearing",
           "kind": "balances"
@@ -2804,8 +2795,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000154",
-          "body": "{\"account\":\"id0000000000009\",\"credit\":0,\"debit\":10500,\"entry\":\"id0000000000150\",\"id\":\"id0000000000154\",\"position\":4}",
+          "id": "id0000000000153",
+          "body": "{\"account\":\"id0000000000009\",\"credit\":0,\"debit\":10500,\"entry\":\"id0000000000149\",\"id\":\"id0000000000153\",\"position\":4}",
           "row": 0,
           "name": "Opening Balance Equity",
           "kind": "balances"
@@ -2824,7 +2815,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000150",
+          "id": "id0000000000149",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 10,
           "name": "QuickBooks import: income and expenses through 2026-02-28",
