@@ -9,7 +9,7 @@ import { log } from '@tinycld/core/lib/logger'
 import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo } from 'react'
 import { booksCollection } from '../lib/books-collections'
-import { openingLinesOf } from '../lib/opening-lines'
+import { openingLineSelect, openingLinesOf } from '../lib/opening-lines'
 import { useImportStore } from '../stores/import-store'
 import { useHistorySnapshot } from './useHistorySnapshot'
 
@@ -148,11 +148,7 @@ export function useBooksSnapshot(): BooksSnapshot {
             return q
                 .from({ line: linesCollection })
                 .where(({ line }) => eq(line.entry, openingId))
-                .select(({ line }) => ({
-                    account: line.account,
-                    debit: line.debit,
-                    credit: line.credit,
-                }))
+                .select(({ line }) => openingLineSelect(line))
         },
         queryKey: [KEY, 'opening-lines', isActive, openingId],
     })

@@ -20,14 +20,14 @@ describe('opening lines', () => {
         expect(openingLinesOf(undefined)).toEqual([])
     })
 
-    it('fills the blank side with 0 and sends whole cents, with no float drift', () => {
+    it('fills the blank side Books leaves out of a row with 0', () => {
         const rows = [
-            { account: 'acctchecking001', debit: (0.1 + 0.2) * 100 },
-            { account: 'acctloan0000001', credit: 0.3 * 100 },
+            { account: 'acctchecking001', debit: 10 },
+            { account: 'acctloan0000001', credit: 20 },
         ]
         expect(openingLinesOf(rows)).toEqual([
-            { account: 'acctchecking001', debit: 30, credit: 0 },
-            { account: 'acctloan0000001', debit: 0, credit: 30 },
+            { account: 'acctchecking001', debit: 10, credit: 0 },
+            { account: 'acctloan0000001', debit: 0, credit: 20 },
         ])
     })
 })

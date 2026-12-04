@@ -1,23 +1,22 @@
+import type { Ref, ResultTypeFromSelect } from '@tanstack/db'
 import type { OpeningLine } from '@tinycld/app-generated/books-quickbooks-import-api'
+import type { BooksHistoryLineRow } from '../types'
 
-// The row as useBooksSnapshot's lines query selects it: Books leaves an empty
-// number field out of a row.
-export interface OpeningLineRow {
-    account: string
-    debit?: number
-    credit?: number
+// The one projection of a journal line that the lines query selects. The row type of
+// `openingLinesOf` is what a query selecting it yields, so a column dropped here
+// fails the typecheck there.
+export function openingLineSelect(line: Ref<BooksHistoryLineRow, false, true>) {
+    return { account: line.account, debit: line.debit, credit: line.credit }
 }
 
-// Cents are whole numbers; the rounding keeps a drifted float (30.000000000000004)
-// from reaching the server, which reads an integer.
-function wholeCents(value: number | undefined): number {
-    return Math.round(value ?? 0)
-}
+type OpeningLineRow = ResultTypeFromSelect<ReturnType<typeof openingLineSelect>>
 
+// Books leaves an empty number field out of a row, so a line's blank side is 0. The
+// lines store integer cents (`onlyInt`), which go to the server as they are.
 export function openingLinesOf(rows: readonly OpeningLineRow[] | undefined): OpeningLine[] {
     return (rows ?? []).map(row => ({
         account: row.account,
-        debit: wholeCents(row.debit),
-        credit: wholeCents(row.credit),
+        debit: row.debit ?? 0,
+        credit: row.credit ?? 0,
     }))
 }
