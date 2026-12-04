@@ -763,6 +763,36 @@ func TestHistoryOpening_InactiveAccount(t *testing.T) {
 	testStatus(t, testKind(t, resp, api.KindBalances), 7, api.StatusSkipped, reasonNoBalance)
 }
 
+// A file row of an inactive account with a Trial Balance amount is decided by
+// its derived line, as a row 0 is: a line of 0 is Skipped with the
+// derivation, any other line is the Error.
+func TestHistoryOpening_InactiveFileRowByDerivedLine(t *testing.T) {
+	const old = "snapold00000001"
+	journal := testJournal(t, testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")...)
+	var less int64
+	testProbe(t, func(r *run) { r.openingLess[old] = less })
+	checking := [3]string{"QBO case Checking", "1,000.00", ""} // row 6
+	plan := func(openingLess int64) api.PlanResponse {
+		less = openingLess
+		return testPlanOpening(t, testOpeningSnapshot(), journal, testBalancesFile(t, testOpeningAsOf, checking, [3]string{"QBO case Old", "200.00", ""}))
+	}
+
+	// The period's lines bring the balance: the derived line is 0.
+	resp := plan(20000)
+	k := testKind(t, resp, api.KindBalances)
+	testStatus(t, k, 7, api.StatusSkipped, reasonNoBalance)
+	if got, want := testRow(t, k, 7).Detail, fmt.Sprintf(detailDerivedF, "200.00 debit", "0.00", "200.00 debit"); got != want {
+		t.Errorf("detail %q; want %q", got, want)
+	}
+	if got, want := testOpeningNets(t, resp), map[string]int64{testChecking: 70000, testOBE: -70000}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a derived line of 0: opening lines %v, want %v", got, want)
+	}
+
+	// A line of 200.00 is refused.
+	resp = plan(0)
+	testStatus(t, testKind(t, resp, api.KindBalances), 7, api.StatusError, fmt.Sprintf(msgInactiveF, "QBO case Old"))
+}
+
 // The rows that historyBalanceRows keeps hold the Trial Balance amounts after
 // planHistoryOpening: Tasks 15 and 17 read them.
 func TestHistoryOpening_KeepsTheTrialBalanceRows(t *testing.T) {

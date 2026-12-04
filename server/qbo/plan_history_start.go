@@ -176,6 +176,10 @@ func (r *run) deriveOpening(rows []*balanceRow) []*balanceRow {
 		}
 		inFile[b.account.id] = true
 		switch {
+		case b.hasInactive && !b.incomeExpenses:
+			// The cutover's Error; here the derived line decides.
+			b.amount = b.inactiveAmount
+			r.deriveRow(b, sums[b.account.id])
 		case b.status == api.StatusError:
 		case b.incomeExpenses:
 			b.status, b.reason = api.StatusSkipped, reasonHistoryBalance

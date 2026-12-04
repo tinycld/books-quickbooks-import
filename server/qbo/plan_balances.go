@@ -53,6 +53,10 @@ type balanceRow struct {
 	found, incomeExpenses bool
 	status, reason        string
 	detail                string
+	// inactiveAmount is the amount of a row of an inactive account that has
+	// one: the cutover refuses it, the history decides by the derived line.
+	inactiveAmount int64
+	hasInactive    bool
 }
 
 // entryPart is the rows of one journal entry and how the plan treats them.
@@ -299,6 +303,7 @@ func readBalanceRow(r *run, s sheet, b *balanceRow, byAccount firstRows) {
 			b.status, b.reason = api.StatusSkipped, reasonNoBalance
 			return
 		}
+		b.inactiveAmount, b.hasInactive = debit-credit, true
 		fail(fmt.Sprintf(msgInactiveF, b.name))
 		return
 	}
