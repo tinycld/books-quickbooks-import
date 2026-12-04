@@ -607,6 +607,19 @@ func TestPlanBalances_ExistingEntries(t *testing.T) {
 			}
 		}
 	})
+	// A row that is Skipped for itself keeps its own reason when Books has
+	// opening balances: row 6 is an inactive account with no amount.
+	t.Run("an opening balance entry and a row with no balance", func(t *testing.T) {
+		snap := testBalanceSnapshot()
+		snap.OpeningBalanceDate = "2026-01-01"
+		resp := testPlan(t, snap, testBalancesFile(t, "Nov 29, 2026",
+			[3]string{"QBO case Checking", "100.00", ""},
+			[3]string{"QBO case Old", "", ""},
+		))
+		k := testKind(t, resp, "balances")
+		testStatus(t, k, 6, api.StatusSkipped, testExistsReason)
+		testStatus(t, k, 7, api.StatusSkipped, reasonNoBalance)
+	})
 	t.Run("an income and expenses entry", func(t *testing.T) {
 		resp := testRealPlan(t, api.Snapshot{IncomeExpensesEntry: true}, testRealSet(t, "testdrive-trial-balance.csv")...)
 		rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")

@@ -47,6 +47,7 @@ const (
 	detailInvRowErrorF  = "No opening stock: row %d of the Inventory value file has an error."
 	detailQuantityOver  = "No opening stock: the quantity is over 1,000,000."
 	detailValueOver     = "No opening stock: the value is over the Books limit."
+	detailListsValueF   = "No opening stock: the VALUE of the item in the lists file is not an amount: %q."
 	detailInvFileErrors = "No opening stock: the inventory file has errors."
 	detailClosedF       = "No opening stock: the books are closed through %s."
 	// msgOpeningStockRefused is the reason of each Inventory value row of an
@@ -609,14 +610,15 @@ func desktopInventoryItems(r *run, products []*productRow) func(inv *inventoryRo
 // the stock came from ("" for the Inventory value file).
 func openingStock(r *run, s sheet, p *productRow, hasInventoryFile bool) (bool, string) {
 	quantity, decimals, value := p.quantity, p.decimals, int64(0)
-	note, valueOK := "", true
+	note, valueOK, valueText := "", true, ""
 	switch {
 	case p.inventory != nil:
 		quantity, decimals, value = p.inventory.quantity, p.inventory.decimals, p.inventory.value
 	case hasInventoryFile:
 		return false, ""
 	case s.lists != nil:
-		value, valueOK = ParseCents(strings.TrimSpace(s.listCell(p.row, "VALUE")))
+		valueText = strings.TrimSpace(s.listCell(p.row, "VALUE"))
+		value, valueOK = ParseCents(valueText)
 		note = fmt.Sprintf(noteListsStockF, s.lists.ExportDay)
 	default:
 		note = noteNoValuation
@@ -634,7 +636,7 @@ func openingStock(r *run, s sheet, p *productRow, hasInventoryFile bool) (bool, 
 		p.details = append(p.details, detailDecimals)
 		return false, ""
 	case !valueOK:
-		p.details = append(p.details, msgInvValue)
+		p.details = append(p.details, fmt.Sprintf(detailListsValueF, valueText))
 		return false, ""
 	case value < 0:
 		p.details = append(p.details, detailValueNegative)

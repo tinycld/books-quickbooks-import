@@ -8,7 +8,7 @@
       "rows": [
         {
           "row": 4,
-          "name": "Checking",
+          "name": "Operating Cash",
           "detail": "",
           "status": "ready",
           "reason": ""
@@ -22,7 +22,7 @@
         },
         {
           "row": 6,
-          "name": "Bank Accounts:Savings",
+          "name": "Bank Accounts:Reserve",
           "detail": "",
           "status": "ready",
           "reason": ""
@@ -317,9 +317,9 @@
           "op": "create",
           "collection": "books_accounts",
           "id": "id0000000000001",
-          "body": "{\"detail_type\":\"checking\",\"id\":\"id0000000000001\",\"name\":\"Checking\",\"number\":\"1010\",\"type\":\"bank\"}",
+          "body": "{\"detail_type\":\"checking\",\"id\":\"id0000000000001\",\"name\":\"Operating Cash\",\"number\":\"1010\",\"type\":\"bank\"}",
           "row": 4,
-          "name": "Checking",
+          "name": "Operating Cash",
           "kind": "accounts"
         },
         {
@@ -335,9 +335,9 @@
           "op": "create",
           "collection": "books_accounts",
           "id": "id0000000000003",
-          "body": "{\"detail_type\":\"checking\",\"id\":\"id0000000000003\",\"name\":\"Savings\",\"number\":\"1020\",\"parent\":\"id0000000000002\",\"type\":\"bank\"}",
+          "body": "{\"detail_type\":\"checking\",\"id\":\"id0000000000003\",\"name\":\"Reserve\",\"number\":\"1020\",\"parent\":\"id0000000000002\",\"type\":\"bank\"}",
           "row": 6,
-          "name": "Bank Accounts:Savings",
+          "name": "Bank Accounts:Reserve",
           "kind": "accounts"
         },
         {

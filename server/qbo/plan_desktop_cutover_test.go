@@ -233,8 +233,12 @@ func TestDesktopCutover_StockFromListsBadValue(t *testing.T) {
 	resp := testPlanOn(t, testDesktopDate, api.Snapshot{}, testListsFile(testCutoverLists, []byte(text)))
 	testWantNoStock(t, resp, testCutLinePoly)
 	poly := testRow(t, testKind(t, resp, api.KindProducts), testCutLinePoly)
-	if poly.Status != api.StatusReady || !strings.Contains(poly.Detail, msgInvValue) {
-		t.Errorf("Poly: status %q, detail %q; want Ready with %q", poly.Status, poly.Detail, msgInvValue)
+	want := fmt.Sprintf(detailListsValueF, "abc")
+	if poly.Status != api.StatusReady || !strings.Contains(poly.Detail, want) {
+		t.Errorf("Poly: status %q, detail %q; want Ready with %q", poly.Status, poly.Detail, want)
+	}
+	if strings.Contains(poly.Detail, msgInvValue) {
+		t.Errorf("Poly: detail %q names the Asset value of an Inventory value file", poly.Detail)
 	}
 }
 
@@ -331,6 +335,13 @@ func TestDesktopCutover_Golden(t *testing.T) {
 		if strings.HasPrefix(row.Reason, "No account named") || strings.HasPrefix(row.Reason, "More than one account") {
 			t.Errorf("balances row %d %q: %s", row.Row, row.Name, row.Reason)
 		}
+	}
+	// The Trial Balance has 42,543.86 on the asset account. The items have
+	// 20,367.91: the report total 20,467.17 less the rows below zero, and less
+	// the two Error items (rows 66 and 91), which get no stock.
+	diff := fmt.Sprintf(noteInventoryDiffF, "*Inventory Asset", "42,543.86", "20,367.91", "22,175.95")
+	if testHasNote(resp, diff) != 1 {
+		t.Errorf("notes %q, want %q once", resp.Notes, diff)
 	}
 	notFound := map[string]func(api.PlanRow) (string, bool){
 		api.KindInventory: func(row api.PlanRow) (string, bool) {
