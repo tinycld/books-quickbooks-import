@@ -2,6 +2,7 @@ package qbo
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -204,4 +205,133 @@ func TestPlanHistoryBalances_ASecondRunAndALaterTransaction(t *testing.T) {
 		t.Errorf("%d balances rows, want 1: Van:Fuel is an expense account", len(k.Rows))
 	}
 	testNoOpeningEntry(t, resp)
+}
+
+// The files of TestHistoryOpening_Derived (part 2 Task 13), and a period
+// transaction of 100.00 to Checking against Sales, dated before the deposit,
+// that a later run adds. Sales is the Trial Balance's amount of the run: the
+// history starts on the first day of the fiscal year (case a of spec 10.3), so
+// it must agree with the period.
+var (
+	testGuardDeposit = testMoveBlock("1", "03/02/2026", "Deposit", "QBO case Checking", "QBO case Sales", "300.00")
+	testGuardReceipt = testMoveBlock("2", "01/15/2026", "Sales Receipt", "QBO case Checking", "QBO case Sales", "100.00")
+)
+
+func testGuardBalances(t *testing.T, sales string, more ...[3]string) File {
+	t.Helper()
+	return testBalancesFile(t, testOpeningAsOf, append([][3]string{
+		{"QBO case Checking", "1,000.00", ""},   // row 6
+		{"QBO case Loan", "", "400.00"},         // row 7
+		{"QBO case Sales", "", sales},           // row 8
+		{"QBO case Owner Equity", "", "300.00"}, // row 9
+	}, more...)...)
+}
+
+// testGuardSnapshot is Books after the first run: the deposit posted and, with
+// status not "", the history's own opening balance entry with the lines.
+func testGuardSnapshot(status string, lines []api.OpeningLine) api.Snapshot {
+	snap := testOpeningSnapshot()
+	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snapentry000001", Number: "JE-1", Memo: "QuickBooks Deposit [QB 1]", Status: "posted"}}
+	if status != "" {
+		snap.OpeningBalanceID, snap.OpeningBalanceMemo, snap.OpeningBalanceDate, snap.OpeningBalanceStatus = "snapopening0001", testOpeningMemo, testOpeningDay, status
+		snap.OpeningBalanceLines = lines
+	}
+	return snap
+}
+
+// testGuardHeld checks a run that the guard holds: each balances row and the
+// new transaction are the Error, the deposit that Books holds stays Skipped,
+// and nothing of the balances kind or of the history is written.
+func testGuardHeld(t *testing.T, resp api.PlanResponse) {
+	t.Helper()
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, msgOpeningLinesDiffer)
+	testNoOpeningEntry(t, resp)
+	testWantRow(t, resp, "Sales Receipt", api.StatusError, msgOpeningLinesDiffer)
+	testWantRow(t, resp, "Deposit", api.StatusSkipped, reasonExists)
+	if writes := testWrites(resp, api.KindHistory); len(writes) != 0 {
+		t.Errorf("%d history writes, want none", len(writes))
+	}
+}
+
+func TestHistoryOpening_BooksLinesDiffer(t *testing.T) {
+	// Run 1: Checking 700.00 Dr, Loan 400.00 Cr, Owner Equity 300.00 Cr.
+	run1 := []File{testJournal(t, testGuardDeposit...), testGuardBalances(t, "300.00")}
+	first := testPlanOpening(t, testOpeningSnapshot(), run1...)
+	want := map[string]int64{testChecking: 70000, testLoan: -40000, testOwner: -30000}
+	if got := testOpeningNets(t, first); !reflect.DeepEqual(got, want) {
+		t.Fatalf("run 1: opening lines %v, want %v", got, want)
+	}
+	lines := testOpeningLinesOf(t, first)
+	if len(lines) != 3 {
+		t.Fatalf("run 1: %d opening lines, want 3", len(lines))
+	}
+
+	// Run 2: Books has the entry with the same lines in another order, one of
+	// them split in two, and a line of 0.
+	same := []api.OpeningLine{
+		{Account: testOwner, Credit: 30000},
+		{Account: "snappetty000001"},
+		{Account: testChecking, Debit: 50000},
+		{Account: testLoan, Credit: 40000},
+		{Account: testChecking, Debit: 20000},
+	}
+	resp := testPlanOpening(t, testGuardSnapshot("posted", same), run1...)
+	k := testKind(t, resp, api.KindBalances)
+	for _, row := range []int{6, 7, 9} {
+		testStatus(t, k, row, api.StatusSkipped, testExistsReason)
+	}
+	testNoErrorRows(t, resp)
+	testNoOpeningEntry(t, resp)
+	testWantRow(t, resp, "Deposit", api.StatusSkipped, reasonExists)
+
+	// Run 3: the files add the receipt; Books has run 1's entry.
+	run3 := []File{testJournal(t, testBlocks(testGuardDeposit, testGuardReceipt)...), testGuardBalances(t, "400.00")}
+	testGuardHeld(t, testPlanOpening(t, testGuardSnapshot("posted", lines), run3...))
+
+	// A draft of the own entry with other lines: the same Errors, and the
+	// draft is not posted.
+	other := []api.OpeningLine{{Account: testChecking, Debit: 70000}, {Account: testLoan, Credit: 40000}, {Account: testOBE, Credit: 30000}}
+	testGuardHeld(t, testPlanOpening(t, testGuardSnapshot("draft", other), run3...))
+	resp = testPlanOpening(t, testGuardSnapshot("draft", other), run1...)
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, msgOpeningLinesDiffer)
+	testNoOpeningEntry(t, resp)
+	testWantRow(t, resp, "Deposit", api.StatusSkipped, reasonExists)
+}
+
+func TestHistoryOpening_HeldUntilVoid(t *testing.T) {
+	first := testPlanOpening(t, testOpeningSnapshot(), testJournal(t, testGuardDeposit...), testGuardBalances(t, "300.00"))
+	lines := testOpeningLinesOf(t, first)
+
+	// Run 3, with an invoice of the period that has an open item: the open
+	// item row follows its held transaction.
+	invoice := testOpenBlock("9", "03/06/2026", "Invoice", "1004", "QBO case Marina", "25.00")
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{testBucket},
+		[8]string{"", "03/06/2026", "Invoice", "1004", "QBO case Marina", "", "", "25.00"}, // row 7
+		[8]string{testBucketTotal},
+	)
+	withOpen := []File{
+		testJournal(t, testBlocks(testGuardDeposit, testGuardReceipt, invoice)...),
+		testGuardBalances(t, "425.00", [3]string{"QBO case Receivable", "25.00", ""}),
+		invoices,
+	}
+	resp := testPlanOpening(t, testGuardSnapshot("posted", lines), withOpen...)
+	testGuardHeld(t, resp)
+	invoiceRow := "Invoice 1004 · QBO case Marina"
+	testWantRow(t, resp, invoiceRow, api.StatusError, msgOpeningLinesDiffer)
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, fmt.Sprintf(msgStockBlockF, invoiceRow, msgOpeningLinesDiffer))
+
+	// The next run after the void: a new opening entry of run 3's files, and
+	// the held transaction.
+	run3 := []File{testJournal(t, testBlocks(testGuardDeposit, testGuardReceipt)...), testGuardBalances(t, "400.00")}
+	resp = testPlanOpening(t, testGuardSnapshot("", nil), run3...)
+	want := map[string]int64{testChecking: 60000, testLoan: -40000, testOwner: -30000, testOBE: 10000}
+	got := testOpeningNets(t, resp)
+	t.Logf("after the void: opening lines %v", got)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("after the void: opening lines %v, want %v", got, want)
+	}
+	testWantRow(t, resp, "Sales Receipt", api.StatusReady, "")
+	testWantRow(t, resp, "Deposit", api.StatusSkipped, reasonExists)
+	testNoErrorRows(t, resp)
 }

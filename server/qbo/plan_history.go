@@ -207,6 +207,8 @@ func planFullHistory(r *run) {
 	planPartyOpenings(r)
 	stock := matchHistoryStock(r)
 	open := matchHistoryOpen(r)
+	// Before settleHistory, which holds the new transactions on it.
+	r.openingLinesDiffer = openingLinesDiffer(r)
 	useHistory(r)
 	settleHistory(r)
 	stock.settle(r)
@@ -341,16 +343,7 @@ func (r *run) historyParty(e *historyEntry, name string, byName map[string]strin
 // settleHistory applies the rules that need the Books records: an entry that
 // an earlier run wrote, the close date, and an opening balance entry.
 func settleHistory(r *run) {
-	stored := map[string]api.HistoryEntryRef{}
-	for _, ref := range r.req.Snapshot.HistoryEntries {
-		if id, _, _, ok := historyTail(ref.Memo); ok {
-			// The snapshot has no order: a posted entry wins over a draft of
-			// the same id, or the plan would post a second copy.
-			if prev, taken := stored[id]; !taken || (prev.Status == "draft" && ref.Status != "draft") {
-				stored[id] = ref
-			}
-		}
-	}
+	stored := storedHistoryEntries(r)
 	closeDate := r.req.Snapshot.CloseDate
 	for _, e := range r.history {
 		e.ref, e.held = stored[e.Block.ID]
@@ -368,6 +361,13 @@ func settleHistory(r *run) {
 			}
 		case exists && ref.Status != "draft":
 			e.status, e.reason = api.StatusSkipped, reasonExists
+		// Spec 10.2.7: while the opening lines in Books differ from the
+		// files', each transaction of the period that Books does not hold
+		// would put the difference in Books a second way; it waits for the
+		// void, a draft of an earlier run too. A party entry is no period
+		// transaction: its rules are those of spec 10.4.
+		case r.openingLinesDiffer && !e.party:
+			e.fail(msgOpeningLinesDiffer)
 		// A draft keeps the split of its flags: posted with a flag the file no
 		// longer asks for, it leaves a clearing account unbalanced.
 		case exists && ((open && !e.open) || (stock && !e.stock)):
@@ -393,6 +393,22 @@ func settleHistory(r *run) {
 			e.draft = ref.ID
 		}
 	}
+}
+
+// storedHistoryEntries is the entries of earlier runs that Books holds, by the
+// id of their tail.
+func storedHistoryEntries(r *run) map[string]api.HistoryEntryRef {
+	stored := map[string]api.HistoryEntryRef{}
+	for _, ref := range r.req.Snapshot.HistoryEntries {
+		if id, _, _, ok := historyTail(ref.Memo); ok {
+			// The snapshot has no order: a posted entry wins over a draft of
+			// the same id, or the plan would post a second copy.
+			if prev, taken := stored[id]; !taken || (prev.Status == "draft" && ref.Status != "draft") {
+				stored[id] = ref
+			}
+		}
+	}
+	return stored
 }
 
 // finishHistory makes each entry that is still open Ready, adds its record to

@@ -225,6 +225,10 @@ type run struct {
 	// written. unreadProblem is set when a transaction of the period was not
 	// read (spec 10.2.8).
 	balancesProblem, unreadProblem string
+	// openingLinesDiffer is true when Books has the history's own opening
+	// balance entry and its lines differ from the lines the files give (spec
+	// 10.2.7): the balances and the new transactions of the period are held.
+	openingLinesDiffer bool
 	// balanceRows is the rows of the history's Trial Balance, read once
 	// (historyBalanceRows).
 	balanceRows []*balanceRow

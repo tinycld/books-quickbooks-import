@@ -808,6 +808,7 @@ func TestOpeningStock_NewItemAfterOpeningEntry(t *testing.T) {
 	snap := testOpeningStockSnapshot()
 	snap.Products = append(snap.Products, api.SnapshotProduct{ID: bolt, Name: testBolt, Type: "inventory", OpeningQuantity: 3, OpeningValue: 15000, AssetAccount: testStockAsset})
 	testOwnOpeningEntry(&snap)
+	snap.OpeningBalanceLines = testOpeningLinesOf(t, resp)
 	files := []File{journal, stock, testProductsFile(t, testInventoryItem(testBolt), nut), summary, balances}
 	resp = testPlanStock(t, snap, files...)
 	p := testKind(t, resp, api.KindProducts)
@@ -824,6 +825,7 @@ func TestOpeningStock_NewItemAfterOpeningEntry(t *testing.T) {
 
 	// Run 3: the opening entry is voided.
 	snap.OpeningBalanceID, snap.OpeningBalanceMemo, snap.OpeningBalanceDate, snap.OpeningBalanceStatus = "", "", "", ""
+	snap.OpeningBalanceLines = nil
 	resp = testPlanStock(t, snap, files...)
 	testStatus(t, testKind(t, resp, api.KindProducts), 3, api.StatusReady, "")
 	if got, want := testOpeningFields(t, resp, 3), []any{float64(1), float64(5000), testStockOpening}; !reflect.DeepEqual(got, want) {
@@ -1263,11 +1265,30 @@ func TestOpeningStock_SecondRun(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			stock, journal := c.files(t)
-			first := testPlanStock(t, testOpeningStockSnapshot(), journal, stock, products, summary)
+			// Stock asset opens at 200.00, Bolt's opening value: its line is
+			// 0. Checking opens at 200.00 credit.
+			balances := testBalancesFile(t, "November 30, 2026",
+				[3]string{"QBO case Stock asset", "240.00", ""}, // row 6
+				[3]string{"QBO case Checking", "", "240.00"},    // row 7
+			)
+			first := testPlanStock(t, testOpeningStockSnapshot(), journal, stock, products, summary, balances)
 			if first.ReadyTotal == 0 {
 				t.Fatal("the first run writes nothing")
 			}
-			resp := testPlanStock(t, testBooksAfter(t, first), journal, stock, products, summary)
+			want := map[string]int64{"snapbank0000001": -20000, testOBE: 20000}
+			if got := testOpeningNetsOn(t, first, testStockOpening); !reflect.DeepEqual(got, want) {
+				t.Errorf("first run: opening lines %v, want %v", got, want)
+			}
+			// Books after the first run, with its opening balance entry and the
+			// lines of it.
+			snap := testBooksAfter(t, first)
+			testOwnOpeningEntry(&snap)
+			if len(snap.OpeningBalanceLines) != 2 {
+				t.Fatalf("the snapshot has %d opening lines, want 2", len(snap.OpeningBalanceLines))
+			}
+			resp := testPlanStock(t, snap, journal, stock, products, summary, balances)
+			testNoReason(t, resp, msgOpeningLinesDiffer)
+			testStatus(t, testKind(t, resp, api.KindBalances), 7, api.StatusSkipped, testExistsReason)
 			testStatus(t, testKind(t, resp, api.KindProducts), 2, api.StatusSkipped, reasonExists)
 			testStatus(t, testKind(t, resp, api.KindInventory), 5, api.StatusSkipped, reasonExists)
 			k := testKind(t, resp, api.KindInventoryHistory)

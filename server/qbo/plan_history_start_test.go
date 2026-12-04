@@ -700,9 +700,12 @@ func TestHistoryOpening_ExistingEntries(t *testing.T) {
 		[3]string{"QBO case Sales", "", "300.00"},      // row 8
 	)
 	const openingID = "snapopening0001"
+	// The entry in Books has the lines that the files give (spec 10.2.7).
+	lines := testOpeningLinesOf(t, testPlanOpening(t, testOpeningSnapshot(), journal, balances))
 	opening := func(memo, date, status string) api.Snapshot {
 		snap := testOpeningSnapshot()
 		snap.OpeningBalanceID, snap.OpeningBalanceMemo, snap.OpeningBalanceDate, snap.OpeningBalanceStatus = openingID, memo, date, status
+		snap.OpeningBalanceLines = lines
 		return snap
 	}
 

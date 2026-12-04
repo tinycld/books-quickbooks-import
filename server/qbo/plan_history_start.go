@@ -214,6 +214,10 @@ func planHistoryOpening(r *run) {
 		setRows(rows, api.StatusError, msgHistoryForeignOpening, "")
 		return
 	}
+	if r.openingLinesDiffer {
+		setRows(rows, api.StatusError, msgOpeningLinesDiffer, "")
+		return
+	}
 	fiscal := r.fiscalCase()
 	rows = append(append([]*balanceRow{}, rows...), r.deriveOpening(rows, fiscal)...)
 	if fiscal == incomeAfterFiscalStart {

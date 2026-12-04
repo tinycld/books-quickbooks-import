@@ -183,7 +183,37 @@ func testFullHistorySnapshot(t *testing.T, first api.PlanResponse) api.Snapshot 
 			*list = append(*list, api.HistoryEntryRef{ID: w.ID, Number: fmt.Sprintf("N-%d", len(*list)+1), Memo: memo, Status: "posted"})
 		}
 	}
+	snap.OpeningBalanceLines = testOpeningLinesOf(t, first)
 	return snap
+}
+
+// testOpeningLinesOf is the lines of the opening balance entry that the plan
+// writes (the line creates of the entry with the import's memo), as the
+// snapshot sends them; nil when the plan writes none.
+func testOpeningLinesOf(t *testing.T, first api.PlanResponse) []api.OpeningLine {
+	t.Helper()
+	entry := ""
+	var lines []api.OpeningLine
+	for _, g := range first.Writes {
+		for _, w := range g.Writes {
+			if w.Op != api.OpCreate {
+				continue
+			}
+			b := testBody(t, w)
+			switch w.Collection {
+			case "books_journal_entries":
+				if b["memo"] == memoOpening {
+					entry = w.ID
+				}
+			case "books_journal_lines":
+				if entry != "" && b["entry"] == entry {
+					account, _ := b["account"].(string)
+					lines = append(lines, api.OpeningLine{Account: account, Debit: testCents(t, b, "debit"), Credit: testCents(t, b, "credit")})
+				}
+			}
+		}
+	}
+	return lines
 }
 
 // testStoredPartyLine is the snapshot line of a line create, and whether the

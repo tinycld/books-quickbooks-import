@@ -269,12 +269,34 @@ func (r *run) addPartyEntry(p *partyOpening) {
 // gives nothing: its balance stays in the account's line. It runs once every
 // status is final, before planHistoryOpening.
 func partyOpeningLess(r *run) {
+	for id, cents := range r.partyLess(func(e *historyEntry) bool { return e.inBooks() }) {
+		r.openingLess[id] += cents
+	}
+}
+
+// partyLessInBooks is partyLess of the party entries that Books holds (their
+// tail is in the snapshot), for the guard of spec 10.2.7, which runs before
+// the statuses are final. An entry with an Error of its own has no lines to
+// count. A party entry that Books does not hold adds nothing: with the
+// history's own entry in Books it is the Error msgPartyAfterOpening.
+func (r *run) partyLessInBooks() map[string]int64 {
+	stored := storedHistoryEntries(r)
+	return r.partyLess(func(e *historyEntry) bool {
+		_, held := stored[e.Block.ID]
+		return held && e.status != api.StatusError
+	})
+}
+
+// partyLess is the debit less the credit, by account id, that the party
+// entries for which inBooks is true bring on the opening day.
+func (r *run) partyLess(inBooks func(*historyEntry) bool) map[string]int64 {
+	out := map[string]int64{}
 	less := func(side *openSide, account accountRef, amount int64) {
 		line := side.signedLine(account, amount)
-		r.openingLess[account.id] += line.Debit - line.Credit
+		out[account.id] += line.Debit - line.Credit
 	}
 	for _, p := range r.partyOpenings {
-		if p.entry == nil || !p.entry.inBooks() || p.opening == 0 {
+		if p.entry == nil || !inBooks(p.entry) || p.opening == 0 {
 			continue
 		}
 		// As addPartyEntry: an Error row has no clearing line. An entry that
@@ -296,6 +318,7 @@ func partyOpeningLess(r *run) {
 			less(p.side, p.account, rest)
 		}
 	}
+	return out
 }
 
 // docAccount is the account that Books posts an invoice (a bill) of the side

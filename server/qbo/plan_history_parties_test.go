@@ -970,6 +970,7 @@ func testEarlySnapshotAfter(t *testing.T, base api.Snapshot, first api.PlanRespo
 			}
 		}
 	}
+	snap.OpeningBalanceLines = testOpeningLinesOf(t, first)
 	return snap
 }
 
@@ -1233,9 +1234,67 @@ func TestPartyOpening_SecondRun(t *testing.T) {
 	if snap.OpeningBalanceID == "" {
 		t.Fatal("the snapshot has no opening balance entry")
 	}
+	if len(snap.OpeningBalanceLines) == 0 {
+		t.Fatal("the snapshot has no line of the opening balance entry")
+	}
 	resp := testPlanParties(t, snap, files...)
 	testWantRow(t, resp, rowPartyOpening+" · A", api.StatusSkipped, reasonExists)
+	testNoReason(t, resp, msgOpeningLinesDiffer)
 	if resp.ReadyTotal != 0 || len(resp.Writes) != 0 {
 		t.Errorf("ReadyTotal %d, %d write groups; want 0 and none: %+v", resp.ReadyTotal, len(resp.Writes), resp.Writes)
 	}
+}
+
+// testNoReason fails when a row of the plan has the reason.
+func testNoReason(t *testing.T, resp api.PlanResponse, reason string) {
+	t.Helper()
+	for _, k := range resp.Kinds {
+		for _, row := range k.Rows {
+			if row.Reason == reason {
+				t.Errorf("%s row %d (%s) has the reason %q", k.Kind, row.Row, row.Name, reason)
+			}
+		}
+	}
+}
+
+// The party entries that Books holds bring their part of Accounts receivable:
+// the guard takes them off the derived lines before it compares them with the
+// lines of the entry in Books (spec 10.2.7).
+func TestHistoryOpening_GuardWithPartyEntries(t *testing.T) {
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Receivable", "150.00", ""}, [3]string{"QBO case Checking", "620.00", ""},
+		[3]string{"QBO case Loan", "", "500.00"})
+	files := []File{testDerivedJournal(t), testDerivedInvoices(t), balances}
+	first := testPlanParties(t, testPartySnapshot(), files...)
+	if len(testPartyEntries(t, first)) == 0 {
+		t.Fatal("the first plan writes no party entry")
+	}
+	snap := testEarlySnapshotAfter(t, testPartySnapshot(), first)
+	held := 0
+	for _, ref := range snap.HistoryEntries {
+		if strings.HasPrefix(ref.Memo, memoPartyOpening) {
+			held++
+		}
+	}
+	if held == 0 || len(snap.OpeningBalanceLines) == 0 {
+		t.Fatalf("the snapshot holds %d party entries and %d opening lines; want both", held, len(snap.OpeningBalanceLines))
+	}
+	resp := testPlanParties(t, snap, files...)
+	testNoReason(t, resp, msgOpeningLinesDiffer)
+	testNoErrorRows(t, resp)
+
+	// The comparison is of the signed sum: a debit and a credit of 1.00 more
+	// on one line leave it the same.
+	snap.OpeningBalanceLines = slices.Clone(snap.OpeningBalanceLines)
+	snap.OpeningBalanceLines[0].Debit += 100
+	snap.OpeningBalanceLines[0].Credit += 100
+	resp = testPlanParties(t, snap, files...)
+	testNoReason(t, resp, msgOpeningLinesDiffer)
+
+	// One line of the entry in Books is another amount.
+	snap.OpeningBalanceLines[0].Debit += 100
+	resp = testPlanParties(t, snap, files...)
+	testEveryRow(t, testKind(t, resp, api.KindBalances), api.StatusError, msgOpeningLinesDiffer)
+	testNoOpeningEntry(t, resp)
+	testWantRow(t, resp, rowPartyOpening+" · A", api.StatusSkipped, reasonExists)
 }
