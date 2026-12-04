@@ -74,6 +74,9 @@ export async function requestPlan(input: PlanInput): Promise<PlanResponse> {
         })),
         income_and_expenses: input.incomeAndExpenses,
         history: input.includeHistory,
+        // The screen sends no history start until part 5 Task 27b: the server
+        // then plans from the first day of the Journal.
+        history_start: '',
         snapshot: input.snapshot,
     }
     const formData = new FormData()

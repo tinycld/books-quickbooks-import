@@ -335,8 +335,11 @@ type PlanRequest struct {
 	IncomeAndExpenses bool       `json:"income_and_expenses"`
 	// History is the "Include history" choice: the plan reads the four
 	// history kinds and brings every transaction through the starting date.
-	History  bool     `json:"history"`
-	Snapshot Snapshot `json:"snapshot"`
+	History bool `json:"history"`
+	// HistoryStart is the first day of the history, YYYY-MM-DD. It is read
+	// only with History on.
+	HistoryStart string   `json:"history_start"`
+	Snapshot     Snapshot `json:"snapshot"`
 }
 
 // PlanRow is one data row of a file with its status.

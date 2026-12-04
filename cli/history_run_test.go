@@ -278,7 +278,8 @@ func fullHistoryFake(t *testing.T) (*fakeQBO, map[string]any, api.PlanResponse) 
 		f.knowsKind(file.name, file.kind)
 		files[file.kind] = filepath.Join("..", "tests", "fixtures", "qbo", file.name)
 	}
-	return f, map[string]any{"date": "2026-12-02", "files": files, "history": true}, plan
+	// The golden plans from the planner tests' history start.
+	return f, map[string]any{"date": "2026-12-02", "files": files, "history": true, "history_start": "2000-01-01"}, plan
 }
 
 // The run of a full history writes each group of the planner's plan as one

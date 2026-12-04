@@ -69,8 +69,8 @@ func TestReadHistoryStock_TheRealSet(t *testing.T) {
 	// rows of each item: Invoice 1035 is before the Bill.
 	titles := make([]string, len(h.keys))
 	for _, k := range h.keys {
-		if k.problem != "" || k.after {
-			t.Errorf("key %s: problem %q, after %v", k.title, k.problem, k.after)
+		if k.problem != "" || k.outside {
+			t.Errorf("key %s: problem %q, outside %v", k.title, k.problem, k.outside)
 		}
 		titles[k.order] = k.title
 	}

@@ -11006,5 +11006,12 @@
       "last": "2026-12-03",
       "rows": 335
     }
+  ],
+  "journal_gaps": [
+    {
+      "from": "2000-01-01",
+      "to": "2026-06-24",
+      "text": "No transactions from 2000-01-01 to 2026-06-24. If a Journal file is missing, add it. If the company had no transactions then, confirm."
+    }
   ]
 }

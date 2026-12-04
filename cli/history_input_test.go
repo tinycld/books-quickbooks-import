@@ -70,12 +70,15 @@ func TestCutoverInputWithHistorySendsTheChoiceAndTheHistoryFiles(t *testing.T) {
 		f.knowsKind(name, k.ID)
 		files[k.ID] = writeTestFile(t, name, "Date,Account\n01/02/2026,Checking\n")
 	}
-	if _, _, err := runCutoverPlan(t, f, map[string]any{"date": "2026-06-30", "files": files, "history": true}); err != nil {
+	if _, _, err := runCutoverPlan(t, f, map[string]any{"date": "2026-06-30", "files": files, "history": true, "history_start": "2026-01-01"}); err != nil {
 		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 	}
 	request, plan := f.planRequestOf(t)
 	if request["history"] != true {
 		t.Errorf("request history = %v, want true", request["history"])
+	}
+	if request["history_start"] != "2026-01-01" {
+		t.Errorf("request history_start = %v, want 2026-01-01", request["history_start"])
 	}
 	want := []string{"file_accounts", "file_history", "file_inventory-history", "file_open-invoices", "file_unpaid-bills"}
 	if got := requestParts(t, request); !reflect.DeepEqual(got, want) {

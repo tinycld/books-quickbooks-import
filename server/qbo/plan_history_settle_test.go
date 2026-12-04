@@ -449,15 +449,18 @@ func testWantRow(t *testing.T, resp api.PlanResponse, name, status, reason strin
 }
 
 func TestPlanHistorySettles_TargetError(t *testing.T) {
-	snapshot := testOpenSnapshot()
-	snapshot.CloseDate = "2026-07-31"
+	// The target's Error comes from a row of the A/R Aging Detail. (A close
+	// date cannot fail one transaction of the period alone: spec 10.1.4 closes
+	// the whole period.)
 	journal := testJournal(t, testBlocks(
 		testInvoiceTxn("1", "07/19/2026", "1001", "QBO case Marina", "100.00"),
 		testPaymentTxn("2", "08/09/2026", "", "QBO case Marina", "150.00"),
 		testInvoiceTxn("3", "08/20/2026", "1002", "QBO case Marina", "50.00"),
 	)...)
-	resp := testPlanHistory(t, snapshot, journal)
-	testWantRow(t, resp, testInvoiceName, api.StatusError, fmt.Sprintf(msgClosedF, "2026-07-31"))
+	open := testOpenInvoices(t, "November 29, 2026", [8]string{testBucket},
+		[8]string{"", "07/19/2026", "Invoice", "1001", "QBO case Marina", "", "", "thirty"})
+	resp := testPlanHistory(t, testOpenSnapshot(), journal, open)
+	testWantRow(t, resp, testInvoiceName, api.StatusError, fmt.Sprintf(msgEntryOpenF, 7, "A/R Aging Detail"))
 	testWantRow(t, resp, testPaymentName, api.StatusError, fmt.Sprintf(msgSettleTargetF, testInvoiceName))
 	testWantRow(t, resp, "Invoice 1002 · QBO case Marina", api.StatusError, fmt.Sprintf(msgSettleTargetF, testPaymentName))
 	if writes := testWrites(resp, api.KindHistory); len(writes) != 0 {

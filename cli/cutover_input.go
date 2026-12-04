@@ -35,10 +35,13 @@ type cutoverInput struct {
 	// transactions before the starting date from the files of the four
 	// history kinds. False when the document does not name it.
 	History bool `json:"history,omitempty"`
+	// HistoryStart is the first day of the history, YYYY-MM-DD; the server
+	// reads it only with History on.
+	HistoryStart string `json:"history_start,omitempty"`
 }
 
 // cutoverInputKeys are the top-level keys of the document.
-var cutoverInputKeys = []string{"date", "files", "mappings", "date_format", "income_and_expenses", "history"}
+var cutoverInputKeys = []string{"date", "files", "mappings", "date_format", "income_and_expenses", "history", "history_start"}
 
 // The kinds and the date formats are the server module's (api.Kinds,
 // api.HistoryKinds, api.DateFormats): the planner reads the same lists.

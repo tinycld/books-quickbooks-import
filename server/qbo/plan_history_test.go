@@ -11,10 +11,23 @@ import (
 // The history entries of the plan. The helpers of this file serve the other
 // history tests of the package too.
 
-// testPlanHistoryOn is testPlanOn with Include history on.
+// testHistoryStart is the history start of the history tests: before every
+// date of their files and before the first day of every fiscal year they
+// touch, so their transactions are in the period.
+const testHistoryStart = "2000-01-01"
+
+// testPlanHistoryOn is testPlanOn with Include history on, from
+// testHistoryStart.
 func testPlanHistoryOn(t *testing.T, date string, snapshot api.Snapshot, files ...File) api.PlanResponse {
 	t.Helper()
-	req := api.PlanRequest{Date: date, Snapshot: snapshot, IncomeAndExpenses: true, History: true}
+	return testPlanHistoryFrom(t, testHistoryStart, date, snapshot, files...)
+}
+
+// testPlanHistoryFrom is testPlanOn with Include history on and the history
+// start given.
+func testPlanHistoryFrom(t *testing.T, start, date string, snapshot api.Snapshot, files ...File) api.PlanResponse {
+	t.Helper()
+	req := api.PlanRequest{Date: date, Snapshot: snapshot, IncomeAndExpenses: true, History: true, HistoryStart: start}
 	for _, f := range files {
 		req.Files = append(req.Files, api.PlanFile{Kind: f.Kind, Part: f.Name, Mapping: f.Mapping, DateFormat: f.DateFormat})
 	}
@@ -286,8 +299,10 @@ func TestPlanHistory_Memo(t *testing.T) {
 }
 
 func TestPlanHistory_RulesOfABlock(t *testing.T) {
+	// The close date is before the opening day (spec 10.1.4): a close date on
+	// or after it closes the whole period (TestHistoryStart_CloseDate).
 	snap := testBalanceSnapshot()
-	snap.CloseDate = "2026-01-31"
+	snap.CloseDate = "2026-01-30"
 	snap.Accounts = append(snap.Accounts,
 		api.SnapshotAccount{ID: "snapar000000001", FullName: "QBO case Receivable", Type: "accounts_receivable", DetailType: "accounts_receivable"},
 		api.SnapshotAccount{ID: "snapap000000001", FullName: "QBO case Payable", Type: "accounts_payable", DetailType: "accounts_payable"})
@@ -298,7 +313,7 @@ func TestPlanHistory_RulesOfABlock(t *testing.T) {
 	}
 	snap.Vendors = []api.SnapshotVendor{{ID: "snapvend0000001", DisplayName: "QBO case Shell"}}
 	rows := testBlocks(
-		testCheckBlock("1", "01/31/2026", "100", "10.00"), // row 7: on the close date
+		testCheckBlock("1", "01/31/2026", "100", "10.00"), // row 7: before the history start
 		testCheckBlock("2", "02/01/2026", "101", "20.00"), // row 11
 		testCheckBlock("3", "11/30/2026", "102", "30.00"), // row 15: after the starting date
 		[][9]string{ // row 19: an account Books does not have
@@ -332,9 +347,9 @@ func TestPlanHistory_RulesOfABlock(t *testing.T) {
 			{"Total for 8", "", "", "", "", "", "", "25.00", "25.00"},
 		},
 	)
-	resp := testPlanHistory(t, snap, testJournal(t, rows...))
+	resp := testPlanHistoryFrom(t, "2026-02-01", testCaseDate, snap, testJournal(t, rows...))
 	k := testKind(t, resp, api.KindHistory)
-	testStatus(t, k, 7, api.StatusError, "The books are closed through 2026-01-31.")
+	testStatus(t, k, 7, api.StatusSkipped, reasonBeforeStart)
 	testStatus(t, k, 11, api.StatusReady, "")
 	testStatus(t, k, 15, api.StatusSkipped, reasonAfterStart)
 	testStatus(t, k, 19, api.StatusError, "No account named QBO case Nowhere.")

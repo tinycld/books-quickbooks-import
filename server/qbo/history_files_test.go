@@ -231,7 +231,12 @@ func TestPlanJournals_Response(t *testing.T) {
 	if fmt.Sprint(resp.JournalFiles) != fmt.Sprint(wantFiles) {
 		t.Errorf("JournalFiles = %+v, want %+v", resp.JournalFiles, wantFiles)
 	}
-	wantGaps := []api.JournalGap{{From: "2025-11-30", To: "2025-12-30", Text: testGapText("2025-11-30", "2025-12-30")}}
+	// Case (a) runs from testHistoryStart to the day before the first
+	// transaction.
+	wantGaps := []api.JournalGap{
+		{From: testHistoryStart, To: "2025-01-04", Text: testGapText(testHistoryStart, "2025-01-04")},
+		{From: "2025-11-30", To: "2025-12-30", Text: testGapText("2025-11-30", "2025-12-30")},
+	}
 	if fmt.Sprint(resp.JournalGaps) != fmt.Sprint(wantGaps) {
 		t.Errorf("JournalGaps = %+v, want %+v", resp.JournalGaps, wantGaps)
 	}

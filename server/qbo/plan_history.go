@@ -248,6 +248,8 @@ func readHistoryEntry(r *run, e *historyEntry) {
 	switch {
 	case b.Day != "" && b.Day > r.req.Date:
 		e.status, e.reason = api.StatusSkipped, reasonAfterStart
+	case b.Day != "" && b.Day < r.historyStart:
+		e.status, e.reason = api.StatusSkipped, reasonBeforeStart
 	case b.Problem != "":
 		e.fail(b.Problem)
 	case b.Empty:
@@ -339,6 +341,10 @@ func settleHistory(r *run) {
 		// longer asks for, it leaves a clearing account unbalanced.
 		case exists && ((open && !e.open) || (stock && !e.stock)):
 			e.fail(msgDeleteDraft)
+		// Spec 10.1.4: a close date on or after the opening day closes the
+		// whole period.
+		case closeDate != "" && r.openingDay != "" && r.openingDay <= closeDate:
+			e.fail(fmt.Sprintf(msgClosedF, closeDate))
 		case closeDate != "" && e.Block.Day <= closeDate:
 			e.fail(fmt.Sprintf(msgClosedF, closeDate))
 		case exists:

@@ -8,11 +8,16 @@ const (
 )
 
 // closedProblem is the Error of an opening balance or an opening stock when
-// the starting date is on or before the Books close date, or "". Dates are
-// YYYY-MM-DD text, so they compare as text.
+// its day is on or before the Books close date, or "": the starting date, or
+// with Include history on the opening day (spec 10.1.4). Dates are YYYY-MM-DD
+// text, so they compare as text.
 func (r *run) closedProblem() string {
 	closeDate := r.req.Snapshot.CloseDate
-	if closeDate != "" && r.req.Date <= closeDate {
+	day := r.req.Date
+	if r.openingDay != "" {
+		day = r.openingDay
+	}
+	if closeDate != "" && day <= closeDate {
 		return fmt.Sprintf(msgClosedF, closeDate)
 	}
 	return ""

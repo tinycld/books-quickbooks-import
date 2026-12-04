@@ -132,7 +132,7 @@ func newCutoverPlanCmd(c *client.Client) *cobra.Command {
 // headings of the input into column indexes, reads the snapshot of Books, and
 // asks the plan route for the plan: the request the app sends.
 func buildPlan(ctx context.Context, c *client.Client, in cutoverInput) (api.PlanResponse, error) {
-	req := api.PlanRequest{Date: in.Date, Files: []api.PlanFile{}, IncomeAndExpenses: in.incomeAndExpenses(), History: in.History}
+	req := api.PlanRequest{Date: in.Date, Files: []api.PlanFile{}, IncomeAndExpenses: in.incomeAndExpenses(), History: in.History, HistoryStart: in.HistoryStart}
 	parts := []client.FilePart{}
 	for _, kind := range importKinds() {
 		path, has := in.Files[kind.ID]

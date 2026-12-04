@@ -95,8 +95,9 @@ type stockKey struct {
 	parts           []stockPart
 	// order is a rank that orders the keys of one day.
 	order int
-	// after is true for a key after the starting date.
-	after   bool
+	// outside is true for a key before the history start or after the
+	// starting date.
+	outside bool
 	problem string
 }
 
@@ -145,7 +146,7 @@ func readHistoryStock(r *run) *historyStock {
 		key := historyKey(st.day, typ, number, strings.TrimSpace(s.cell(row, "name")))
 		k, known := keys[key]
 		if !known {
-			k = &stockKey{key: key, day: st.day, title: historyTitle(typ, number), after: st.day > r.req.Date}
+			k = &stockKey{key: key, day: st.day, title: historyTitle(typ, number), outside: !r.inPeriod(st.day)}
 			keys[key] = k
 			h.keys = append(h.keys, k)
 		}
@@ -160,7 +161,9 @@ func readHistoryStock(r *run) *historyStock {
 }
 
 // readStockRow reads the cells of one row. A row after the starting date is
-// Skipped, whatever its cells hold.
+// Skipped, whatever its cells hold. A row before the history start is Skipped
+// only when its cells hold no problem: its numbers feed the running sums of
+// the item.
 func readStockRow(r *run, s sheet, row Row) *stockRow {
 	st := &stockRow{row: row, label: strings.TrimSpace(s.cell(row, "product"))}
 	st.name = historyRowName(s, row)
@@ -214,6 +217,8 @@ func readStockRow(r *run, s sheet, row Row) *stockRow {
 		st.status, st.reason = api.StatusSkipped, reasonAfterStart
 	case len(problems) > 0:
 		st.fail(problems[0])
+	case st.day != "" && st.day < r.historyStart:
+		st.status, st.reason = api.StatusSkipped, reasonBeforeStart
 	case st.hundredths == 0 && st.value == 0:
 		st.status, st.reason = api.StatusSkipped, reasonNoChange
 	default:
@@ -379,12 +384,12 @@ const (
 )
 
 // historyByKey is the transactions of the Journal by key, in file order,
-// without those after the starting date.
+// without those outside the period.
 func historyByKey(r *run) map[string][]*historyEntry {
 	byKey := map[string][]*historyEntry{}
 	for _, e := range r.history {
 		b := e.Block
-		if b.Day == "" || b.Day > r.req.Date {
+		if !r.inPeriod(b.Day) {
 			continue
 		}
 		key := historyKey(b.Day, b.Type, b.Number, b.Name)
@@ -439,7 +444,7 @@ func matchHistoryStock(r *run) *historyStock {
 	}
 	byKey := historyByKey(r)
 	for _, k := range h.keys {
-		if !k.after {
+		if !k.outside {
 			k.entries = byKey[k.key]
 			matchStockKey(r, k)
 		}
@@ -512,7 +517,7 @@ func (h *historyStock) settle(r *run) {
 	stored := historyRefs(r.req.Snapshot.HistoryAdjustments)
 	closeDate := r.req.Snapshot.CloseDate
 	for _, k := range h.keys {
-		if k.after || k.problem != "" || len(k.entries) == 0 {
+		if k.outside || k.problem != "" || len(k.entries) == 0 {
 			continue
 		}
 		var open []*stockRow
@@ -553,7 +558,7 @@ func (h *historyStock) spread() bool {
 	}
 	changed := false
 	for _, k := range h.keys {
-		if k.after {
+		if k.outside {
 			continue
 		}
 		for _, st := range k.rows {
@@ -605,7 +610,7 @@ func (h *historyStock) finish(r *run) {
 		return
 	}
 	for _, k := range h.keys {
-		if k.after || k.problem != "" {
+		if k.outside || k.problem != "" {
 			continue
 		}
 		for i, part := range k.parts {
