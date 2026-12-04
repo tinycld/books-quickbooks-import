@@ -15,8 +15,7 @@ import (
 // the first fiscal year of an empty snapshot (case c of the opening entry).
 const testDesktopHistoryStart = "2025-01-01"
 
-// The two Journal files of the real set and the first day of the end of the
-// history (the Starting date, testDesktopDate).
+// The two Journal files of the real set.
 const (
 	testJournal2025 = "desktop-journal-2025.csv"
 	testJournal2026 = "desktop-journal-2026.csv"
@@ -40,7 +39,7 @@ func testDesktopHistorySet(t *testing.T) []File {
 	)
 }
 
-// testDesktopJournalFile is the journal file of a real Journal file.
+// testDesktopJournalFile reads and parses one real Journal file.
 func testDesktopJournalFile(t *testing.T, name string) (journalFile, Table) {
 	t.Helper()
 	f := testFile(t, api.KindHistory, name, fileBytes(t, testDesktopDir, name), nil)
