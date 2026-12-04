@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -325,7 +326,7 @@ func TestSnapshotFindsTheIncomeEntryByTheOpeningDayOfAHistory(t *testing.T) {
 			t.Errorf("income_expenses_entry = %v, want false", snapshot["income_expenses_entry"])
 		}
 	})
-	t.Run("a history with no Starting date matches no entry", func(t *testing.T) {
+	t.Run("a history with no history start matches no entry", func(t *testing.T) {
 		for _, memoDay := range []string{"", "2026-02-28"} {
 			f, doc := planFake(t)
 			doc["date"] = "2026-11-30"
@@ -348,6 +349,26 @@ func TestSnapshotFindsTheIncomeEntryByTheOpeningDayOfAHistory(t *testing.T) {
 			t.Errorf("income_expenses_entry = %v, want true", snapshot["income_expenses_entry"])
 		}
 	})
+}
+
+// With no history and an empty Starting date, no income entry matches: not the
+// entry whose memo is the bare prefix, and not one with a blank memo. The
+// command refuses an empty date before any read, so loadSnapshot is called
+// directly.
+func TestSnapshotMatchesNoIncomeEntryForAnEmptyStartingDate(t *testing.T) {
+	f := newFakeQBO(t)
+	f.rows = booksRows()
+	f.rows["books_journal_entries"] = []map[string]any{
+		{"id": "entryincome0008", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": fakeIncomeMemoPrefix},
+		{"id": "entryincome0007", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": ""},
+	}
+	snap, err := loadSnapshot(context.Background(), f.serve(), "", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.IncomeExpensesEntry || snap.IncomeExpensesID != "" {
+		t.Errorf("income entry = %v %q, want false and no id", snap.IncomeExpensesEntry, snap.IncomeExpensesID)
+	}
 }
 
 // The snapshot holds the lines of the opening balance entry, by account id, in

@@ -157,13 +157,15 @@ export function useBooksSnapshot(): BooksSnapshot {
         queryKey: [KEY, 'opening-lines', isActive, openingId],
     })
     // The exact memo of this run's day: the Starting date, or the opening day of a history.
-    // A history start that is no day gives '': no entry is this run's, and the bare prefix
-    // is a memo the planner never writes (it is not an empty memo, which entries can have).
+    // A day that is no day is '': no entry is this run's, as in the CLI's loadSnapshot. The
+    // query is off then (a blank memo is no filter, and the bare prefix is a real memo), and
+    // the snapshot holds no income entry without waiting for it.
     const incomeDay = includeHistory ? openingDay(historyStart) : date
+    const hasIncomeDay = incomeDay !== ''
     const incomeMemo = `${MemoIncomeExpensesPrefix}${incomeDay}`
     const income = useLiveQuery({
         query: q => {
-            if (!isActive || !entriesCollection) return null
+            if (!isActive || !entriesCollection || !hasIncomeDay) return null
             return q
                 .from({ entry: entriesCollection })
                 .where(({ entry }) =>
@@ -184,25 +186,22 @@ export function useBooksSnapshot(): BooksSnapshot {
         queryKey: [KEY, 'orders', isActive],
     })
 
-    const reads: QueryState[] = [
-        accounts,
-        customers,
-        vendors,
-        products,
-        settings,
-        opening,
-        income,
-        orders,
-    ]
-    const isError = reads.some(read => read.isError) || openingLines.isError || history.isError
+    const reads: QueryState[] = [accounts, customers, vendors, products, settings, opening, orders]
+    const isError =
+        reads.some(read => read.isError) ||
+        income.isError ||
+        openingLines.isError ||
+        history.isError
     const linesLoaded = openingId === '' || (openingLines.isEnabled && openingLines.isReady)
-    const isLoaded = reads.every(read => read.isEnabled && read.isReady) && linesLoaded
+    const incomeLoaded = !hasIncomeDay || (income.isEnabled && income.isReady)
+    const isLoaded =
+        reads.every(read => read.isEnabled && read.isReady) && linesLoaded && incomeLoaded
     const historyLists = history.lists
 
     const snapshot = useMemo(() => {
         if (!isLoaded || !historyLists) return null
         const openingEntry = opening.data?.[0]
-        const incomeEntry = income.data?.[0]
+        const incomeEntry = hasIncomeDay ? income.data?.[0] : undefined
         const setting = settings.data?.[0]
         const built: Snapshot = {
             accounts: (accounts.data ?? []).map(row => ({
@@ -256,6 +255,7 @@ export function useBooksSnapshot(): BooksSnapshot {
         return built
     }, [
         isLoaded,
+        hasIncomeDay,
         historyLists,
         accounts.data,
         customers.data,
