@@ -26,22 +26,22 @@ const (
 const (
 	testDHLineChecking    = 4
 	testDHLineCashAdvance = 6
-	testDHLineAcme        = 13
-	testDHLineAcmeRoof    = 14
-	testDHLineBolt        = 16
-	testDHLineBob         = 17
-	testDHLineVendA       = 19
-	testDHLineVendB       = 20
+	testDHLineAcme        = 15
+	testDHLineAcmeRoof    = 16
+	testDHLineBolt        = 18
+	testDHLineBob         = 19
+	testDHLineVendA       = 21
+	testDHLineVendB       = 22
 )
 
 // The rows of the case files: the first row of a Journal transaction, and
 // the rows of the two aging reports.
 const (
-	testDHRowDeposit  = 8
-	testDHRowStranger = 12
-	testDHRowNoName   = 15
-	testDHRowAdvance  = 18
-	testDHRowQuote    = 30
+	testDHRowDeposit  = 38
+	testDHRowStranger = 5
+	testDHRowNoName   = 8
+	testDHRowAdvance  = 11
+	testDHRowQuote    = 14
 	testDHRowRoof     = 3
 	testDHRowBob      = 4
 	testDHRowAcme     = 7
@@ -49,7 +49,7 @@ const (
 	testDHRowCheck    = 9
 	testDHRowBill1    = 3
 	testDHRowBill2    = 4
-	testDHRowReceipt  = 5
+	testDHRowReceipt  = 7
 	testDHRowCredit   = 8
 	testDHRowEarly    = 11
 )
@@ -193,6 +193,8 @@ func TestDesktopHistory_LineParty(t *testing.T) {
 func TestDesktopHistory_Accounts(t *testing.T) {
 	resp := testPlanDH(t, api.Snapshot{}, testDHCase(t)...)
 	testStatus(t, testKind(t, resp, api.KindHistory), testDHRowAdvance, api.StatusReady, "")
+	// Payroll:Cash advance (1044) shares the leaf: only the number 1033 finds
+	// the account of the cell.
 	advance := testEntryOf(t, testEntriesByTail(t, resp), "206", 2)
 	if got, want := advance.lines[0]["account"], testWriteID(t, resp, api.KindAccounts, testDHLineCashAdvance); got != want {
 		t.Errorf("1033 · Cash advance posts to %v, want Repayment:Cash advance %s", got, want)
@@ -220,6 +222,23 @@ func TestDesktopHistory_Accounts(t *testing.T) {
 	k := testKind(t, failed, api.KindHistory)
 	testStatus(t, k, 2, api.StatusError, fmt.Sprintf(msgNoAccountF, "9999 · Nope"))
 	testStatus(t, k, 5, api.StatusError, fmt.Sprintf(msgInactiveF, "Old Loan"))
+	// A cell with no number and a leaf that two accounts share names no one
+	// account.
+	shared := testPlanDH(t, api.Snapshot{}, testDHLists(t), testDesktopJournal(t, [][9]string{
+		{"3", "Check", "07/03/2026", "3", "", "", "1000 · Checking", "", "7.00"},
+		{"", "", "", "", "", "", "Cash advance", "7.00", ""},
+	}))
+	testStatus(t, testKind(t, shared, api.KindHistory), 2, api.StatusError, fmt.Sprintf(msgManyAccountsF, "Cash advance"))
+
+	// Online (controller ruling on concern 1): a line whose leaf two accounts
+	// share is the Online Trial Balance's Error, not "No account named".
+	online := testPlanHistoryFrom(t, "2026-02-01", testCaseDate, testBalanceSnapshot(), testJournal(t,
+		[9]string{"9"},
+		[9]string{"", "03/02/2026", "Check", "77", "", "Gas", "QBO case Checking", "", "12.00"},
+		[9]string{"", "", "", "", "", "Gas", "Fuel", "12.00", ""},
+		[9]string{"Total for 9", "", "", "", "", "", "", "12.00", "12.00"},
+	))
+	testStatus(t, testKind(t, online, api.KindHistory), 7, api.StatusError, fmt.Sprintf(msgManyAccountsF, "Fuel"))
 }
 
 func TestDesktopHistory_OpenItems(t *testing.T) {

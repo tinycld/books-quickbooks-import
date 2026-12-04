@@ -4,6 +4,8 @@ HDR	QuickBooks Premier	Version 30.0D	Release R17P	1	2026-12-01	1796165198	N	0
 ACCNT	Checking	1	BANK		1000	N
 ACCNT	Repayment	2	OCASSET		1030	N
 ACCNT	Repayment:Cash advance	3	OCASSET		1033	N
+ACCNT	Payroll	9	OCASSET		1040	N
+ACCNT	Payroll:Cash advance	10	OCASSET		1044	N
 ACCNT	Accounts Receivable	4	AR		1200	N
 ACCNT	Accounts Payable	5	AP		2000	N
 ACCNT	Opening Balance Equity	6	EQUITY	OPENBAL	3000	N
