@@ -41,6 +41,7 @@ const (
 	labelValueAfter      = "Asset value"
 	msgStockNotFirstF    = "The Inventory Valuation Detail does not start at the first transaction of %s: export it with all dates."
 	msgStockAssetValue   = "Asset Value is not an amount."
+	msgStockItemTwiceF   = "Two items of the Inventory Valuation Detail are the product %s: export the report again, or correct the item names."
 )
 
 // historyKey is the key of a transaction: the other three history reports do
@@ -94,7 +95,7 @@ func desktopRowValues(s sheet, rows []*stockRow) {
 	if problem == "" && onHand == first.hundredths {
 		return
 	}
-	notFirst := fmt.Sprintf(msgStockNotFirstF, strings.TrimSpace(first.row.Cells[0]))
+	notFirst := fmt.Sprintf(msgStockNotFirstF, first.label)
 	for _, st := range rows {
 		st.problems = append(st.problems, notFirst)
 	}
@@ -171,19 +172,9 @@ func readStockRows(r *run) *historyStock {
 	}
 	h := &historyStock{}
 	keys := map[string]*stockKey{}
-	items := map[string]int{}
 	for _, row := range s.table.Rows {
 		st := readStockRow(r, s, row)
 		h.rows = append(h.rows, st)
-		if st.item != "" {
-			i, known := items[st.item]
-			if !known {
-				i = len(h.items)
-				items[st.item] = i
-				h.items = append(h.items, nil)
-			}
-			h.items[i] = append(h.items[i], st)
-		}
 		if st.day == "" {
 			continue
 		}
@@ -198,15 +189,71 @@ func readStockRows(r *run) *historyStock {
 		st.key = k
 		k.rows = append(k.rows, st)
 	}
+	repeated := map[*stockRow]bool{}
 	if s.table.Source == api.SourceDesktop {
-		for _, rows := range h.items {
-			desktopRowValues(s, rows)
+		repeated = desktopGroupValues(s, h.rows)
+	}
+	items := map[string]int{}
+	for _, st := range h.rows {
+		if st.item == "" || repeated[st] {
+			continue
 		}
+		i, known := items[st.item]
+		if !known {
+			i = len(h.items)
+			items[st.item] = i
+			h.items = append(h.items, nil)
+		}
+		h.items[i] = append(h.items[i], st)
 	}
 	for _, st := range h.rows {
 		stockStatus(r, st)
 	}
 	return h
+}
+
+// desktopGroupValues gives the rows of each item group of a Desktop sheet
+// their values, a group at a time: a difference never crosses two groups. When
+// a later group finds a product that an earlier group found, its rows would
+// count the stock of the product two times: each gets the problem first, and
+// the rows are answered, so that they are not checked with the product's.
+func desktopGroupValues(s sheet, rows []*stockRow) map[*stockRow]bool {
+	var order []string
+	groups := map[string][]*stockRow{}
+	for _, st := range rows {
+		if st.item == "" {
+			continue
+		}
+		key := Fold(strings.Join(st.row.Group, ":"))
+		if _, known := groups[key]; !known {
+			order = append(order, key)
+		}
+		groups[key] = append(groups[key], st)
+	}
+	repeated := map[*stockRow]bool{}
+	first := map[string]struct{ group, label string }{}
+	for _, key := range order {
+		group := groups[key]
+		desktopRowValues(s, group)
+		product := group[0].product
+		if product == "" {
+			continue
+		}
+		owner, known := first[product]
+		if !known {
+			first[product] = struct{ group, label string }{key, group[0].label}
+			continue
+		}
+		if owner.group == key {
+			continue
+		}
+		twice := fmt.Sprintf(msgStockItemTwiceF, owner.label)
+		for _, st := range group {
+			st.problems = append([]string{twice}, st.problems...)
+			repeated[st] = true
+		}
+	}
+	return repeated
 }
 
 // check checks the rows of each item against what Books takes, then gives

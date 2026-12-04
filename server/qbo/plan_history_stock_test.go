@@ -820,7 +820,7 @@ func testDesktopStockRows(t *testing.T, f File) (sheet, map[string][]*stockRow) 
 		if problem != "" {
 			t.Fatalf("row %d: %s", row.Number, problem)
 		}
-		items[row.Cells[0]] = append(items[row.Cells[0]], &stockRow{row: row, hundredths: hundredths})
+		items[row.Cells[0]] = append(items[row.Cells[0]], &stockRow{row: row, label: row.Cells[0], hundredths: hundredths})
 	}
 	return s, items
 }
@@ -966,8 +966,8 @@ func TestPlanDesktopStock_ItemByReportText(t *testing.T) {
 			{"Bill", "02/01/2026", "Vend A", "7", "10", "10", "100.00"}, // row 4
 		}},
 		testDesktopItemRows{"Nope", [][7]string{
-			{"Bill", "02/01/2026", "Vend A", "7", "1", "1", "1.00"}, // row 7
-			{"Bill", "02/02/2026", "Vend A", "8", "1", "2", "2.00"}, // row 8
+			{"Bill", "02/01/2026", "Vend A", "8", "1", "1", "1.00"}, // row 7
+			{"Bill", "02/02/2026", "Vend A", "9", "1", "2", "2.00"}, // row 8
 		}})
 	var rows []*stockRow
 	testProbe(t, func(r *run) { rows = r.stock.rows })
@@ -978,6 +978,49 @@ func TestPlanDesktopStock_ItemByReportText(t *testing.T) {
 	k := testKind(t, resp, api.KindInventoryHistory)
 	for _, row := range []int{7, 8} {
 		testStatus(t, k, row, api.StatusError, "No Inventory item named Nope.")
+	}
+	testStatus(t, k, 4, api.StatusReady, "")
+}
+
+// The history planner matches the stock that planProducts read: when the run's
+// stock has no keys before the history is planned, nothing of the file is
+// matched, and so no adjustment is written. A planner that read the file
+// again would write the adjustment of the 10 units.
+func TestPlanHistoryStock_UsesTheStockOfTheRun(t *testing.T) {
+	stock := testDesktopStockFile(t, testDesktopItemRows{"Widget", [][7]string{
+		{"Bill", "02/01/2026", "Vend A", "7", "10", "10", "100.00"},
+	}})
+	saved := planLater
+	planLater = append([]func(r *run){func(r *run) {
+		if r.stock == nil || len(r.stock.keys) != 1 {
+			t.Errorf("r.stock = %+v, want one key", r.stock)
+			return
+		}
+		r.stock = &historyStock{rows: r.stock.rows}
+	}}, saved...)
+	t.Cleanup(func() { planLater = saved })
+	resp := testPlanHistory(t, testDesktopStockSnapshot(), testDesktopBill(t), stock)
+	if got := testAdjustments(t, resp); len(got) != 0 {
+		t.Errorf("%d adjustments, want none: the file was read again", len(got))
+	}
+}
+
+// Two item groups of one report that find the same product would count its
+// stock two times: every row of the second group is an Error.
+func TestPlanDesktopStock_TwoGroupsOfOneProduct(t *testing.T) {
+	stock := testDesktopStockFile(t,
+		testDesktopItemRows{"Widget", [][7]string{
+			{"Bill", "02/01/2026", "Vend A", "7", "10", "10", "100.00"}, // row 4
+		}},
+		testDesktopItemRows{"Widget (BLUE WIDGET)", [][7]string{
+			{"Bill", "02/01/2026", "Vend A", "8", "10", "10", "100.00"}, // row 7
+			{"Bill", "02/02/2026", "Vend A", "9", "5", "15", "150.00"},  // row 8
+		}})
+	resp := testPlanHistory(t, testDesktopStockSnapshot(), testDesktopBill(t), stock)
+	k := testKind(t, resp, api.KindInventoryHistory)
+	testStatus(t, k, 4, api.StatusReady, "")
+	for _, row := range []int{7, 8} {
+		testStatus(t, k, row, api.StatusError, fmt.Sprintf(msgStockItemTwiceF, "Widget"))
 	}
 }
 
