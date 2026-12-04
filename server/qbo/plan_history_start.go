@@ -25,6 +25,9 @@ const (
 	// FY1. The spec gives no text for the note: it is the plan's.
 	detailRetainedF = "Less %s, the income of the period before %s, which the history brings."
 	noteNoRetainedF = "No Retained earnings account in the Trial Balance: %s, the income of the period before %s, stays in Opening Balance Equity."
+	// detailEarlyDocsF is the detail of a clearing line of spec 10.4.4 in
+	// the income and expenses entry: the count of the documents and FY1.
+	detailEarlyDocsF = "%d invoices and bills dated before %s, the first day of the fiscal year."
 )
 
 // historyStartOf is the history start of a request: "" with Include history
@@ -182,6 +185,11 @@ func planHistoryOpening(r *run) {
 	}
 	fiscal := r.fiscalCase()
 	rows = append(append([]*balanceRow{}, rows...), r.deriveOpening(rows, fiscal)...)
+	if fiscal == incomeAfterFiscalStart {
+		// planHistoryOpening runs after the open rows are final, so the lines
+		// go in with the other rows and no entry is built twice.
+		rows = append(rows, r.earlyDocRows(r.fiscalYearOne())...)
+	}
 	// Only in case b does the history bring an income and expenses entry.
 	income := r.planOpeningEntries(rows, r.openingDay, fiscal == incomeAfterFiscalStart)
 	if fiscal == incomeAfterFiscalStart {
@@ -304,6 +312,39 @@ func (r *run) deriveOpening(rows []*balanceRow, fiscal int) []*balanceRow {
 	}
 	sort.Slice(missing, func(i, j int) bool { return missing[i].name < missing[j].name })
 	return missing
+}
+
+// earlyDocRows answers, in case b of spec 10.3, a row with number 0 for each
+// side that has documents before the history start (spec 10.4.4) dated
+// before fy1 that are not an Error: the line of the income and expenses entry
+// on the side's clearing account, the reverse of their clearing lines in the
+// party entries. The party entry is dated the opening day, in the fiscal
+// year, but the document its own day, before it: without this line the
+// fiscal year shows a clearing balance that QuickBooks does not.
+func (r *run) earlyDocRows(fy1 string) []*balanceRow {
+	var out []*balanceRow
+	for _, side := range openSides {
+		var sum int64
+		count := 0
+		for _, o := range r.openRowsOf(side) {
+			if o.early && o.status != api.StatusError && o.day < fy1 {
+				sum += o.open
+				count++
+			}
+		}
+		if sum == 0 {
+			continue
+		}
+		clearing, _ := r.clearingAccount(side.clearing)
+		line := side.signedLine(clearing, -sum)
+		out = append(out, &balanceRow{
+			name: clearing.fullName, account: clearing, found: true, incomeExpenses: true,
+			amount: line.Debit - line.Credit, status: api.StatusReady,
+			detail: fmt.Sprintf(detailEarlyDocsF, count, fy1),
+		})
+		r.hasIncomeExpenses = true
+	}
+	return out
 }
 
 // deriveIncome treats an income or expense row by the fiscal case (spec

@@ -127,8 +127,14 @@ type openRow struct {
 	// document is true for a row of the side's document type (Invoice,
 	// Bill).
 	document bool
-	// entry is the Journal transaction of the row.
+	// entry is the transaction of the row: its Journal transaction, or for a
+	// row before the history start (spec 10.4.4) its party's entry. tail is the
+	// id of the memo tail of the row's document: the Block.ID of the Journal
+	// transaction, or side.tailPrefix + partyID + "/" + n for a row before the
+	// history start; early marks such a row.
 	entry *historyEntry
+	tail  string
+	early bool
 	// status is "" until the plan knows what it does with the row.
 	status, reason string
 	details        []string
@@ -180,7 +186,14 @@ func matchHistoryOpen(r *run) *historyOpen {
 			if !o.document || o.status == api.StatusSkipped || o.day == "" {
 				continue
 			}
+			if o.partyID != "" && o.day < r.historyStart {
+				h.matchEarly(r, o)
+				continue
+			}
 			o.entry = takeOpenEntry(byKey[historyKey(o.day, side.typ, o.number, o.party)], used, o)
+			if o.entry != nil {
+				o.tail = o.entry.Block.ID
+			}
 			h.match(r, o)
 		}
 	}
@@ -394,6 +407,36 @@ func (h *historyOpen) match(r *run, o *openRow) {
 	}
 }
 
+// matchEarly binds a document row dated before the history start to the entry
+// of its party (spec 10.4.4), which addPartyEntry wrote with the row's
+// clearing line. The row has no Journal transaction to compare with, so it
+// has no "above the amount" Error and no part-paid detail; the other checks of
+// match apply.
+func (h *historyOpen) matchEarly(r *run, o *openRow) {
+	if !o.early {
+		// sideOpenings marks every such row unless the party entries are not
+		// made: a transaction of the period is not read (the side's as-of
+		// Error is set by the caller). Never a Journal transaction instead.
+		if r.unreadProblem == "" {
+			panic(fmt.Sprintf("qbo: row %d dated before the history start has no party entry", o.row.Number))
+		}
+		o.fail(r.unreadProblem)
+		return
+	}
+	o.entry = r.partyOpenings[o.side.kind+"\x00"+o.partyID].entry
+	if o.status != "" || o.entry.status == api.StatusError {
+		// spread carries the Error between the row and the entry.
+		return
+	}
+	_, problem := r.clearingAccount(o.side.clearing)
+	if problem == "" && o.side == openInvoicesSide {
+		problem = openProductProblem(r)
+	}
+	if problem != "" {
+		o.fail(problem)
+	}
+}
+
 // openProductProblem is why a product of Books named "QuickBooks open balance"
 // cannot be on an invoice line, or "".
 func openProductProblem(r *run) string {
@@ -424,7 +467,7 @@ func (h *historyOpen) settle(r *run) {
 		if o.status != "" || o.entry == nil {
 			continue
 		}
-		ref, known := stored[o.side.kind][o.entry.Block.ID]
+		ref, known := stored[o.side.kind][o.tail]
 		switch {
 		case known && ref.Status != "draft":
 			o.status, o.reason = api.StatusSkipped, reasonExists
@@ -506,7 +549,7 @@ func (h *historyOpen) doc(r *run, o *openRow, order int) plannedDoc {
 		lineID := r.id()
 		record := map[string]any{
 			"id": id, "status": "draft", "date": o.day, "due_date": o.due,
-			"memo": docMemo(o.title, o.entry.Block.ID),
+			"memo": docMemo(o.title, o.tail),
 		}
 		line := map[string]any{"id": lineID, side.lineParent: id, "position": 1, "description": openLineDescription}
 		if side == openInvoicesSide {

@@ -44,10 +44,11 @@ type partyOpening struct {
 	hasAccount bool
 }
 
-// planPartyOpenings makes the entry of each party whose opening is not 0,
-// and appends it to r.history. It runs right after planHistory and
-// checkUnread, before the open rows are matched: the party lines must be in
-// the history when the settles are matched.
+// planPartyOpenings makes the entry of each party whose opening is not 0 or
+// that has documents before the history start, and appends it to r.history.
+// It runs right after planHistory and checkUnread, before the open rows are
+// matched: the party lines must be in the history when the settles are
+// matched.
 func planPartyOpenings(r *run) {
 	for _, side := range openSides {
 		if _, ok := r.sheets[side.kind]; !ok && r.sideHasAmounts(side) {
@@ -68,7 +69,9 @@ func planPartyOpenings(r *run) {
 			continue
 		}
 		for _, p := range r.sideOpenings(side) {
-			if p.opening == 0 && p.badRow == 0 {
+			// A party with documents before the history start has an entry
+			// even at opening 0: their transaction is that entry (spec 10.4.4).
+			if p.opening == 0 && p.badRow == 0 && len(p.rows) == 0 {
 				continue
 			}
 			r.addPartyEntry(p)
@@ -131,9 +134,12 @@ func (r *run) sideOpenings(side *openSide) []*partyOpening {
 		case o.hasBalance:
 			p.open += o.balance
 		}
-		// A document row is never Skipped on or before the Starting date.
+		// A document row is never Skipped on or before the Starting date. Its
+		// document's tail counts the party's rows of this rule, the Errors too,
+		// so a corrected row keeps its number.
 		if o.document && o.day != "" && o.day < r.historyStart && o.status != api.StatusSkipped {
 			p.rows = append(p.rows, o)
+			o.early, o.tail = true, fmt.Sprintf("%s%s/%d", side.tailPrefix, o.partyID, len(p.rows))
 		}
 	}
 	for _, e := range r.history {
@@ -162,7 +168,11 @@ func (r *run) sideOpenings(side *openSide) []*partyOpening {
 }
 
 // addPartyEntry appends the entry of the party to r.history: the party line
-// on the side's account and the balancing line on Opening Balance Equity.
+// on the side's account, a clearing line for each document before the history
+// start that is not an Error (spec 10.4.4: the document posts its open
+// balance to the party, so the party line holds the rest), and the balancing
+// line on Opening Balance Equity. The party line is left out at 0, and the
+// equity line at an opening of 0.
 func (r *run) addPartyEntry(p *partyOpening) {
 	side := p.side
 	e := &historyEntry{
@@ -178,40 +188,66 @@ func (r *run) addPartyEntry(p *partyOpening) {
 		e.fail(fmt.Sprintf(msgEntryOpenF, p.badRow, side.fileName))
 		return
 	}
-	if !p.hasAccount {
-		account, ok := r.sideAccount(side)
-		if !ok {
-			e.fail(fmt.Sprintf(msgNoSideAccountF, side.accountLabel))
+	var early int64
+	var clearingLines []historyEntryLine
+	if len(p.rows) > 0 {
+		e.open = true
+		// A problem of the clearing account is the Error of each row in
+		// matchHistoryOpen, and spread makes it the entry's.
+		clearing, _ := r.clearingAccount(side.clearing)
+		for _, o := range p.rows {
+			// An Error row is an Error of the entry (spread): it has no line.
+			if o.status == api.StatusError {
+				continue
+			}
+			early += o.open
+			clearingLines = append(clearingLines, side.signedLine(clearing, o.open))
+		}
+	}
+	var lines []historyEntryLine
+	if rest := p.opening - early; rest != 0 {
+		if !p.hasAccount {
+			account, ok := r.sideAccount(side)
+			if !ok {
+				e.fail(fmt.Sprintf(msgNoSideAccountF, side.accountLabel))
+				return
+			}
+			p.account = account
+		}
+		partyLine := side.signedLine(p.account, rest)
+		if side == openInvoicesSide {
+			partyLine.customer = p.partyID
+		} else {
+			partyLine.vendor = p.partyID
+		}
+		lines = append(lines, partyLine)
+	}
+	lines = append(lines, clearingLines...)
+	if p.opening != 0 {
+		obe, problem := r.openingBalanceEquity()
+		if problem != "" {
+			e.fail(problem)
 			return
 		}
-		p.account = account
+		// The equity line is on the other side of the opening.
+		lines = append(lines, side.signedLine(obe, -p.opening))
 	}
-	obe, problem := r.openingBalanceEquity()
-	if problem != "" {
-		e.fail(problem)
-		return
-	}
-	partyLine := historyEntryLine{account: p.account}
-	if side == openInvoicesSide {
-		partyLine.customer = p.partyID
-	} else {
-		partyLine.vendor = p.partyID
-	}
-	equityLine := historyEntryLine{account: obe}
-	amount := p.opening
-	if amount < 0 {
-		amount = -amount
-	}
-	side.setAmount(&partyLine, amount)
-	side.setAmount(&equityLine, amount)
-	// The equity line is on the other side of the party line.
-	equityLine.Debit, equityLine.Credit = equityLine.Credit, equityLine.Debit
-	if p.opening < 0 {
-		partyLine.Debit, partyLine.Credit = partyLine.Credit, partyLine.Debit
-		equityLine.Debit, equityLine.Credit = equityLine.Credit, equityLine.Debit
-	}
-	e.Lines = []historyEntryLine{partyLine, equityLine}
+	e.Lines = lines
 	e.Out = append([]historyEntryLine{}, e.Lines...)
+}
+
+// signedLine is a line on the account of amount on the side's own sign: a
+// debit of a positive amount for the invoices, a credit for the bills, and
+// the other side for an amount below 0.
+func (side *openSide) signedLine(account accountRef, amount int64) historyEntryLine {
+	line := historyEntryLine{account: account}
+	if amount < 0 {
+		side.setAmount(&line, -amount)
+		line.Debit, line.Credit = line.Credit, line.Debit
+		return line
+	}
+	side.setAmount(&line, amount)
+	return line
 }
 
 // sideAccount is the account of a party entry with no line of the period:
