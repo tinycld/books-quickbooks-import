@@ -360,16 +360,17 @@ func (r *run) earlyDocRows(fy1 string) []*balanceRow {
 	return out
 }
 
-// earlyDocsFailed is true while a document row before the history start
-// (spec 10.4.4) dated before fy1 is an Error, on either side. Its clearing
-// line is not in the income and expenses entry, and once the user corrects
-// the row the entry is in Books: the next run would never write the line, and
-// the fiscal year would keep a clearing balance that QuickBooks does not
-// show. So the entry waits for the correction.
+// earlyDocsFailed is true while a document row dated before fy1, or whose
+// date is not read, is an Error, on either side, whatever its party. Such a
+// row is (or, once corrected, becomes) a row before the history start (spec
+// 10.4.4) whose clearing line is not in the income and expenses entry, and
+// once the user corrects the row the entry is in Books: the next run would
+// never write the line, and the fiscal year would keep a clearing balance
+// that QuickBooks does not show. So the entry waits for the correction.
 func (r *run) earlyDocsFailed(fy1 string) bool {
 	for _, side := range openSides {
 		for _, o := range r.openRowsOf(side) {
-			if r.beforeStart(o) && o.day < fy1 && o.status == api.StatusError {
+			if o.document && (o.day == "" || o.day < fy1) && o.status == api.StatusError {
 				return true
 			}
 		}

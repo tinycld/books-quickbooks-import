@@ -863,6 +863,28 @@ func TestPartyOpening_EarlyDocsInIncomeEntry(t *testing.T) {
 	wantRowsZero("(7) the switch on", on, api.StatusReady, "")
 	testStatus(t, testKind(t, on, api.KindOpenInvoices), 6, api.StatusSkipped, reasonExists)
 	testStatus(t, testKind(t, on, api.KindUnpaidBills), 6, api.StatusSkipped, reasonExists)
+
+	// (8) An invoice row that is an Error and is no row before the history
+	// start yet: once the user corrects it, it is one. Its party is not found
+	// and it is dated before FY1, or its date is not read: the entry is held.
+	for _, c := range []struct {
+		label  string
+		row    [8]string
+		reason string
+	}{
+		{"party not found", [8]string{"", "12/20/2025", "Invoice", "904", "Nobody", "", "", "10.00"}, fmt.Sprintf(msgNoCustomerF, "Nobody")},
+		{"date not read", [8]string{"", "13/45/2025", "Invoice", "905", "A", "", "", "10.00"}, fmt.Sprintf(msgStockDateF, "13/45/2025", "M/D/YYYY")},
+	} {
+		resp = plan(start, 1, true, testPartySnapshot(), "900.00", c.row)
+		testStatus(t, testKind(t, resp, api.KindOpenInvoices), 8, api.StatusError, c.reason)
+		if n := testGroupsOf(resp, api.KindIncomeExpenses); n != 0 {
+			t.Errorf("(8) %s: %d groups of the kind income-expenses, want 0", c.label, n)
+		}
+		testStatus(t, testKind(t, resp, api.KindBalances), 7, api.StatusError, held)
+		if row := testRowZero(t, testKind(t, resp, api.KindBalances), api.ClearingBillsName); row.Status != api.StatusError || row.Reason != held {
+			t.Errorf("(8) %s: the row 0 of %s: %+v, want the Error %q", c.label, api.ClearingBillsName, row, held)
+		}
+	}
 }
 
 // testEarlySnapshotAfter is base with the Books that the plan first makes:
