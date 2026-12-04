@@ -247,28 +247,76 @@ func (r *run) addPartyEntry(p *partyOpening) {
 }
 
 // partyOpeningLess adds the opening of each party entry that Books gets or
-// holds to openingLess of its account (spec 10.2.4): the history's opening
-// balance entry brings only the rest of the account. It counts the whole
-// opening, also the part that the documents before the history start bring.
-// A party entry that is an Error gives nothing: its balance stays in the
-// account's line. It runs once every status is final, before
-// planHistoryOpening.
+// holds to openingLess (spec 10.2.4): the history's opening balance entry
+// brings only the rest of each account. The party line's part is less on the
+// party line's account, and each document before the history start is less
+// on the account its Books invoice or bill posts to (docAccount), which can
+// be another account of the side's type. A party entry that is an Error
+// gives nothing: its balance stays in the account's line. It runs once every
+// status is final, before planHistoryOpening.
 func partyOpeningLess(r *run) {
+	less := func(side *openSide, account accountRef, amount int64) {
+		line := side.signedLine(account, amount)
+		r.openingLess[account.id] += line.Debit - line.Credit
+	}
 	for _, p := range r.partyOpenings {
 		if p.entry == nil || !p.entry.inBooks() || p.opening == 0 {
 			continue
 		}
-		account := p.account
-		if account.id == "" {
-			// The party line is 0: the documents post to the side's account.
-			var ok bool
-			if account, ok = r.sideAccount(p.side); !ok {
+		// As addPartyEntry: an Error row has no clearing line. An entry that
+		// Books gets has none (spread), but the sum must match its lines.
+		var early int64
+		doc, hasDoc := r.docAccount(p.side)
+		for _, o := range p.rows {
+			if o.status == api.StatusError {
 				continue
 			}
+			early += o.open
+			// With no account of the type, Books makes one when it posts the
+			// document; the opening balance entry has no line on it.
+			if hasDoc {
+				less(p.side, doc, o.open)
+			}
 		}
-		line := p.side.signedLine(account, p.opening)
-		r.openingLess[account.id] += line.Debit - line.Credit
+		if rest := p.opening - early; rest != 0 && p.account.id != "" {
+			less(p.side, p.account, rest)
+		}
 	}
+}
+
+// docAccount is the account that Books posts an invoice (a bill) of the side
+// to: the first active account of the side's type in chart order, as Books'
+// ensureReceivables (ensurePayables) picks it. An account that the plan
+// makes inactive (a hidden record that the import does not use) is not
+// active when the documents post.
+func (r *run) docAccount(side *openSide) (accountRef, bool) {
+	var found []accountRef
+	for _, a := range r.accountsByID {
+		if a.typ != side.accountType || a.inactive {
+			continue
+		}
+		if rec, hidden := r.hidden[a.id]; hidden && !rec.used {
+			continue
+		}
+		found = append(found, a)
+	}
+	if len(found) == 0 {
+		return accountRef{}, false
+	}
+	sort.Slice(found, func(i, j int) bool { return chartOrderLess(found[i], found[j]) })
+	return found[0], true
+}
+
+// chartOrderLess is Books' chart order: by number, the unnumbered last, then
+// by id.
+func chartOrderLess(a, b accountRef) bool {
+	if (a.number == "") != (b.number == "") {
+		return a.number != ""
+	}
+	if a.number != b.number {
+		return a.number < b.number
+	}
+	return a.id < b.id
 }
 
 // signedLine is a line on the account of amount on the side's own sign: a

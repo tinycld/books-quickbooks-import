@@ -1064,6 +1064,50 @@ func TestPartyOpening_OpeningLessWithEarlyInvoice(t *testing.T) {
 	}
 }
 
+func TestPartyOpening_OpeningLessByAccount(t *testing.T) {
+	// Two Accounts receivable accounts. The party line of A lands on AR Other,
+	// the first Trial Balance row of the type; Books posts the early invoice
+	// to AR Main, the first in chart order (number 1100 before 1200).
+	const arMain, arOther = "snaparmain00001", "snaparother0001"
+	snap := testPartySnapshot()
+	var accounts []api.SnapshotAccount
+	for _, a := range snap.Accounts {
+		if a.Type != "accounts_receivable" {
+			accounts = append(accounts, a)
+		}
+	}
+	snap.Accounts = append(accounts,
+		api.SnapshotAccount{ID: arOther, Number: "1200", FullName: "AR Other", Type: "accounts_receivable", DetailType: "accounts_receivable"},
+		api.SnapshotAccount{ID: arMain, Number: "1100", FullName: "AR Main", Type: "accounts_receivable", DetailType: "accounts_receivable"})
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{"", "01/15/2026", "Invoice", "901", "A", "", "", "300.00"},   // row 6
+		[8]string{"", "02/01/2026", "Journal Entry", "", "A", "", "", "70.00"}) // row 7
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"AR Other", "70.00", ""}, [3]string{"AR Main", "300.00", ""})
+	var planned *run
+	testProbe(t, func(r *run) { planned = r })
+	resp := testPlanParties(t, snap, testEarlyJournal(t), invoices, balances)
+	e, ok := testPartyEntries(t, resp)["ar-"+testPartyA]
+	if !ok || len(e.lines) != 3 {
+		t.Fatalf("the entry of A: %v, want the party line, a clearing line and the equity line", e)
+	}
+	testPartyLine(t, e.lines[0], arOther, 7000, "customer", testPartyA)
+	if len(testInvoices(t, resp)) != 1 {
+		t.Fatalf("invoices %v, want the early invoice", testInvoices(t, resp))
+	}
+	for account, want := range map[string]int64{arOther: 7000, arMain: 30000} {
+		if got := planned.openingLess[account]; got != want {
+			t.Errorf("openingLess of %s %d, want %d", account, got, want)
+		}
+	}
+	nets := testOpeningNetsOn(t, resp, testPartiesDay)
+	for _, account := range []string{arOther, arMain} {
+		if line, ok := nets[account]; ok {
+			t.Errorf("the opening balance entry has a line of %d on %s, want none", line, account)
+		}
+	}
+}
+
 func TestPartyOpening_ErrorEntryIsNotLess(t *testing.T) {
 	invoices := testOpenInvoices(t, testOpeningAsOf,
 		[8]string{"", "02/01/2026", "Journal Entry", "", "A", "", "", "60.00"}) // row 6
@@ -1077,22 +1121,27 @@ func TestPartyOpening_ErrorEntryIsNotLess(t *testing.T) {
 	snap.HistoryEntries = []api.HistoryEntryRef{{ID: "snappartydraft1", Memo: memoPartyOpening + " · A [QB " + tail + " open]", Status: "draft"}}
 	first := testPlanParties(t, snap, journal, invoices, balances)
 	testWantRow(t, first, partyRow, api.StatusError, msgDeleteDraft)
+	// Ruling 59, not rule C: while the party entry is this Error, the payment
+	// is held with the settle-target Error, so it settles no wrong line.
+	testWantRow(t, first, "Payment · A", api.StatusError, fmt.Sprintf(msgSettleTargetF, partyRow))
 	if got := testOpeningNetsOn(t, first, testPartiesDay)[testReceivable]; got != 10000 {
 		t.Errorf("the Accounts receivable line %d, want 10000", got)
 	}
 
 	// The user deleted the draft; Books holds the opening balance entry of the
-	// first run and its payment.
+	// first run, not the payment that it held. Rule C: the payment comes in,
+	// unsettled, and it is the one history entry written.
 	second := testPlanParties(t, testEarlySnapshotAfter(t, testPartySnapshot(), first), journal, invoices, balances)
 	testWantRow(t, second, partyRow, api.StatusError, msgPartyAfterOpening)
-	if row := testRowNamed(t, testKind(t, second, api.KindHistory), "Payment · A"); row.Status == api.StatusError {
-		t.Errorf("the payment of A: %+v, want no Error", row)
+	testWantRow(t, second, "Payment · A", api.StatusReady, "")
+	entries := testEntriesByID(t, second)
+	if len(entries) != 1 || len(entries["2"].lines) != 2 {
+		t.Fatalf("history entries %v, want only the payment of A", entries)
 	}
-	if entries := testPartyEntries(t, second); len(entries) != 0 {
-		t.Errorf("party entries %v, want none", entries)
-	}
-	if n := testGroupsOf(second, api.KindHistory); n != 0 {
-		t.Errorf("%d groups of the kind history, want none", n)
+	for _, line := range entries["2"].lines {
+		if line["settles"] != nil {
+			t.Errorf("the payment's line %v settles, want no settles", line)
+		}
 	}
 }
 

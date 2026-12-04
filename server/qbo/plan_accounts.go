@@ -182,11 +182,11 @@ func (n *accountNode) parentRecord() string {
 
 // nodeRef is the account of a node the plan creates.
 func nodeRef(n *accountNode) accountRef {
-	return accountRef{id: n.id, typ: n.typ, detail: n.detailType, fullName: n.fullName}
+	return accountRef{id: n.id, typ: n.typ, detail: n.detailType, fullName: n.fullName, number: n.number}
 }
 
 func snapshotRef(a api.SnapshotAccount) accountRef {
-	return accountRef{id: a.ID, typ: a.Type, detail: a.DetailType, inactive: a.Inactive, fullName: a.FullName}
+	return accountRef{id: a.ID, typ: a.Type, detail: a.DetailType, inactive: a.Inactive, fullName: a.FullName, number: a.Number}
 }
 
 // read applies the rules of one row that need no other row, in this order:

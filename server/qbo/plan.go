@@ -127,6 +127,9 @@ type accountRef struct {
 	inactive        bool
 	// fullName is the name the user knows the account by.
 	fullName string
+	// number is the account's number in Books, "" for none. Books picks the
+	// account of a document by it (chartOrderLess).
+	number string
 }
 
 type productRef struct {
@@ -486,7 +489,7 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		r.kinds[id] = &api.PlanKind{Kind: id, Rows: []api.PlanRow{}}
 	}
 	for _, a := range req.Snapshot.Accounts {
-		ref := accountRef{id: a.ID, typ: a.Type, detail: a.DetailType, inactive: a.Inactive, fullName: a.FullName}
+		ref := snapshotRef(a)
 		r.addAccount(a.FullName, ref)
 		r.addAccountNumber(a.Number, ref)
 	}

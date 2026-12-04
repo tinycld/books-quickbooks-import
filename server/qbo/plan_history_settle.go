@@ -83,16 +83,22 @@ func matchHistorySettles(r *run) *historySettle {
 }
 
 // holdForParties links each transaction that would settle the line of a party
-// entry with an Error (spec 10.4) to that entry: the entry has no line, so
-// nothing pairs with it, but once the user corrects it its line is the oldest
-// of the party (history spec 13), so a transaction written now would settle
-// the wrong line. A line of the party that settles, or that pays or credits
-// (a credit of A/R, a debit of A/P), holds its transaction; spread makes it
-// an Error, as for a stored draft.
+// entry with an Error (spec 10.4) to that entry: nothing pairs with the
+// entry, but once the user corrects it its line is the oldest of the party
+// (history spec 13), so a transaction written now would settle the wrong
+// line. Nothing pairs with an entry that has no line, nor with a stored draft
+// (addStored offers no line of a draft, ruling 59). A line of the party that
+// settles, or that pays or credits (a credit of A/R, a debit of A/P), holds
+// its transaction; spread makes it an Error, as for a stored draft.
 func (h *historySettle) holdForParties(r *run) {
 	failed := map[string]*partyOpening{}
 	for _, p := range r.partyOpenings {
-		if e := p.entry; e != nil && e.status == api.StatusError && !e.held && !e.afterOpening && len(e.Out) == 0 {
+		e := p.entry
+		if e == nil || e.status != api.StatusError || e.afterOpening {
+			continue
+		}
+		draft := e.held && e.ref.Status == "draft"
+		if draft || (!e.held && len(e.Out) == 0) {
 			failed[p.side.accountType+"/"+p.partyID] = p
 		}
 	}
