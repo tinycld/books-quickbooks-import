@@ -79,35 +79,23 @@ func TestKinds_HistoryKindsComeAfterTheCutoverKinds(t *testing.T) {
 	}
 }
 
-func groupOfRow(t *testing.T, table Table, number int) []string {
-	t.Helper()
-	for _, row := range table.Rows {
-		if row.Number == number {
-			return row.Group
-		}
-	}
-	t.Fatalf("the table has no row %d", number)
-	return nil
-}
-
-// Row.Group of the real files: the aging bucket of an A/R and an A/P row (a
-// sub-customer is in the name cell, not a group), the transaction id of a
-// Journal block.
+// Row.Group of the real files: the transaction id of a Journal block, the item
+// of a valuation detail block. An aging file has no group path (the party is
+// its own column, the bucket is read by nobody).
 func TestReadTable_GroupPaths(t *testing.T) {
-	invoices := readRealTable(t, "testdrive-ar-aging-detail.csv", api.KindOpenInvoices)
-	for number, want := range map[int][]string{
-		7:  {"61 - 90 days past due"},
-		12: {"31 - 60 days past due"},
-		19: {"1 - 30 days past due"},
-		31: {"CURRENT"},
+	for _, c := range []struct{ name, kind string }{
+		{"testdrive-ar-aging-detail.csv", api.KindOpenInvoices},
+		{"testdrive-ap-aging-detail.csv", api.KindUnpaidBills},
 	} {
-		if got := groupOfRow(t, invoices, number); !reflect.DeepEqual(got, want) {
-			t.Errorf("A/R aging row %d: Group = %q, want %q", number, got, want)
+		table := readRealTable(t, c.name, c.kind)
+		for _, row := range table.Rows {
+			if row.Group != nil {
+				t.Fatalf("%s row %d: Group = %q, want nil", c.name, row.Number, row.Group)
+			}
 		}
-	}
-	bills := readRealTable(t, "testdrive-ap-aging-detail.csv", api.KindUnpaidBills)
-	if got := groupOfRow(t, bills, 7); !reflect.DeepEqual(got, []string{"31 - 60 days past due"}) {
-		t.Errorf("A/P aging row 7: Group = %q", got)
+		if table.EmptyGroups != nil {
+			t.Errorf("%s: EmptyGroups = %+v, want nil", c.name, table.EmptyGroups)
+		}
 	}
 	journal := readRealTable(t, "testdrive-journal.csv", api.KindHistory)
 	for _, row := range journal.Rows {

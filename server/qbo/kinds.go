@@ -237,8 +237,8 @@ var groupKinds = map[string]bool{
 
 // pathKinds are the reports whose rows need the group rows they are under
 // (Row.Group): the transaction id of a Journal block, the item of an Inventory
-// Valuation Detail block, the aging bucket of an open item (not read: the party
-// is its own column).
+// Valuation Detail block. An aging report is not here: its party is its own
+// column and nothing reads its bucket.
 var pathKinds = map[string]bool{
-	api.KindHistory: true, api.KindInventoryHistory: true, api.KindOpenInvoices: true, api.KindUnpaidBills: true,
+	api.KindHistory: true, api.KindInventoryHistory: true,
 }
