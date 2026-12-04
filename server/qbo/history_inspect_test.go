@@ -18,10 +18,11 @@ var testHistoryFiles = []struct {
 	{"testdrive-journal.xlsx", api.KindHistory, 0, ""},
 	{"testdrive-inventory-valuation-detail.csv", api.KindInventoryHistory, 0, ""},
 	{"testdrive-inventory-valuation-detail.xlsx", api.KindInventoryHistory, 0, ""},
-	{"testdrive-open-invoices.csv", api.KindOpenInvoices, 20, "2026-11-29"},
-	{"testdrive-open-invoices.xlsx", api.KindOpenInvoices, 20, "2026-11-29"},
-	{"testdrive-unpaid-bills.csv", api.KindUnpaidBills, 5, ""},
-	{"testdrive-unpaid-bills.xlsx", api.KindUnpaidBills, 5, ""},
+	{"testdrive-ar-aging-detail.csv", api.KindOpenInvoices, 20, "2026-12-02"},
+	{"testdrive-ar-aging-detail.xlsx", api.KindOpenInvoices, 20, "2026-12-02"},
+	// The as-of title of an unpaid-bills file is not read (asOfKinds).
+	{"testdrive-ap-aging-detail.csv", api.KindUnpaidBills, 5, ""},
+	{"testdrive-ap-aging-detail.xlsx", api.KindUnpaidBills, 5, ""},
 }
 
 func TestInspect_HistoryKinds(t *testing.T) {
@@ -99,25 +100,24 @@ func groupOfRow(t *testing.T, table Table, number int) []string {
 	return nil
 }
 
-// Row.Group of the real files: a customer, a sub-customer under its parent, a
-// vendor, the transaction id of a Journal block.
+// Row.Group of the real files: the aging bucket of an A/R and an A/P row (a
+// sub-customer is in the name cell, not a group), the transaction id of a
+// Journal block.
 func TestReadTable_GroupPaths(t *testing.T) {
-	invoices := readRealTable(t, "testdrive-open-invoices.csv", api.KindOpenInvoices)
+	invoices := readRealTable(t, "testdrive-ar-aging-detail.csv", api.KindOpenInvoices)
 	for number, want := range map[int][]string{
-		7:  {"Ada's Orchid Gardens"},
-		14: {"Hartley Outdoor Supply", "0412 Harbor Ridge Ln"},
-		18: {"Hartley Outdoor Supply", "81 Lark Lane"},
-		22: {"Priya Ramanathan"},
-		48: {"Nadia Colburn", "Colburn Studio"},
-		62: {"Lindgren Consulting"},
+		7:  {"61 - 90 days past due"},
+		12: {"31 - 60 days past due"},
+		19: {"1 - 30 days past due"},
+		31: {"CURRENT"},
 	} {
 		if got := groupOfRow(t, invoices, number); !reflect.DeepEqual(got, want) {
-			t.Errorf("open invoices row %d: Group = %q, want %q", number, got, want)
+			t.Errorf("A/R aging row %d: Group = %q, want %q", number, got, want)
 		}
 	}
-	bills := readRealTable(t, "testdrive-unpaid-bills.csv", api.KindUnpaidBills)
-	if got := groupOfRow(t, bills, 16); !reflect.DeepEqual(got, []string{"NV&P"}) {
-		t.Errorf("unpaid bills row 16: Group = %q", got)
+	bills := readRealTable(t, "testdrive-ap-aging-detail.csv", api.KindUnpaidBills)
+	if got := groupOfRow(t, bills, 7); !reflect.DeepEqual(got, []string{"31 - 60 days past due"}) {
+		t.Errorf("A/P aging row 7: Group = %q", got)
 	}
 	journal := readRealTable(t, "testdrive-journal.csv", api.KindHistory)
 	for _, row := range journal.Rows {

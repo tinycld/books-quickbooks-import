@@ -50,7 +50,7 @@ func testStockFile(t *testing.T, rows ...[9]string) File {
 func TestReadHistoryStock_TheRealSet(t *testing.T) {
 	var h *historyStock
 	testProbe(t, func(r *run) { h = readHistoryStock(r) })
-	testPlanHistory(t, api.Snapshot{}, append(testHistorySet(t),
+	testRealPlanHistory(t, api.Snapshot{}, append(testHistorySet(t),
 		testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"))...)
 	if h == nil || len(h.rows) != 16 || len(h.items) != 4 || len(h.keys) != 6 {
 		t.Fatalf("the Valuation Detail reads as %+v; want 16 rows, 4 items, 6 keys", h)
@@ -58,7 +58,7 @@ func TestReadHistoryStock_TheRealSet(t *testing.T) {
 	var total int64
 	for _, st := range h.rows {
 		total += st.value
-		if st.status != "" || st.product == "" || st.day != "2026-11-03" {
+		if st.status != "" || st.product == "" || st.day != "2026-11-08" {
 			t.Errorf("row %d: %+v", st.row.Number, st)
 		}
 	}
@@ -78,7 +78,7 @@ func TestReadHistoryStock_TheRealSet(t *testing.T) {
 	if got := strings.Join(titles, "; "); got != want {
 		t.Errorf("the order of the day: %s; want %s", got, want)
 	}
-	if st := h.rows[0]; st.name != "Inventory Adjust START · "+st.label || st.detail != fmt.Sprintf("2026-11-03, quantity %s, cost %s.", quantityText(st.hundredths), centsText(st.value)) {
+	if st := h.rows[0]; st.name != "Inventory Adjust START · "+st.label || st.detail != fmt.Sprintf("2026-11-08, quantity %s, cost %s.", quantityText(st.hundredths), centsText(st.value)) {
 		t.Errorf("row %d: name %q, detail %q", st.row.Number, st.name, st.detail)
 	}
 }
@@ -265,7 +265,7 @@ func TestHistoryStock_OrderOfADay(t *testing.T) {
 
 // An unknown kind is a programmer error: it would make an account with no name.
 func TestClearingAccount_UnknownKind(t *testing.T) {
-	r := newRun(api.PlanRequest{Date: testDate}, testCounter(), map[string]sheet{})
+	r := newRun(api.PlanRequest{Date: testCaseDate}, testCounter(), map[string]sheet{})
 	defer func() {
 		if recover() == nil {
 			t.Errorf("an unknown clearing kind did not panic")
@@ -279,7 +279,7 @@ func TestClearingAccount(t *testing.T) {
 		return api.Snapshot{Accounts: []api.SnapshotAccount{{ID: "snapclear000001", FullName: api.ClearingInventoryName, Type: typ, DetailType: typ, Inactive: inactive}}}
 	}
 	newTestRun := func(snap api.Snapshot) *run {
-		return newRun(api.PlanRequest{Date: testDate, Snapshot: snap}, testCounter(), map[string]sheet{})
+		return newRun(api.PlanRequest{Date: testCaseDate, Snapshot: snap}, testCounter(), map[string]sheet{})
 	}
 	r := newTestRun(api.Snapshot{})
 	ref, problem := r.clearingAccount(clearingStock)
@@ -387,14 +387,14 @@ func testClearingID(t *testing.T, resp api.PlanResponse, name string) string {
 }
 
 func TestPlanHistoryStock_TheRealSet(t *testing.T) {
-	resp := testPlanHistory(t, api.Snapshot{}, append(testHistorySet(t),
+	resp := testRealPlanHistory(t, api.Snapshot{}, append(testHistorySet(t),
 		testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"))...)
 	k := testKind(t, resp, api.KindInventoryHistory)
 	if got := testCounts(k); len(k.Rows) != 16 || got["ready: "] != 16 {
 		t.Fatalf("%d rows: %v; want 16 Ready", len(k.Rows), got)
 	}
-	if got := testCounts(testKind(t, resp, api.KindHistory)); got["ready: "] != 126 {
-		t.Fatalf("history rows: %v; want 126 Ready", got)
+	if got := testCounts(testKind(t, resp, api.KindHistory)); got["ready: "] != 125 {
+		t.Fatalf("history rows: %v; want 125 Ready", got)
 	}
 	if bal := testKind(t, resp, api.KindBalances); bal.Errors != 0 {
 		t.Errorf("the Trial Balance check has %d Errors", bal.Errors)
@@ -409,7 +409,7 @@ func TestPlanHistoryStock_TheRealSet(t *testing.T) {
 			asset = w.ID
 		}
 	}
-	// The adjustments of 11/03 in the order of the rows of each item: Invoice
+	// The adjustments of 11/08 in the order of the rows of each item: Invoice
 	// 1035 is before the Bill in the rows of Sand Filter.
 	adjustments := testAdjustments(t, resp)
 	var memos []string
@@ -417,7 +417,7 @@ func TestPlanHistoryStock_TheRealSet(t *testing.T) {
 	lines := 0
 	for _, a := range adjustments {
 		memos = append(memos, a.body["memo"].(string))
-		if a.body["account"] != clearing || a.body["date"] != "2026-11-03" || a.body["kind"] != "manual" || a.body["status"] != "draft" {
+		if a.body["account"] != clearing || a.body["date"] != "2026-11-08" || a.body["kind"] != "manual" || a.body["status"] != "draft" {
 			t.Errorf("adjustment %v", a.body)
 		}
 		for _, line := range a.lines {

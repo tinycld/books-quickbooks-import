@@ -15,11 +15,11 @@ import (
 )
 
 // The reader against the real QuickBooks Online exports of
-// tests/fixtures/qbo (never edited) and the hand-built cases of
+// tests/fixtures/qbo-r2 (round 2, never edited) and the hand-built cases of
 // tests/fixtures/qbo-cases. The .xls files are in xls_test.go.
 
 const (
-	testRealDir  = "../../tests/fixtures/qbo"
+	testRealDir  = "../../tests/fixtures/qbo-r2"
 	testCasesDir = "../../tests/fixtures/qbo-cases"
 	// testDesktopDir holds the QuickBooks Desktop exports (never edited).
 	testDesktopDir = "../../tests/fixtures/qbd"
@@ -154,8 +154,8 @@ func TestInspect_InventoryValuation(t *testing.T) {
 	requireKind(t, name, got, "inventory")
 	requireHeadings(t, name, got.Headings, []string{"", "SKU", "Qty", "Asset Value", "Calc. Avg"})
 	requireColumns(t, name, got.Mapping, map[string]int{"name": 0, "quantity": 2, "value": 3})
-	if got.AsOf != "2026-11-29" {
-		t.Errorf("%s: AsOf = %q, want 2026-11-29", name, got.AsOf)
+	if got.AsOf != testDate {
+		t.Errorf("%s: AsOf = %q, want %s", name, got.AsOf, testDate)
 	}
 	// Group rows, "Total for …" rows, TOTAL and the footer are not counted.
 	if got.RowCount != 4 {
@@ -170,8 +170,8 @@ func TestInspect_TrialBalance(t *testing.T) {
 		requireKind(t, name, got, "balances")
 		requireHeadings(t, name, got.Headings, []string{"Account Name", "Debit", "Credit"})
 		requireColumns(t, name, got.Mapping, map[string]int{"account": 0, "debit": 1, "credit": 2})
-		if got.AsOf != "2026-11-29" {
-			t.Errorf("%s: AsOf = %q, want 2026-11-29", name, got.AsOf)
+		if got.AsOf != testDate {
+			t.Errorf("%s: AsOf = %q, want %s", name, got.AsOf, testDate)
 		}
 		counts = append(counts, got.RowCount)
 	}
@@ -289,11 +289,11 @@ func TestReadTable_TrialBalance(t *testing.T) {
 		}
 		// The .xlsx holds floats such as 5281.5199999999995: each rounds to
 		// cents, or the sums miss.
-		if debit := sumColumnCents(t, name, table.Rows, 1); debit != 4142160 {
-			t.Errorf("%s: Debit cents add to %d, want 4142160", name, debit)
+		if debit := sumColumnCents(t, name, table.Rows, 1); debit != 4138760 {
+			t.Errorf("%s: Debit cents add to %d, want 4138760", name, debit)
 		}
-		if credit := sumColumnCents(t, name, table.Rows, 2); credit != 4142160 {
-			t.Errorf("%s: Credit cents add to %d, want 4142160", name, credit)
+		if credit := sumColumnCents(t, name, table.Rows, 2); credit != 4138760 {
+			t.Errorf("%s: Credit cents add to %d, want 4138760", name, credit)
 		}
 	}
 }

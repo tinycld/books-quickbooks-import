@@ -360,7 +360,7 @@ func TestDesktopTable_OldOpenItems(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r := newRun(api.PlanRequest{Date: testDate}, testCounter(), map[string]sheet{c.kind: s})
+		r := newRun(api.PlanRequest{Date: testCaseDate}, testCounter(), map[string]sheet{c.kind: s})
 		parties := map[int]string{}
 		for _, row := range s.table.Rows {
 			parties[row.Number] = readOpenRow(r, c.side, s, row).party
@@ -390,7 +390,7 @@ func TestDesktopHistory_AgingParty(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r := newRun(api.PlanRequest{Date: testDate}, testCounter(), map[string]sheet{c.kind: s})
+		r := newRun(api.PlanRequest{Date: testCaseDate}, testCounter(), map[string]sheet{c.kind: s})
 		for _, row := range s.table.Rows {
 			o := readOpenRow(r, c.side, s, row)
 			if want := strings.TrimSpace(row.Cells[c.column]); o.party != want || want == "" {

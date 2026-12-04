@@ -25,7 +25,14 @@ func testPlanHistoryOn(t *testing.T, date string, snapshot api.Snapshot, files .
 	return resp
 }
 
+// testPlanHistory plans the case files on their Starting date.
 func testPlanHistory(t *testing.T, snapshot api.Snapshot, files ...File) api.PlanResponse {
+	t.Helper()
+	return testPlanHistoryOn(t, testCaseDate, snapshot, files...)
+}
+
+// testRealPlanHistory plans files of the real set on its Starting date.
+func testRealPlanHistory(t *testing.T, snapshot api.Snapshot, files ...File) api.PlanResponse {
 	t.Helper()
 	return testPlanHistoryOn(t, testDate, snapshot, files...)
 }
@@ -107,12 +114,12 @@ func testCounts(k api.PlanKind) map[string]int {
 }
 
 func TestPlanHistory_OffSkipsEveryHistoryRow(t *testing.T) {
-	resp := testPlan(t, api.Snapshot{},
+	resp := testRealPlan(t, api.Snapshot{},
 		append(testHistoryParties(t),
 			testRealFile(t, api.KindHistory, "testdrive-journal.csv"),
 			testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"),
-			testRealFile(t, api.KindOpenInvoices, "testdrive-open-invoices.csv"),
-			testRealFile(t, api.KindUnpaidBills, "testdrive-unpaid-bills.csv"))...)
+			testRealFile(t, api.KindOpenInvoices, "testdrive-ar-aging-detail.csv"),
+			testRealFile(t, api.KindUnpaidBills, "testdrive-ap-aging-detail.csv"))...)
 	want := map[string]int{api.KindHistory: 127, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5}
 	for kind, rows := range want {
 		k := testKind(t, resp, kind)
@@ -129,10 +136,10 @@ func TestPlanHistory_OffSkipsEveryHistoryRow(t *testing.T) {
 }
 
 func TestPlanHistory_OnWithoutTheJournalWritesNoHistory(t *testing.T) {
-	resp := testPlanHistory(t, api.Snapshot{},
+	resp := testRealPlanHistory(t, api.Snapshot{},
 		append(testHistoryParties(t),
-			testRealFile(t, api.KindOpenInvoices, "testdrive-open-invoices.csv"),
-			testRealFile(t, api.KindUnpaidBills, "testdrive-unpaid-bills.csv"))...)
+			testRealFile(t, api.KindOpenInvoices, "testdrive-ar-aging-detail.csv"),
+			testRealFile(t, api.KindUnpaidBills, "testdrive-ap-aging-detail.csv"))...)
 	if testHasNote(resp, noteNoJournal) != 1 {
 		t.Errorf("notes = %q, want the note of the missing Journal", resp.Notes)
 	}
@@ -150,15 +157,16 @@ func TestPlanHistory_OnWithoutTheJournalWritesNoHistory(t *testing.T) {
 }
 
 func TestPlanHistory_TheRealJournal(t *testing.T) {
-	resp := testPlanHistory(t, api.Snapshot{}, append(testHistoryParties(t), testRealFile(t, api.KindHistory, "testdrive-journal.csv"))...)
+	resp := testRealPlanHistory(t, api.Snapshot{}, append(testHistoryParties(t), testRealFile(t, api.KindHistory, "testdrive-journal.csv"))...)
 	k := testKind(t, resp, api.KindHistory)
-	// Transaction 74 links a credit to a charge and has no amounts.
-	if got := testCounts(k); len(k.Rows) != 127 || got["ready: "] != 126 || got["skipped: "+reasonNoAmounts] != 1 {
-		t.Fatalf("%d rows: %v; want 126 Ready and 1 Skipped", len(k.Rows), got)
+	// Transaction 74 links a credit to a charge and has no amounts; the Credit
+	// Card Expense of 12/03/2026 is after the Starting date.
+	if got := testCounts(k); len(k.Rows) != 127 || got["ready: "] != 125 || got["skipped: "+reasonNoAmounts] != 1 || got["skipped: "+reasonAfterStart] != 1 {
+		t.Fatalf("%d rows: %v; want 125 Ready and 2 Skipped", len(k.Rows), got)
 	}
 	entries := testHistoryEntries(t, resp)
-	if len(entries) != 126 {
-		t.Fatalf("%d entries, want 126", len(entries))
+	if len(entries) != 125 {
+		t.Fatalf("%d entries, want 125", len(entries))
 	}
 	posts, done, lastDay := 0, 0, ""
 	// createdIn is the group of the create of each entry: Books posts only a
@@ -202,8 +210,8 @@ func TestPlanHistory_TheRealJournal(t *testing.T) {
 			}
 		}
 	}
-	if posts != 126 || done != 126 {
-		t.Errorf("%d posts and %d rows done, want 126 and 126", posts, done)
+	if posts != 125 || done != 125 {
+		t.Errorf("%d posts and %d rows done, want 125 and 125", posts, done)
 	}
 	for _, e := range entries {
 		var debit, credit float64
@@ -233,7 +241,7 @@ func TestPlanHistory_TheRealJournal(t *testing.T) {
 			continue
 		}
 		found = true
-		if customer == "" || e.lines[0]["customer"] != customer || e.entry["date"] != "2026-07-19" {
+		if customer == "" || e.lines[0]["customer"] != customer || e.entry["date"] != "2026-07-24" {
 			t.Errorf("transaction 10: customer %q, entry %v, first line %v", customer, e.entry, e.lines[0])
 		}
 	}
@@ -472,7 +480,7 @@ func TestPlanHistory_Totals(t *testing.T) {
 }
 
 func TestPlanHistory_BlocksTheFileCannotBring(t *testing.T) {
-	r := &run{req: api.PlanRequest{Date: testDate}}
+	r := &run{req: api.PlanRequest{Date: testCaseDate}}
 	cases := []struct {
 		name           string
 		block          historyBlock
@@ -496,7 +504,7 @@ func TestPlanHistory_BlocksTheFileCannotBring(t *testing.T) {
 
 func TestPlanHistory_AFlagTheStoredEntryLacks(t *testing.T) {
 	block := func(id string) historyBlock { return historyBlock{ID: id, Day: "2026-02-01"} }
-	r := &run{req: api.PlanRequest{Date: testDate, Snapshot: api.Snapshot{HistoryEntries: []api.HistoryEntryRef{
+	r := &run{req: api.PlanRequest{Date: testCaseDate, Snapshot: api.Snapshot{HistoryEntries: []api.HistoryEntryRef{
 		{ID: "snapentry000001", Number: "JE-7", Memo: "QuickBooks Invoice 1 [QB 1]", Status: "posted"},
 		{ID: "snapentry000002", Memo: "QuickBooks Invoice 2 [QB 2 open]", Status: "draft"},
 		{ID: "snapentry000003", Number: "JE-8", Memo: "QuickBooks Invoice 3 [QB 3 open stock]", Status: "posted"},

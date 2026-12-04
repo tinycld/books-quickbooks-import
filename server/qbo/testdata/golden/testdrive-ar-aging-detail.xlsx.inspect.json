@@ -1,7 +1,7 @@
 {
-  "name": "testdrive-unpaid-bills.xlsx",
+  "name": "testdrive-ar-aging-detail.xlsx",
   "source": "quickbooks-online",
-  "kind": "unpaid-bills",
+  "kind": "open-invoices",
   "fields": [
     {
       "id": "date",
@@ -23,7 +23,13 @@
     },
     {
       "id": "party",
-      "label": "Vendor",
+      "label": "Customer",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "terms",
+      "label": "Terms",
       "required": false,
       "is_date": false
     },
@@ -51,23 +57,24 @@
     "Date",
     "Transaction type",
     "Num",
+    "Customer full name",
     "Due date",
-    "Past due",
     "Amount",
     "Open balance"
   ],
   "mapping": {
     "amount": 6,
     "date": 1,
-    "due_date": 4,
+    "due_date": 5,
     "number": 3,
     "open_balance": 7,
-    "party": -1,
+    "party": 4,
+    "terms": -1,
     "type": 2
   },
   "date_format": "M/D/YYYY",
-  "row_count": 5,
-  "as_of": "",
+  "row_count": 20,
+  "as_of": "2026-12-02",
   "lists": [],
   "problem": "",
   "refused": false

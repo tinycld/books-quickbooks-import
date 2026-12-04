@@ -21,7 +21,7 @@ func testHistorySet(t *testing.T) []File {
 }
 
 func TestPlanHistoryBalances_TheRealSetAgrees(t *testing.T) {
-	resp := testPlanHistory(t, api.Snapshot{}, testHistorySet(t)...)
+	resp := testRealPlanHistory(t, api.Snapshot{}, testHistorySet(t)...)
 	k := testKind(t, resp, api.KindBalances)
 	counts := testCounts(k)
 	if len(counts) != 1 || counts["skipped: "+reasonHistoryBalance] != len(k.Rows) || len(k.Rows) == 0 {
@@ -56,7 +56,7 @@ func TestPlanHistoryBalances_TheRealSetAgrees(t *testing.T) {
 }
 
 func TestPlanHistoryBalances_NoOpeningStock(t *testing.T) {
-	resp := testPlanHistory(t, api.Snapshot{}, testHistorySet(t)...)
+	resp := testRealPlanHistory(t, api.Snapshot{}, testHistorySet(t)...)
 	inv := testKind(t, resp, "inventory")
 	if counts := testCounts(inv); counts["skipped: "+reasonHistoryStock] != len(inv.Rows) || len(inv.Rows) == 0 {
 		t.Errorf("inventory rows: %v, want every row Skipped", counts)
@@ -87,7 +87,7 @@ func TestPlanHistoryBalances_NoOpeningStock(t *testing.T) {
 	if told := testDetailCount(t, resp, detailNoStockHistory); told != stocked {
 		t.Errorf("%d product rows say that the item comes in without stock, want %d", told, stocked)
 	}
-	with := testPlanHistory(t, api.Snapshot{}, append(testHistorySet(t), testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"))...)
+	with := testRealPlanHistory(t, api.Snapshot{}, append(testHistorySet(t), testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"))...)
 	if testHasNote(with, noteNoStockHistory) != 0 {
 		t.Error("the note of the missing Inventory history, with the file")
 	}
@@ -116,7 +116,7 @@ func TestPlanHistoryBalances_NoStockNoteWithoutTheJournal(t *testing.T) {
 		testRealFile(t, "products", "testdrive-products.csv"),
 		testRealFile(t, "inventory", "testdrive-inventory-valuation.xlsx"),
 		testRealFile(t, "balances", "testdrive-trial-balance.csv"))
-	resp := testPlanHistory(t, api.Snapshot{}, files...)
+	resp := testRealPlanHistory(t, api.Snapshot{}, files...)
 	if testHasNote(resp, noteNoJournal) != 1 {
 		t.Errorf("notes = %q, want the note of the missing Journal once", resp.Notes)
 	}

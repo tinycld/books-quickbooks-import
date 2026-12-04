@@ -341,7 +341,9 @@ func TestCutoverRunOfAFullHistoryWritesThePlanOfTheRealSet(t *testing.T) {
 	for _, k := range result.Kinds {
 		imported[k.Kind] = k.Imported
 	}
-	for kind, want := range map[string]int{api.KindHistory: 126, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
+	// The served golden is the plan of the round 2 set: 125 transactions come
+	// in, one is after its Starting date.
+	for kind, want := range map[string]int{api.KindHistory: 125, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
 		if imported[kind] != want {
 			t.Errorf("%s: %d rows imported, want %d; kinds: %+v", kind, imported[kind], want, result.Kinds)
 		}
@@ -353,9 +355,9 @@ func TestCutoverRunOfAFullHistoryWritesThePlanOfTheRealSet(t *testing.T) {
 	if !reflect.DeepEqual(got, created) {
 		t.Errorf("created by collection = %v\nwant the creates of the plan: %v", got, created)
 	}
-	// 126 transactions, 6 adjustments, 20 open invoices and 5 unpaid bills;
+	// 125 transactions, 6 adjustments, 20 open invoices and 5 unpaid bills;
 	// with the history, the plan has no other journal entry (spec 5.1).
-	for collection, want := range map[string]int{"books_journal_entries": 126, "books_inventory_adjustments": 6, "books_invoices": 20, "books_bills": 5} {
+	for collection, want := range map[string]int{"books_journal_entries": 125, "books_inventory_adjustments": 6, "books_invoices": 20, "books_bills": 5} {
 		if got[collection] != want {
 			t.Errorf("%s: %d records created, want %d", collection, got[collection], want)
 		}
@@ -369,7 +371,7 @@ func TestCutoverRunOfAFullHistoryNamesTheHistoryKinds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 	}
-	for kind, rows := range map[string]int{api.KindHistory: 126, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
+	for kind, rows := range map[string]int{api.KindHistory: 125, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
 		// The name starts the cell: "History" is not in "Inventory history".
 		line := regexp.MustCompile(`(?m)^.*\b` + regexp.QuoteMeta(kindName(kind)) + `\b.*\b` + strconv.Itoa(rows) + `\b.*$`)
 		if !line.MatchString(out) {

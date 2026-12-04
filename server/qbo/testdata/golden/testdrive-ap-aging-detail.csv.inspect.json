@@ -1,7 +1,7 @@
 {
-  "name": "testdrive-open-invoices.csv",
+  "name": "testdrive-ap-aging-detail.csv",
   "source": "quickbooks-online",
-  "kind": "open-invoices",
+  "kind": "unpaid-bills",
   "fields": [
     {
       "id": "date",
@@ -23,13 +23,7 @@
     },
     {
       "id": "party",
-      "label": "Customer",
-      "required": false,
-      "is_date": false
-    },
-    {
-      "id": "terms",
-      "label": "Terms",
+      "label": "Vendor",
       "required": false,
       "is_date": false
     },
@@ -57,23 +51,24 @@
     "Date",
     "Transaction type",
     "Num",
-    "Term",
+    "Vendor display name",
     "Due date",
+    "Past due",
+    "Amount",
     "Open balance"
   ],
   "mapping": {
-    "amount": -1,
+    "amount": 7,
     "date": 1,
     "due_date": 5,
     "number": 3,
-    "open_balance": 6,
-    "party": -1,
-    "terms": 4,
+    "open_balance": 8,
+    "party": 4,
     "type": 2
   },
   "date_format": "M/D/YYYY",
-  "row_count": 20,
-  "as_of": "2026-11-29",
+  "row_count": 5,
+  "as_of": "",
   "lists": [],
   "problem": "",
   "refused": false

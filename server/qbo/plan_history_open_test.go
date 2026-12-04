@@ -417,7 +417,7 @@ func TestPlanHistoryOpen_TheFileRules(t *testing.T) {
 	// The report is as of another day: each row is an Error, and the entry
 	// comes in whole.
 	resp := testPlanHistory(t, testOpenSnapshot(), journal, testOpenInvoices(t, "November 30, 2026", [7]string{"QBO case Marina"}, row))
-	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, fmt.Sprintf(msgAsOfF, "2026-11-30", testDate))
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 7, api.StatusError, fmt.Sprintf(msgAsOfF, "2026-11-30", testCaseDate))
 	testStatus(t, testKind(t, resp, api.KindHistory), 15, api.StatusReady, "")
 	if e := testEntriesByID(t, resp)["7"]; e.entry["memo"] != "QuickBooks Invoice 1002 · QBO case Marina [QB 7]" || len(e.lines) != 2 {
 		t.Errorf("the entry of Invoice 1002: %v %v", e.entry, e.lines)
@@ -586,23 +586,23 @@ func TestPlanHistoryOpen_ANoteForErrorRows(t *testing.T) {
 // the unpaid one is id 19; Invoice 1035 (id 119) and the bill of Kessler
 // Timber (id 126) move stock too.
 func TestPlanHistoryOpen_TheRealSet(t *testing.T) {
-	resp := testPlanHistory(t, api.Snapshot{}, append(testHistorySet(t),
+	resp := testRealPlanHistory(t, api.Snapshot{}, append(testHistorySet(t),
 		testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"),
-		testRealFile(t, api.KindOpenInvoices, "testdrive-open-invoices.csv"),
-		testRealFile(t, api.KindUnpaidBills, "testdrive-unpaid-bills.csv"))...)
+		testRealFile(t, api.KindOpenInvoices, "testdrive-ar-aging-detail.csv"),
+		testRealFile(t, api.KindUnpaidBills, "testdrive-ap-aging-detail.csv"))...)
 	for kind, rows := range map[string]int{api.KindOpenInvoices: 20, api.KindUnpaidBills: 5, api.KindInventoryHistory: 16} {
 		k := testKind(t, resp, kind)
 		if got := testCounts(k); len(k.Rows) != rows || got["ready: "] != rows {
 			t.Fatalf("%s: %d rows: %v; want %d Ready", kind, len(k.Rows), got, rows)
 		}
 	}
-	if got := testCounts(testKind(t, resp, api.KindHistory)); got["ready: "] != 126 {
-		t.Fatalf("history rows: %v; want 126 Ready", got)
+	if got := testCounts(testKind(t, resp, api.KindHistory)); got["ready: "] != 125 {
+		t.Fatalf("history rows: %v; want 125 Ready", got)
 	}
 	if bal := testKind(t, resp, api.KindBalances); bal.Errors != 0 {
 		t.Errorf("the Trial Balance check has %d Errors", bal.Errors)
 	}
-	if got := testRow(t, testKind(t, resp, api.KindOpenInvoices), 7).Detail; !strings.Contains(got, "Part paid in QuickBooks: 239.00 of 459.00 is open.") {
+	if got := testRow(t, testKind(t, resp, api.KindOpenInvoices), 16).Detail; !strings.Contains(got, "Part paid in QuickBooks: 239.00 of 459.00 is open.") {
 		t.Errorf("Invoice 1021: detail %q", got)
 	}
 	invoiceClearing := testClearingID(t, resp, api.ClearingInvoicesName)
@@ -665,7 +665,7 @@ func testOpenParties(t *testing.T, kind, name string, side *openSide) map[string
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := newRun(api.PlanRequest{Date: testDate}, testCounter(), map[string]sheet{kind: s})
+	r := newRun(api.PlanRequest{Date: testCaseDate}, testCounter(), map[string]sheet{kind: s})
 	out := map[string]testOpenParty{}
 	for _, row := range s.table.Rows {
 		o := readOpenRow(r, side, s, row)

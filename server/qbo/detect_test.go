@@ -10,9 +10,8 @@ import (
 	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
-// testRoundTwoDir holds the round 2 Online exports.
+// The round 2 Online exports in testRealDir.
 const (
-	testRoundTwoDir     = "../../tests/fixtures/qbo-r2"
 	testRoundTwoARAging = "testdrive-ar-aging-detail.csv"
 	testRoundTwoTxnList = "testdrive-transaction-list.csv"
 )
@@ -62,7 +61,7 @@ func TestAgingCaseFiles_BucketsFollowDueDates(t *testing.T) {
 func TestDetect_TransactionListIsNotAging(t *testing.T) {
 	for _, c := range []struct{ dir, name string }{
 		{"../../tests/fixtures/qbo", "testdrive-transaction-list.csv"},
-		{testRoundTwoDir, testRoundTwoTxnList},
+		{testRealDir, testRoundTwoTxnList},
 	} {
 		got := Inspect(c.name, fileBytes(t, c.dir, c.name), "")
 		if got.Kind == api.KindOpenInvoices || got.Kind == api.KindUnpaidBills {
@@ -81,7 +80,7 @@ func TestDetect_AgingReports(t *testing.T) {
 	}{
 		{testCasesDir, "case-ar-aging-groups.csv", api.KindOpenInvoices, 4},
 		{testCasesDir, "case-ap-aging.csv", api.KindUnpaidBills, 4},
-		{testRoundTwoDir, testRoundTwoARAging, api.KindOpenInvoices, 4},
+		{testRealDir, testRoundTwoARAging, api.KindOpenInvoices, 4},
 		// The old layouts read as today: no party column.
 		{testCasesDir, "case-open-invoices-groups.csv", api.KindOpenInvoices, -1},
 		{testCasesDir, "case-open-invoices-groups-sub-name.csv", api.KindOpenInvoices, -1},

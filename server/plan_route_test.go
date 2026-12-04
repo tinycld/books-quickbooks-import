@@ -68,7 +68,7 @@ func testAccountsRequest(t *testing.T) (api.PlanRequest, testPart) {
 		t.Fatalf("Inspect kind %q, want accounts", inspected.Kind)
 	}
 	req := api.PlanRequest{
-		Date:  "2026-11-29",
+		Date:  "2026-12-02",
 		Files: []api.PlanFile{{Kind: "accounts", Part: "files.0", Mapping: inspected.Mapping, DateFormat: inspected.DateFormat}},
 	}
 	return req, testPart{part: "files.0", fileName: "testdrive-accounts.csv", data: data}
@@ -160,7 +160,7 @@ func TestPlanRoute_RefusesAFileInspectRefuses(t *testing.T) {
 func testHistoryRequest(t *testing.T, history bool) (api.PlanRequest, []testPart) {
 	t.Helper()
 	req, accounts := testAccountsRequest(t)
-	data, err := os.ReadFile(filepath.Join("..", "tests", "fixtures", "qbo", "testdrive-journal.csv"))
+	data, err := os.ReadFile(filepath.Join("..", "tests", "fixtures", "qbo-r2", "testdrive-journal.csv"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,9 +200,10 @@ func TestPlanRoute_PlansTheHistoryWhenTheRequestAsks(t *testing.T) {
 	ta := newInspectApp(t)
 	req, parts := testHistoryRequest(t, true)
 	got := testPlanAnswer(t, ta.postPlan(t, ta.signedInUser(t, false), req, parts...))
-	// 126 transactions of the real Journal have amounts.
-	if k := testHistoryKind(t, got); k.Ready != 126 {
-		t.Errorf("history: %d Ready, %d Skipped, %d Errors; want 126 Ready", k.Ready, k.Skipped, k.Errors)
+	// 126 transactions of the real Journal have amounts; one of them is after
+	// the Starting date.
+	if k := testHistoryKind(t, got); k.Ready != 125 {
+		t.Errorf("history: %d Ready, %d Skipped, %d Errors; want 125 Ready", k.Ready, k.Skipped, k.Errors)
 	}
 	groups := 0
 	for _, g := range got.Writes {

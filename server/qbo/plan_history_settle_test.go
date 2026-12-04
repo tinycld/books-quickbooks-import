@@ -721,7 +721,7 @@ type testSettleLine struct {
 
 func TestPlanFullHistory_SettlesInvariants(t *testing.T) {
 	snapshot := api.Snapshot{}
-	resp := testPlanHistory(t, snapshot, testFullHistory(t)...)
+	resp := testRealPlanHistory(t, snapshot, testFullHistory(t)...)
 	types := map[string]string{}
 	for _, a := range snapshot.Accounts {
 		types[a.ID] = a.Type

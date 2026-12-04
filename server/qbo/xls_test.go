@@ -71,14 +71,14 @@ func testPartyFiles(t *testing.T) []File {
 }
 
 func TestPlanXLSParties_Golden(t *testing.T) {
-	testGolden(t, "parties.plan.json", testPlan(t, api.Snapshot{}, testPartyFiles(t)...))
+	testGolden(t, "parties.plan.json", testRealPlan(t, api.Snapshot{}, testPartyFiles(t)...))
 }
 
 // A customer row "Parent:Child" (the file has sub-customers) is written
 // under the record of the row whose name is the part before the colon.
 func TestPlanXLSParties_SubCustomers(t *testing.T) {
 	files := testPartyFiles(t)
-	resp := testPlan(t, api.Snapshot{}, files...)
+	resp := testRealPlan(t, api.Snapshot{}, files...)
 	table := readRealTable(t, "testdrive-customers.xls", "customers")
 	nameColumn := files[0].Mapping["name"]
 	rowOfName := map[string]int{}
@@ -108,7 +108,7 @@ func TestPlanXLSParties_SubCustomers(t *testing.T) {
 }
 
 func TestPlanXLSParties_Writes(t *testing.T) {
-	resp := testPlan(t, api.Snapshot{}, testPartyFiles(t)...)
+	resp := testRealPlan(t, api.Snapshot{}, testPartyFiles(t)...)
 	if resp.ReadyTotal == 0 {
 		t.Fatal("the plan has nothing Ready")
 	}
@@ -153,12 +153,12 @@ func testPartiesSnapshotFrom(t *testing.T, resp api.PlanResponse) api.Snapshot {
 }
 
 func TestPlanXLSParties_SecondRunImportsNothing(t *testing.T) {
-	first := testPlan(t, api.Snapshot{}, testPartyFiles(t)...)
+	first := testRealPlan(t, api.Snapshot{}, testPartyFiles(t)...)
 	snap := testPartiesSnapshotFrom(t, first)
 	if len(snap.Customers) == 0 || len(snap.Vendors) == 0 {
 		t.Fatalf("the first plan writes %d customers and %d vendors, want both", len(snap.Customers), len(snap.Vendors))
 	}
-	second := testPlan(t, snap, testPartyFiles(t)...)
+	second := testRealPlan(t, snap, testPartyFiles(t)...)
 	if second.ReadyTotal != 0 {
 		t.Errorf("ReadyTotal = %d, want 0", second.ReadyTotal)
 	}
@@ -178,7 +178,7 @@ func TestPlanXLS_OrderVendorFromTheVendorsFile(t *testing.T) {
 		testRealFile(t, "accounts", "testdrive-accounts.csv"),
 		testRealFile(t, "products", "testdrive-products.csv"),
 	}, append(testPartyFiles(t), po)...)
-	resp := testPlan(t, api.Snapshot{}, files...)
+	resp := testRealPlan(t, api.Snapshot{}, files...)
 	testStatus(t, testKind(t, resp, "purchase-orders"), row.Number, api.StatusReady, "")
 	vendorID := ""
 	for _, w := range testWrites(resp, "vendors") {

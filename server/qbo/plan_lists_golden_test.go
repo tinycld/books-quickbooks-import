@@ -19,11 +19,11 @@ func testListFiles(t *testing.T) []File {
 }
 
 func TestPlanLists_Golden(t *testing.T) {
-	testGolden(t, "lists.plan.json", testPlan(t, api.Snapshot{}, testListFiles(t)...))
+	testGolden(t, "lists.plan.json", testRealPlan(t, api.Snapshot{}, testListFiles(t)...))
 }
 
 func TestPlanLists_SecondRunImportsNothing(t *testing.T) {
-	first := testPlan(t, api.Snapshot{}, testListFiles(t)...)
+	first := testRealPlan(t, api.Snapshot{}, testListFiles(t)...)
 	if first.ReadyTotal == 0 {
 		t.Fatal("the first plan has nothing Ready")
 	}
@@ -31,7 +31,7 @@ func TestPlanLists_SecondRunImportsNothing(t *testing.T) {
 	if len(snap.Accounts) == 0 || len(snap.Products) == 0 {
 		t.Fatalf("the first plan writes %d accounts and %d products, want both", len(snap.Accounts), len(snap.Products))
 	}
-	second := testPlan(t, snap, testListFiles(t)...)
+	second := testRealPlan(t, snap, testListFiles(t)...)
 	if second.ReadyTotal != 0 {
 		t.Errorf("ReadyTotal = %d, want 0", second.ReadyTotal)
 	}

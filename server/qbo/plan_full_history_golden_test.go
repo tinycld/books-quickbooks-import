@@ -18,16 +18,45 @@ func testFullHistory(t *testing.T) []File {
 	return append(testHistorySet(t),
 		testRealFile(t, "purchase-orders", "testdrive-open-po.xlsx"),
 		testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"),
-		testRealFile(t, api.KindOpenInvoices, "testdrive-open-invoices.csv"),
-		testRealFile(t, api.KindUnpaidBills, "testdrive-unpaid-bills.csv"))
+		testRealFile(t, api.KindOpenInvoices, "testdrive-ar-aging-detail.csv"),
+		testRealFile(t, api.KindUnpaidBills, "testdrive-ap-aging-detail.csv"))
+}
+
+// The open balances of the two aging reports of round 2 add up to the A/R and
+// A/P rows of its Trial Balance (5,281.52 and 1,602.67).
+func TestFullHistory_RoundTwoSums(t *testing.T) {
+	for _, c := range []struct {
+		kind, name string
+		sum        int64
+	}{
+		{api.KindOpenInvoices, "testdrive-ar-aging-detail.csv", 528152},
+		{api.KindUnpaidBills, "testdrive-ap-aging-detail.csv", 160267},
+	} {
+		var file File
+		for _, f := range testFullHistory(t) {
+			if f.Kind == c.kind {
+				file = f
+			}
+		}
+		if file.Name != c.name {
+			t.Fatalf("the full history's %s file is %q, want %q", c.kind, file.Name, c.name)
+		}
+		column := file.Mapping["open_balance"]
+		if column < 0 {
+			t.Fatalf("%s: no Open balance column in %v", c.name, file.Mapping)
+		}
+		if got := sumColumnCents(t, c.name, readRealTable(t, c.name, c.kind).Rows, column); got != c.sum {
+			t.Errorf("%s: the Open balance column adds up to %d, want %d", c.name, got, c.sum)
+		}
+	}
 }
 
 func TestPlanFullHistory_Golden(t *testing.T) {
-	testGolden(t, "full-history.plan.json", testPlanHistory(t, api.Snapshot{}, testFullHistory(t)...))
+	testGolden(t, "full-history.plan.json", testRealPlanHistory(t, api.Snapshot{}, testFullHistory(t)...))
 }
 
 func TestPlanFullHistory_GroupKinds(t *testing.T) {
-	resp := testPlanHistory(t, api.Snapshot{}, testFullHistory(t)...)
+	resp := testRealPlanHistory(t, api.Snapshot{}, testFullHistory(t)...)
 	for _, k := range resp.Kinds {
 		if k.Errors != 0 {
 			t.Errorf("%s has %d Error rows: %v", k.Kind, k.Errors, testCounts(k))
@@ -61,7 +90,7 @@ func TestPlanFullHistory_GroupKinds(t *testing.T) {
 	if len(seen) != len(history) {
 		t.Errorf("history kinds with groups: %v, want all four", seen)
 	}
-	want2 := map[string]int{api.KindHistory: 126, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5}
+	want2 := map[string]int{api.KindHistory: 125, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5}
 	for _, total := range resp.RunTotals {
 		if rows, ok := want2[total.Kind]; ok && total.Rows != rows {
 			t.Errorf("run total of %s = %d, want %d", total.Kind, total.Rows, rows)
@@ -136,10 +165,10 @@ func testStoredPartyLine(t *testing.T, w api.RecordWrite) (api.HistoryLineRef, b
 
 func TestPlanFullHistory_SecondRunImportsNothing(t *testing.T) {
 	files := testFullHistory(t)
-	first := testPlanHistory(t, api.Snapshot{}, files...)
+	first := testRealPlanHistory(t, api.Snapshot{}, files...)
 	snap := testFullHistorySnapshot(t, first)
-	if len(snap.HistoryEntries) != 126 || len(snap.HistoryAdjustments) != 6 || len(snap.HistoryInvoices) != 20 || len(snap.HistoryBills) != 5 {
-		t.Fatalf("the first plan makes %d entries, %d adjustments, %d invoices and %d bills; want 126, 6, 20 and 5",
+	if len(snap.HistoryEntries) != 125 || len(snap.HistoryAdjustments) != 6 || len(snap.HistoryInvoices) != 20 || len(snap.HistoryBills) != 5 {
+		t.Fatalf("the first plan makes %d entries, %d adjustments, %d invoices and %d bills; want 125, 6, 20 and 5",
 			len(snap.HistoryEntries), len(snap.HistoryAdjustments), len(snap.HistoryInvoices), len(snap.HistoryBills))
 	}
 	// The real set settles each party line of the history in full (what is
@@ -153,7 +182,7 @@ func TestPlanFullHistory_SecondRunImportsNothing(t *testing.T) {
 	if settling == 0 {
 		t.Fatalf("the snapshot has %d party lines and none with settles", len(snap.HistoryLines))
 	}
-	resp := testPlanHistory(t, snap, files...)
+	resp := testRealPlanHistory(t, snap, files...)
 	for _, k := range resp.Kinds {
 		for _, row := range k.Rows {
 			if row.Status != api.StatusSkipped {
