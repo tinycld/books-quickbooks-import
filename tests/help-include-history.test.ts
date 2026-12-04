@@ -43,10 +43,33 @@ describe('help/include-history.md', () => {
         expect(said).toMatch(/^## On: bring the full history$/m)
     })
 
-    it('says the Trial Balance is a check only and a difference is an error', () => {
-        expect(said).toMatch(/Trial Balance is a check only/)
-        expect(said).toMatch(/writes no opening balances/)
-        expect(said).toMatch(/difference between the history and the Trial Balance is an error/i)
+    // planHistoryOpening writes the history's own opening balance entry, dated the opening
+    // day: the Trial Balance less the period (deriveRow); only case a of the fiscal cases
+    // checks the income and expense rows (judgeIncome).
+    it('says the opening balances are the Trial Balance less the history, and what is checked', () => {
+        expect(said).not.toMatch(/Trial Balance is a check only/)
+        expect(said).not.toMatch(/writes no opening balances/)
+        expect(said).toMatch(
+            /writes an opening balance entry, dated the day before the history starts/
+        )
+        expect(said).toMatch(/Trial Balance less the transactions of the history/)
+        expect(said).toMatch(/balance sheet accounts are not checked against the Journal/)
+        expect(said).toMatch(
+            /income and expense accounts are checked only when the history starts on the first day of the fiscal year/
+        )
+        expect(said).toMatch(/difference between the history and the Trial Balance is .*an error/i)
+    })
+
+    // foreignOpening: an opening balance entry that is not the history's own refuses the
+    // history (msgHistoryForeignOpening); the own entry of an earlier run does not.
+    it('says which opening balances refuse a history import', () => {
+        expect(said).toMatch(
+            /opening balance entry that an earlier import with On wrote .*does not count/
+        )
+        expect(said).toMatch(/Opening balances screen.*import with Off/)
+        expect(said).toContain(
+            'Books has opening balances already. A history import needs a book with no opening balances.'
+        )
     })
 
     it('says which reports are required and what a missing one means', () => {
@@ -110,6 +133,12 @@ describe('help/include-history.md', () => {
         )
         expect(section).toMatch(/void it/)
         expect(section).toMatch(/can show another error of the opening balances/)
+        // settleHistory holds no party entry (`!e.party`).
+        expect(section).not.toMatch(/each new transaction of the period/)
+        expect(section).toMatch(/each transaction of the history that Books does not hold yet/)
+        expect(section).toMatch(
+            /"QuickBooks open balance at history start" entries of the customers and vendors are not held/
+        )
     })
 
     it('names the clearing accounts and the product, and says to leave them', () => {

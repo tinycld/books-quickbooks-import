@@ -27,7 +27,8 @@ Choose Off for a clean start. Choose On to keep the full ledger and to continue 
 
 ## More about On
 
-- With On, the Trial Balance is a check only. The import writes no opening balances, because the history brings each balance. A difference between the history and the Trial Balance is an error of that account on the Review step.
+- With On, the import writes an opening balance entry, dated the day before the history starts. Its balances are the Trial Balance less the transactions of the history. Thus the balance sheet accounts are not checked against the Journal. The income and expense accounts are checked only when the history starts on the first day of the fiscal year: a difference between the history and the Trial Balance is then an error of that account on the Review step.
+- The opening balance entry that an earlier import with On wrote for the same history does not count as opening balances: you can import again. Other opening balances, for example from the Opening balances screen or from an import with Off, are an error on the Review step: "Books has opening balances already. A history import needs a book with no opening balances."
 - With On, the Journal report is required. The other three reports are optional. Without the Inventory Valuation Detail report, the stock changes of the period are not brought, and the opening stock of each Inventory item is the stock of the Inventory Valuation Summary at the history start. Without A/R Aging Detail and A/P Aging Detail, the open amounts stay in Accounts receivable and Accounts payable through the journal entries, and there are no documents.
 - Invoices and bills that are closed in QuickBooks, payments, credit memos and vendor credits are journal entries, not documents. You cannot open, print or send them again from Books.
 - A part-paid invoice or bill comes in as a document for its open balance only. The paid part is in its journal entry.
@@ -46,7 +47,7 @@ To import again with On after an earlier import, void the opening balance entry 
 
 The opening balances in Books do not agree with the files. Void the opening balance entry in Books, then import again.
 
-The error means that the opening balances that Books holds are not the ones that the files give now, for example because you changed a report or the Trial Balance after the first import. The import then holds back the balances and each new transaction of the period, so that nothing is counted two times. Transactions that Books holds already stay as they are.
+The error means that the opening balances that Books holds are not the ones that the files give now, for example because you changed a report or the Trial Balance after the first import. The import then holds back the opening balances and each transaction of the history that Books does not hold yet, so that nothing is counted two times. Transactions that Books holds already stay as they are. The "QuickBooks open balance at history start" entries of the customers and vendors are not held: they are not transactions of the history.
 
 To go on:
 
