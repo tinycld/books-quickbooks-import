@@ -256,6 +256,18 @@ func TestSchemaOfAnUnknownCommandIsAUsageError(t *testing.T) {
 	}
 }
 
+// The Journal blocks belong to the plan; the result of a run keeps its keys.
+func TestSchemaOfCutoverRunHasNoJournalBlocks(t *testing.T) {
+	spec := specOfCommand(t, "cutover", "run")
+	output, required := schemaProperties(t, spec.Output)
+	if want := []string{"created", "kinds"}; !reflect.DeepEqual(output, want) {
+		t.Errorf("output properties = %v, want %v", output, want)
+	}
+	if want := []string{"kinds", "created"}; !reflect.DeepEqual(required, want) {
+		t.Errorf("output required = %v, want %v", required, want)
+	}
+}
+
 func TestSchemaOfCutoverPlanNamesTheJournalFilesAndTheWarnings(t *testing.T) {
 	spec := specOfCommand(t, "cutover", "plan")
 	var schema struct {

@@ -105,7 +105,11 @@ func newCutoverRunCmd(c *client.Client) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if confirmed, _ := cmd.Flags().GetBool(confirmGapsFlag); !confirmed {
+		confirmed, err := cmd.Flags().GetBool(confirmGapsFlag)
+		if err != nil {
+			return err
+		}
+		if !confirmed {
 			if err := journalGapsError(plan.JournalGaps); err != nil {
 				return err
 			}

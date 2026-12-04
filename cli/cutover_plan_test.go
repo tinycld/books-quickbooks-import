@@ -306,8 +306,12 @@ func TestCutoverPlanPrintsTheJournalFilesAndTheWarnings(t *testing.T) {
 			t.Errorf("stdout has no file line %q:\n%s", row, text)
 		}
 	}
-	if strings.Index(text, "Journal files") < strings.Index(text, "Chart of accounts") && strings.Contains(text, "Chart of accounts") {
-		t.Errorf("the Journal files block is before the counts:\n%s", text)
+	counts := strings.Index(text, "KIND")
+	files := strings.Index(text, "\nJournal files")
+	warnings := strings.Index(text, "\nWarnings")
+	rows := strings.Index(text, "\nHistory\n")
+	if counts < 0 || files < 0 || warnings < 0 || rows < 0 || !(counts < files && files < warnings && warnings < rows) {
+		t.Errorf("want the counts, the Journal files, the Warnings, then the rows of History; at %d, %d, %d, %d:\n%s", counts, files, warnings, rows, text)
 	}
 
 	f, doc = planFake(t)
