@@ -55,6 +55,21 @@ func TestPatchBody(t *testing.T) {
 	testPlan(t, api.Snapshot{}, testCaseListsFile(t))
 }
 
+// A hidden record with no create write would come in active while its row
+// says it is inactive: that is a planner bug, and it stops the plan.
+func TestHidden_ApplyPanicsWhenThereIsNoCreate(t *testing.T) {
+	r := &run{
+		created: map[string][2]int{},
+		hidden:  map[string]*hiddenRecord{"nowrite00000001": {kind: api.KindAccounts, id: "nowrite00000001", row: 4}},
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("applyHidden of a hidden record with no create did not panic")
+		}
+	}()
+	r.applyHidden()
+}
+
 // The lines of case-lists-hidden.iif. Books refuses, and so the rule of spec
 // 4.1.2 keeps active a hidden record that the import uses:
 //   - a post to an inactive account (../books/server/posting.go:219);
@@ -234,20 +249,46 @@ func TestBalances_ZeroOnInactiveBooksAccountIsSkipped(t *testing.T) {
 	// Spec 4.1.6: a row of an account that is inactive in Books with no
 	// amount is Skipped; with an amount it stays the Error.
 	cases := []struct {
-		debit          string
+		debit, credit  string
 		status, reason string
 	}{
-		{"", api.StatusSkipped, reasonNoBalance},
-		{"0.00", api.StatusSkipped, reasonNoBalance},
-		{"5.00", api.StatusError, "QBO case Old is inactive in Books."},
+		{"", "", api.StatusSkipped, reasonNoBalance},
+		{"0.00", "", api.StatusSkipped, reasonNoBalance},
+		{"5.00", "", api.StatusError, "QBO case Old is inactive in Books."},
+		// A choice, not a rule of the brief: the planner measures a row by
+		// debit - credit, so equal amounts net to 0 and the row gives no line.
+		{"5.00", "5.00", api.StatusSkipped, reasonNoBalance},
 	}
 	for _, c := range cases {
-		resp := testPlan(t, testBalanceSnapshot(), testBalancesFile(t, "Nov 29, 2026", [3]string{"QBO case Old", c.debit, ""}))
+		resp := testPlan(t, testBalanceSnapshot(), testBalancesFile(t, "Nov 29, 2026", [3]string{"QBO case Old", c.debit, c.credit}))
 		got := testRow(t, testKind(t, resp, api.KindBalances), 6)
 		if got.Status != c.status || got.Reason != c.reason {
-			t.Errorf("debit %q: status %q, reason %q; want %q, %q", c.debit, got.Status, got.Reason, c.status, c.reason)
+			t.Errorf("debit %q credit %q: status %q, reason %q; want %q, %q", c.debit, c.credit, got.Status, got.Reason, c.status, c.reason)
 		}
 	}
+}
+
+// Use 6: a Ready purchase order line makes its vendor and product active.
+func TestHidden_PurchaseOrderLineUsesVendorAndProduct(t *testing.T) {
+	// A Desktop Open Purchase Order file, in the layout of desktop-open-po.csv.
+	order := testFile(t, api.KindPurchaseOrders, "case-hidden-po.csv", testCSV(t,
+		[]string{"", "Date", "Num", "Name", "Source Name", "Memo", "Deliv Date", "Qty", "Rcv'd", "U/M", "Backordered", "Amount", "Open Balance"},
+		[]string{"Inventory"},
+		[]string{"Gone Item"},
+		[]string{"", "11/20/2026", "9", "Old Vendor", "Old Vendor", "Gone Item", "11/25/2026", "2", "0", "", "2", "20.00", "20.00"},
+		[]string{"Total Gone Item", "", "", "", "", "", "", "2", "0", "", "2", "20.00", "20.00"},
+	), nil)
+	resp := testPlanOn(t, testHiddenDate, api.Snapshot{}, testHiddenFile(t), order)
+	row := testRow(t, testKind(t, resp, api.KindPurchaseOrders), 4)
+	if row.Status != api.StatusReady {
+		t.Fatalf("order row: status %q, reason %q; want Ready", row.Status, row.Reason)
+	}
+	testHidden(t, resp, api.KindVendors, testLineOldVendor, false, detailHiddenUsed)
+	testHidden(t, resp, api.KindProducts, testLineGoneItem, false, detailHiddenUsed)
+
+	resp = testPlanOn(t, testHiddenDate, api.Snapshot{}, testHiddenFile(t))
+	testHidden(t, resp, api.KindVendors, testLineOldVendor, true, detailHidden)
+	testHidden(t, resp, api.KindProducts, testLineGoneItem, true, detailHidden)
 }
 
 func TestHidden_OnlineRunsSendNoInactive(t *testing.T) {

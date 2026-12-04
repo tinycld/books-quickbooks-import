@@ -413,7 +413,7 @@ func TestPlanHistory_PostedEntryWinsOverDraftOfSameID(t *testing.T) {
 }
 
 func TestEmitDocs_BoundsAGroupOfPosts(t *testing.T) {
-	r := &run{}
+	r := &run{created: map[string][2]int{}}
 	for i := 0; i < docGroupSize+1; i++ {
 		r.docs = append(r.docs, plannedDoc{
 			day: "2026-02-01", rank: docRankEntry, order: i, kind: api.KindHistory,
@@ -571,7 +571,7 @@ func TestEmitDocs_GroupsOfCreatesAndPosts(t *testing.T) {
 		d.post = api.RecordWrite{Op: api.OpUpdate, Name: day}
 		return d
 	}
-	r := &run{}
+	r := &run{created: map[string][2]int{}}
 	r.docs = []plannedDoc{
 		doc("2026-02-03", docRankEntry, 0, 10, api.KindHistory),
 		doc("2026-02-01", docRankEntry, 1, 300, api.KindHistory),

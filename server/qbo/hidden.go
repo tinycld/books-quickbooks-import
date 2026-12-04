@@ -61,7 +61,11 @@ func (r *run) applyHidden() {
 	for id, rec := range r.hidden {
 		detail := detailHiddenUsed
 		if !rec.used {
-			r.patchBody(id, map[string]any{"inactive": true})
+			// Without the write the record would come in active while its
+			// row says it is inactive.
+			if !r.patchBody(id, map[string]any{"inactive": true}) {
+				panic("qbo: hidden record " + id + " has no create write")
+			}
 			detail = detailHidden
 		}
 		i, ok := index[rec.kind][rec.row]

@@ -456,9 +456,6 @@ func (r *run) addRow(kind string, row api.PlanRow) {
 // and files where each create is, for patchBody.
 func (r *run) addGroup(group api.WriteGroup) {
 	r.groups = append(r.groups, group)
-	if r.created == nil {
-		r.created = map[string][2]int{}
-	}
 	for i, w := range group.Writes {
 		if w.Op == api.OpCreate {
 			r.created[w.ID] = [2]int{len(r.groups) - 1, i}
