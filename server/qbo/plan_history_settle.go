@@ -20,9 +20,11 @@ type historySettle struct {
 	// in the transaction's Out before the split.
 	at    []historyLineAt
 	pairs []historyPair
-	// drafts are the links of a stored draft to the transaction of each line
-	// that its lines settle; pair is not set.
-	drafts []historyPair
+	// links hold a transaction to a target with no pair, so that an Error of
+	// the target spreads to it: a stored draft to the transaction of each line
+	// that its lines settle, and a transaction to a party entry with an Error
+	// (holdForParties). pair is not set.
+	links []historyPair
 }
 
 // historyLineAt is the place of a line of the match. A stored line has no
@@ -72,8 +74,42 @@ func matchHistorySettles(r *run) *historySettle {
 	for _, p := range matchSettles(h.lines) {
 		h.pairs = append(h.pairs, historyPair{pair: p, settler: h.at[p.settler].entry, target: h.at[p.target].entry})
 	}
+	h.holdForParties(r)
 	h.split(r)
 	return h
+}
+
+// holdForParties links each transaction that would settle the line of a party
+// entry with an Error (spec 10.4) to that entry: the entry has no line, so
+// nothing pairs with it, but once the user corrects it its line is the oldest
+// of the party (history spec 13), so a transaction written now would settle
+// the wrong line. A line of the party that settles, or that pays or credits
+// (a credit of A/R, a debit of A/P), holds its transaction; spread makes it
+// an Error, as for a stored draft.
+func (h *historySettle) holdForParties(r *run) {
+	failed := map[string]*partyOpening{}
+	for _, p := range r.partyOpenings {
+		if e := p.entry; e != nil && e.status == api.StatusError && !e.held && len(e.Out) == 0 {
+			failed[p.side.accountType+"/"+p.partyID] = p
+		}
+	}
+	if len(failed) == 0 {
+		return
+	}
+	settles := map[int]bool{}
+	for _, p := range h.pairs {
+		settles[p.pair.settler] = true
+	}
+	for i, line := range h.lines {
+		p := failed[line.key]
+		if p == nil || line.stored {
+			continue
+		}
+		pays := line.debit == (p.side == unpaidBillsSide)
+		if pays || settles[i] {
+			h.links = append(h.links, historyPair{settler: h.at[i].entry, target: p.entry})
+		}
+	}
 }
 
 // storedLines are the history lines of the snapshot.
@@ -137,7 +173,7 @@ func (h *historySettle) addStored(e *historyEntry, books storedLines) {
 				continue
 			}
 			if holder := books.holders[target.Entry]; holder != nil {
-				h.drafts = append(h.drafts, historyPair{settler: e, target: holder})
+				h.links = append(h.links, historyPair{settler: e, target: holder})
 			}
 		}
 		return
@@ -174,7 +210,7 @@ func (h *historySettle) spread() bool {
 		return false
 	}
 	changed := false
-	for _, links := range [][]historyPair{h.pairs, h.drafts} {
+	for _, links := range [][]historyPair{h.pairs, h.links} {
 		for _, p := range links {
 			if p.target.status == api.StatusError {
 				changed = p.settler.failPending(fmt.Sprintf(msgSettleTargetF, p.target.name())) || changed

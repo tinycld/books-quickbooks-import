@@ -30,6 +30,12 @@ func (r *run) dateProblem(asOf string) string {
 	if closed := r.closedProblem(); closed != "" {
 		return closed
 	}
+	return r.asOfProblem(asOf)
+}
+
+// asOfProblem is the Error of every row of a report whose as-of day is asOf
+// ("" for a file with no as-of title) when it is not the starting date, or "".
+func (r *run) asOfProblem(asOf string) string {
 	if asOf != "" && asOf != r.req.Date {
 		return fmt.Sprintf(msgAsOfF, asOf, r.req.Date)
 	}

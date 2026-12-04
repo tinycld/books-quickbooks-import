@@ -211,8 +211,23 @@ func planCustomers(r *run) {
 		if p.id != "" {
 			r.customers[r.foldName(p.fullName)] = p.id
 		}
+		if p.status == api.StatusReady {
+			r.partyNames[p.id] = customerRecordName(r, p)
+		}
 		r.addRow("customers", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
 	}
+}
+
+// customerRecordName is the name of the customer record a Ready row creates:
+// its display name, below its parent record's name for a sub-customer.
+func customerRecordName(r *run, p *partyRow) string {
+	switch {
+	case p.parent != nil:
+		return p.parent.display + ":" + p.display
+	case p.parentID != "":
+		return r.partyNames[p.parentID] + ":" + p.display
+	}
+	return p.display
 }
 
 // readCustomer applies the rules of one customer row that need no other row.
@@ -272,6 +287,7 @@ func planVendors(r *run) {
 		if p.status == api.StatusReady {
 			emitParty(r, p, "vendors", "books_vendors", &writes)
 			r.vendors[r.foldName(p.display)] = p.id
+			r.partyNames[p.id] = p.display
 			r.addHidden(s, "vendors", p.row.Number, p.id, "")
 		}
 		if p.status == api.StatusSkipped {

@@ -194,6 +194,10 @@ type run struct {
 	// those that are inactive in Books.
 	customers         map[string]string
 	inactiveCustomers map[string]bool
+	// partyNames is the name of each customer and vendor record of Books and
+	// of the plan, by id: a sub-customer as "<parent>:<display name>". A file
+	// text that finds the record may differ from it by fold.
+	partyNames map[string]string
 	// history is the transactions of the Journal file, in file order, when
 	// Include history is on. docs are the records of the history that are
 	// written as a draft and then posted.
@@ -450,6 +454,7 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 
 		customers:         map[string]string{},
 		inactiveCustomers: map[string]bool{},
+		partyNames:        map[string]string{},
 		clearing:          map[string]*clearingAccount{},
 		openRows:          map[string][]*openRow{},
 		partyOpenings:     map[string]*partyOpening{},
@@ -469,6 +474,7 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 		if c.Parent != "" {
 			name = displayOf[c.Parent] + ":" + c.DisplayName
 		}
+		r.partyNames[c.ID] = name
 		if _, taken := r.customers[r.foldName(name)]; !taken {
 			r.customers[r.foldName(name)] = c.ID
 		}
@@ -486,6 +492,7 @@ func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *
 	}
 	for _, v := range req.Snapshot.Vendors {
 		r.vendors[r.foldName(v.DisplayName)] = v.ID
+		r.partyNames[v.ID] = v.DisplayName
 		if v.Inactive {
 			r.inactiveVendors[v.ID] = true
 		}

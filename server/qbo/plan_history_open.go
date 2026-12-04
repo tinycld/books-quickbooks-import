@@ -124,6 +124,9 @@ type openRow struct {
 	// amount.
 	balance                int64
 	hasBalance, badBalance bool
+	// document is true for a row of the side's document type (Invoice,
+	// Bill).
+	document bool
 	// entry is the Journal transaction of the row.
 	entry *historyEntry
 	// status is "" until the plan knows what it does with the row.
@@ -167,17 +170,14 @@ func matchHistoryOpen(r *run) *historyOpen {
 		if !ok {
 			continue
 		}
-		asOf := ""
-		if day := s.table.AsOf; day != "" && day != r.req.Date {
-			asOf = fmt.Sprintf(msgAsOfF, day, r.req.Date)
-		}
+		asOf := r.asOfProblem(s.table.AsOf)
 		for _, o := range r.openRowsOf(side) {
 			h.rows = append(h.rows, o)
 			if asOf != "" {
 				o.status, o.reason = api.StatusError, asOf
 				continue
 			}
-			if o.status == api.StatusSkipped || o.day == "" {
+			if !o.document || o.status == api.StatusSkipped || o.day == "" {
 				continue
 			}
 			o.entry = takeOpenEntry(byKey[historyKey(o.day, side.typ, o.number, o.party)], used, o)
@@ -247,8 +247,14 @@ func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 		o.balance, o.hasBalance = ParseCents(text)
 		o.badBalance = !o.hasBalance
 	}
-	if Fold(typ) != Fold(side.typ) {
+	o.document = Fold(typ) == Fold(side.typ)
+	if !o.document {
 		o.status, o.reason = api.StatusSkipped, reasonNotDocument
+		// The cell counts in the party's open sum (spec 10.4.6): its problem
+		// is the row's, so the user sees which cell to correct.
+		if o.badBalance && o.partyID != "" && (o.day == "" || o.day <= r.req.Date) {
+			o.status, o.reason = api.StatusError, msgOpenAmount
+		}
 		return o
 	}
 	if o.day != "" && o.day > r.req.Date {
@@ -467,7 +473,8 @@ func (h *historyOpen) finish(r *run) {
 			o.status = api.StatusReady
 			r.docs = append(r.docs, h.doc(r, o, i))
 		}
-		failed[o.side] = failed[o.side] || o.status == api.StatusError
+		// Only a document row moves an amount to the clearing account.
+		failed[o.side] = failed[o.side] || (o.document && o.status == api.StatusError)
 		details := o.details
 		if o.status == api.StatusReady {
 			details = append([]string{fmt.Sprintf(detailOpenF, o.day, centsText(o.open))}, details...)

@@ -64,7 +64,7 @@ func planPartyOpenings(r *run) {
 		if !ok {
 			continue
 		}
-		if day := s.table.AsOf; day != "" && day != r.req.Date {
+		if r.asOfProblem(s.table.AsOf) != "" {
 			continue
 		}
 		for _, p := range r.sideOpenings(side) {
@@ -102,11 +102,13 @@ func (r *run) sideHasAmounts(side *openSide) bool {
 // the period.
 func (r *run) sideOpenings(side *openSide) []*partyOpening {
 	var order []*partyOpening
-	party := func(id, name string) *partyOpening {
+	party := func(id string) *partyOpening {
 		key := side.kind + "\x00" + id
 		p, ok := r.partyOpenings[key]
 		if !ok {
-			p = &partyOpening{side: side, partyID: id, name: name}
+			// The record's name: the file's text of the party may differ from
+			// it by fold.
+			p = &partyOpening{side: side, partyID: id, name: r.partyNames[id]}
 			r.partyOpenings[key] = p
 			order = append(order, p)
 		}
@@ -116,7 +118,7 @@ func (r *run) sideOpenings(side *openSide) []*partyOpening {
 		if o.partyID == "" {
 			continue
 		}
-		p := party(o.partyID, o.party)
+		p := party(o.partyID)
 		// A row after the Starting date counts 0 (spec 10.4.6).
 		if o.day != "" && o.day > r.req.Date {
 			continue
@@ -130,7 +132,7 @@ func (r *run) sideOpenings(side *openSide) []*partyOpening {
 			p.open += o.balance
 		}
 		// A document row is never Skipped on or before the Starting date.
-		if o.day != "" && o.day < r.historyStart && o.status != api.StatusSkipped {
+		if o.document && o.day != "" && o.day < r.historyStart && o.status != api.StatusSkipped {
 			p.rows = append(p.rows, o)
 		}
 	}
@@ -146,7 +148,7 @@ func (r *run) sideOpenings(side *openSide) []*partyOpening {
 			if line.account.typ != side.accountType || id == "" {
 				continue
 			}
-			p := party(id, e.Block.Name)
+			p := party(id)
 			p.period += side.signed(line)
 			if !p.hasAccount {
 				p.account, p.hasAccount = line.account, true
@@ -214,16 +216,17 @@ func (r *run) addPartyEntry(p *partyOpening) {
 
 // sideAccount is the account of a party entry with no line of the period:
 // the account of the first Trial Balance row of the side's type, else the
-// first account of that type by full name.
+// first account of that type by full name. Both skip an account that is
+// inactive in Books: Books refuses a line on it.
 func (r *run) sideAccount(side *openSide) (accountRef, bool) {
 	for _, b := range r.historyBalanceRows() {
-		if b.found && b.account.typ == side.accountType {
+		if b.found && b.account.typ == side.accountType && !b.account.inactive {
 			return b.account, true
 		}
 	}
 	var found []accountRef
 	for _, a := range r.accounts {
-		if a.typ == side.accountType {
+		if a.typ == side.accountType && !a.inactive {
 			found = append(found, a)
 		}
 	}

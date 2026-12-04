@@ -3,6 +3,7 @@ package qbo
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -118,7 +119,15 @@ func TestPartyOpening_TailIsParsed(t *testing.T) {
 }
 
 func TestPartyOpening_Derived(t *testing.T) {
+	// The probe runs before planFullHistory; the run it keeps holds the sums
+	// once Plan has answered.
+	var planned *run
+	testProbe(t, func(r *run) { planned = r })
 	resp := testPlanParties(t, testPartySnapshot(), testDerivedJournal(t), testDerivedInvoices(t))
+	p := planned.partyOpenings[api.KindOpenInvoices+"\x00"+testPartyA]
+	if p == nil || p.open != 15000 || p.period != 8000 || p.opening != 7000 {
+		t.Errorf("the opening of A %+v, want open 15000, period 8000, opening 7000", p)
+	}
 	entries := testPartyEntries(t, resp)
 	e, ok := entries["ar-"+testPartyA]
 	if !ok || len(entries) != 1 {
@@ -256,9 +265,80 @@ func TestPartyOpening_RowAfterStartingDate(t *testing.T) {
 	if entries := testPartyEntries(t, resp); len(entries) != 0 {
 		t.Errorf("party entries %v, want none", entries)
 	}
-	row := testRowNamed(t, testKind(t, resp, api.KindHistory), "Open balance at history start · A")
+	partyRow := rowPartyOpening + " · A"
+	row := testRowNamed(t, testKind(t, resp, api.KindHistory), partyRow)
 	if row.Status != api.StatusError || row.Reason != "Row 8 of the A/R Aging Detail file has an error." {
 		t.Errorf("the row of A: %+v", row)
+	}
+	// The row of the cell shows the cell's problem, not only the party entry.
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), 8, api.StatusError, msgOpenAmount)
+	// The payment of A would settle the party line first once the cell is
+	// corrected (history spec 13): it waits for it.
+	testWantRow(t, resp, "Payment · A", api.StatusError, fmt.Sprintf(msgSettleTargetF, partyRow))
+	if _, has := testEntriesByID(t, resp)["2"]; has {
+		t.Error("the payment of A has a write")
+	}
+}
+
+// The name of a party entry is the name of the customer (vendor) record, not
+// the file's text, which may differ from it only by fold.
+func TestPartyOpening_RecordName(t *testing.T) {
+	journal := testJournal(t, testInvoiceTxn("1", "04/01/2026", "1001", "d", "40.00")...)
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{"", "02/01/2026", "Journal Entry", "", "a", "", "", "20.00"}) // row 6
+	resp := testPlanParties(t, testPartySnapshot(), journal, invoices)
+	want := []string{rowPartyOpening + " · A", rowPartyOpening + " · D"}
+	if got := testPartyRows(t, resp); !reflect.DeepEqual(got, want) {
+		t.Errorf("party rows %v, want %v", got, want)
+	}
+	entries := testPartyEntries(t, resp)
+	for name, id := range map[string]string{"A": testPartyA, "D": testPartyD} {
+		memo := memoPartyOpening + " · " + name + " [QB ar-" + id + "]"
+		if got := entries["ar-"+id].entry["memo"]; got != memo {
+			t.Errorf("the memo of %s %v, want %q", name, got, memo)
+		}
+	}
+}
+
+// Steps 2 and 3 of rule 4 skip an account that is inactive in Books.
+func TestPartyOpening_InactiveSideAccount(t *testing.T) {
+	const arMain, arOther = "snaparmain00001", "snaparother0001"
+	snapshot := func(inactive ...string) api.Snapshot {
+		snap := testPartySnapshot()
+		var accounts []api.SnapshotAccount
+		for _, a := range snap.Accounts {
+			if a.Type != "accounts_receivable" {
+				accounts = append(accounts, a)
+			}
+		}
+		snap.Accounts = append(accounts,
+			api.SnapshotAccount{ID: arOther, FullName: "AR Other", Type: "accounts_receivable", DetailType: "accounts_receivable"},
+			api.SnapshotAccount{ID: arMain, FullName: "AR Main", Type: "accounts_receivable", DetailType: "accounts_receivable"})
+		for i := range snap.Accounts {
+			if slices.Contains(inactive, snap.Accounts[i].ID) {
+				snap.Accounts[i].Inactive = true
+			}
+		}
+		return snap
+	}
+	journal := testJournal(t, testMoveBlock("1", "04/01/2026", "Deposit", "QBO case Checking", "QBO case Sales", "10.00")...)
+	invoices := testOpenInvoices(t, testOpeningAsOf,
+		[8]string{"", "02/01/2026", "Journal Entry", "", "B", "", "", "50.00"}) // row 6
+	balances := testBalancesFile(t, testOpeningAsOf, [3]string{"AR Main", "50.00", ""})
+
+	// AR Main is the Trial Balance row and the first by name: inactive, it is
+	// skipped twice.
+	resp := testPlanParties(t, snapshot(arMain), journal, invoices, balances)
+	b, ok := testPartyEntries(t, resp)["ar-"+testPartyB]
+	if !ok || len(b.lines) != 2 {
+		t.Fatalf("the entry of B: %v", b)
+	}
+	testPartyLine(t, b.lines[0], arOther, 5000, "customer", testPartyB)
+
+	resp = testPlanParties(t, snapshot(arMain, arOther), journal, invoices, balances)
+	row := testRowNamed(t, testKind(t, resp, api.KindHistory), rowPartyOpening+" · B")
+	if want := fmt.Sprintf(msgNoSideAccountF, "Accounts receivable"); row.Status != api.StatusError || row.Reason != want {
+		t.Errorf("the row of B: %+v, want the Error %q", row, want)
 	}
 }
 
