@@ -252,6 +252,43 @@ func testReadyCount(t *testing.T, k api.PlanKind, rows []testRealRow, balanceShe
 	return n
 }
 
+// entryLines applies the limits of an entry itself, so a later planner that
+// builds a part's lines again gets them too.
+func TestPlanBalances_EntryLinesLimits(t *testing.T) {
+	r := newRun(api.PlanRequest{}, testCounter(), nil)
+	obe := accountRef{id: "snapobe00000001", fullName: "Opening Balance Equity"}
+	part := func(amounts ...int64) *entryPart {
+		p := &entryPart{kind: api.KindBalances}
+		for i, amount := range amounts {
+			id := fmt.Sprintf("snaplimit%06d", i)
+			p.rows = append(p.rows, &balanceRow{row: Row{Number: i + 1}, name: id, amount: amount, account: accountRef{id: id}, found: true, status: api.StatusReady})
+		}
+		return p
+	}
+
+	// A Ready row with no amount gives no line: the entry has too few.
+	few := part(0)
+	if _, lines, _ := r.entryLines(few, obe); lines != nil || few.rows[0].status != api.StatusSkipped || few.rows[0].reason != reasonNoBalance {
+		t.Errorf("too few lines: lines %v, row %+v; want none and the row Skipped %q", lines, few.rows[0], reasonNoBalance)
+	}
+
+	// 1,000 rows and the Opening Balance Equity line: one line too many.
+	many := part(make([]int64, maxEntryLines)...)
+	for _, b := range many.rows {
+		b.amount = 1
+	}
+	_, lines, notes := r.entryLines(many, obe)
+	if lines != nil || notes != nil {
+		t.Errorf("too many lines: lines %d, notes %v; want none", len(lines), notes)
+	}
+	want := fmt.Sprintf(msgTooManyLinesF, maxEntryLines+1)
+	for _, b := range many.rows {
+		if b.status != api.StatusError || b.reason != want {
+			t.Fatalf("too many lines: row %+v; want the Error %q", b, want)
+		}
+	}
+}
+
 func TestPlanBalances_OpeningEntry(t *testing.T) {
 	resp := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
 	rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")

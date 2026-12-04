@@ -106,6 +106,18 @@ func TestFiscalYearStart(t *testing.T) {
 			t.Errorf("fiscalYearStart(%s, %d) = %s, want %s", c.day, c.month, got, c.want)
 		}
 	}
+	// Every caller passes a validated day: another text is a bug.
+	for _, day := range []string{"", "2026", "11/30/2026"} {
+		func() {
+			defer func() {
+				got, _ := recover().(string)
+				if want := fmt.Sprintf("fiscalYearStart: %q is not a YYYY-MM-DD day", day); got != want {
+					t.Errorf("fiscalYearStart(%q): panic %q, want %q", day, got, want)
+				}
+			}()
+			fiscalYearStart(day, 1)
+		}()
+	}
 }
 
 func TestRun_Period(t *testing.T) {
@@ -1074,8 +1086,10 @@ func TestHistoryOpening_BeforeFiscalStart(t *testing.T) {
 		t.Errorf("opening lines %v, want %v", got, want)
 	}
 	testStatus(t, k, 7, api.StatusReady, "")
-	if got := testRow(t, k, 7).Detail; !strings.HasSuffix(got, "Less 500.00, the income of the period before 2026-07-01, which the history brings.") {
-		t.Errorf("row 7: detail %q", got)
+	// The derived sentence gives the opening of the Trial Balance; the Less
+	// sentence gives N, which the line holds too.
+	if got, want := testRow(t, k, 7).Detail, "Trial Balance 2,000.00 credit, less the period's 0.00: opening balance 2,000.00 credit. Less 500.00, the income of the period before 2026-07-01, which the history brings."; got != want {
+		t.Errorf("row 7: detail %q, want %q", got, want)
 	}
 
 	// N = 0: no transaction before FY1.
@@ -1118,9 +1132,73 @@ func TestHistoryOpening_ExpenseBeforeFiscalStart(t *testing.T) {
 	if got, want := testOpeningNetsOn(t, resp, "2026-02-28"), map[string]int64{testRetained: -230000, testOBE: 230000}; !reflect.DeepEqual(got, want) {
 		t.Errorf("opening lines %v, want %v", got, want)
 	}
-	if got := testRow(t, testKind(t, resp, api.KindBalances), 7).Detail; !strings.HasSuffix(got, "Less -300.00, the income of the period before 2026-07-01, which the history brings.") {
-		t.Errorf("row 7: detail %q", got)
+	if got, want := testRow(t, testKind(t, resp, api.KindBalances), 7).Detail, "Trial Balance 2,000.00 credit, less the period's 0.00: opening balance 2,000.00 credit. Less -300.00, the income of the period before 2026-07-01, which the history brings."; got != want {
+		t.Errorf("row 7: detail %q, want %q", got, want)
 	}
+}
+
+// A Retained earnings row that is an Error for a reason of its own blocks the
+// entry itself: the plan does not say that the Trial Balance has no such
+// account.
+func TestHistoryOpening_RetainedRowError(t *testing.T) {
+	journal := testJournal(t, testMoveBlock("1", "04/10/2026", "Deposit", "QBO case Checking", "QBO case Sales", "500.00")...)
+	balances := testBalancesFile(t, testOpeningAsOf,
+		[3]string{"QBO case Checking", "500.00", ""},               // row 6: opening 0
+		[3]string{"QBO case Retained Earnings", "abc", "2,000.00"}, // row 7
+	)
+	resp := testPlanFiscal(t, "2026-03-01", 7, true, testFiscalSnapshot(), journal, balances)
+	testStatus(t, testKind(t, resp, api.KindBalances), 7, api.StatusError, msgDebitAmount)
+	for _, note := range resp.Notes {
+		if strings.HasPrefix(note, "No Retained earnings") {
+			t.Errorf("the note %q with a Retained earnings row in the Trial Balance", note)
+		}
+	}
+}
+
+// An inactive income or expense row with an amount is judged by the fiscal
+// case, as an inactive balance sheet row is judged by its derived line. The
+// Journal reader refuses a line on an inactive account, so a plan cannot give
+// the account period lines: the test builds the run's period by hand, 300.00
+// credit on 2026-03-02.
+func TestHistoryOpening_InactiveIncomeRow(t *testing.T) {
+	old := accountRef{id: "snapoldfees0001", typ: "income", detail: "service_income", inactive: true, fullName: "QBO case Old Fees"}
+	judge := func(start string, month int, tb int64) *balanceRow {
+		t.Helper()
+		snap := testFiscalSnapshot()
+		snap.FiscalYearStartMonth = month
+		r := newRun(api.PlanRequest{Date: testOpeningDate, Snapshot: snap, IncomeAndExpenses: true, History: true}, testCounter(), nil)
+		r.historyStart = start
+		line := historyEntryLine{historyLine: historyLine{Credit: 30000}, account: old}
+		r.history = []*historyEntry{{Block: historyBlock{Day: "2026-03-02"}, Lines: []historyEntryLine{line}, Out: []historyEntryLine{line}}}
+		// The row as readBalanceRow leaves it: the cutover's Error.
+		b := &balanceRow{
+			row: Row{Number: 7}, name: old.fullName, account: old, found: true, incomeExpenses: true,
+			status: api.StatusError, reason: fmt.Sprintf(msgInactiveF, old.fullName), inactiveAmount: tb, hasInactive: true,
+		}
+		r.deriveOpening([]*balanceRow{b}, r.fiscalCase())
+		return b
+	}
+	check := func(what string, b *balanceRow, status, reason string) {
+		t.Helper()
+		if b.status != status || b.reason != reason {
+			t.Errorf("%s: %q %q; want %q %q", what, b.status, b.reason, status, reason)
+		}
+	}
+
+	// Case a: the row agrees with the period, or it is the case-a Error.
+	check("case a, agrees", judge(testOpeningStart, 1, -30000), api.StatusSkipped, reasonHistoryBalance)
+	check("case a, differs", judge(testOpeningStart, 1, -40000), api.StatusError, fmt.Sprintf(msgHistoryBalanceF, "300.00 credit", "400.00 credit"))
+
+	// Case b: a derived line of 0 is Skipped, any other line is refused.
+	b := judge("2026-03-01", 1, -30000)
+	check("case b, derived 0", b, api.StatusSkipped, reasonNoBalance)
+	if want := "Trial Balance 300.00 credit, less the period's 300.00 credit: opening balance 0.00."; b.detail != want {
+		t.Errorf("case b, derived 0: detail %q, want %q", b.detail, want)
+	}
+	check("case b, derived 600.00 credit", judge("2026-03-01", 1, -90000), api.StatusError, fmt.Sprintf(msgInactiveF, old.fullName))
+
+	// Case c: the history brings the balance.
+	check("case c", judge("2026-03-01", 7, -90000), api.StatusSkipped, reasonHistoryBalance)
 }
 
 func TestHistoryOpening_NoTrialBalance(t *testing.T) {

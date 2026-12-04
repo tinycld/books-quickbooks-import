@@ -3,7 +3,7 @@ package qbo
 import (
 	"fmt"
 	"sort"
-	"strconv"
+	"time"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
 )
@@ -63,14 +63,18 @@ func (r *run) setPeriod(start string) {
 
 // fiscalYearStart is the first day of the fiscal year that holds day, a
 // YYYY-MM-DD text, for a fiscal year that starts on the first day of month;
-// a month that is not 1 to 12 reads as 1.
+// a month that is not 1 to 12 reads as 1. Every caller passes a day that the
+// request check validated, so another text is a bug and panics.
 func fiscalYearStart(day string, month int) string {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		panic(fmt.Sprintf("fiscalYearStart: %q is not a YYYY-MM-DD day", day))
+	}
 	if month < 1 || month > 12 {
 		month = 1
 	}
-	year, _ := strconv.Atoi(day[:4])
-	dayMonth, _ := strconv.Atoi(day[5:7])
-	if dayMonth < month {
+	year := t.Year()
+	if int(t.Month()) < month {
 		year--
 	}
 	return fmt.Sprintf("%04d-%02d-01", year, month)
@@ -234,28 +238,32 @@ func (r *run) deriveOpening(rows []*balanceRow, fiscal int) []*balanceRow {
 	if fiscal == incomeBeforeFiscalStart {
 		before = r.incomeBefore(fy1)
 	}
-	retained := false
+	// retained is true once a Retained earnings row has N; retainedInFile is
+	// true when the file lists the account at all, an Error row too, whose
+	// Error blocks the entry.
+	retained, retainedInFile := false, false
 	inFile := map[string]bool{}
 	for _, b := range rows {
 		if !b.found {
 			continue
 		}
 		inFile[b.account.id] = true
-		if b.incomeExpenses {
-			if b.status != api.StatusError {
-				r.deriveIncome(b, sums[b.account.id], fiscal)
-			}
-			continue
-		}
+		isRetained := b.account.detail == detailRetainedEarnings
+		retainedInFile = retainedInFile || isRetained
 		if b.status == api.StatusError && !b.hasInactive {
 			continue
 		}
 		if b.hasInactive {
-			// The cutover's Error; here the derived line decides.
+			// The cutover's Error; here the fiscal case and the derived line
+			// decide.
 			b.amount = b.inactiveAmount
 		}
+		if b.incomeExpenses {
+			r.deriveIncome(b, sums[b.account.id], fiscal)
+			continue
+		}
 		var n int64
-		if b.account.detail == detailRetainedEarnings && !retained {
+		if isRetained && !retained {
 			retained, n = true, before
 		}
 		r.deriveRow(b, sums[b.account.id], n)
@@ -263,7 +271,7 @@ func (r *run) deriveOpening(rows []*balanceRow, fiscal int) []*balanceRow {
 			b.detail += " " + fmt.Sprintf(detailRetainedF, centsText(n), fy1)
 		}
 	}
-	if before != 0 && !retained {
+	if before != 0 && !retainedInFile {
 		r.note(fmt.Sprintf(noteNoRetainedF, centsText(before), fy1))
 	}
 	moved := map[string]bool{}
@@ -342,15 +350,16 @@ func (r *run) incomeBefore(fy1 string) int64 {
 
 // deriveRow sets the detail of a balance sheet row to its opening balance,
 // the row's amount (debit less credit; 0 for a row with both cells blank)
-// less the period's plus retained (N of spec 10.3 case c on the Retained
-// earnings row, else 0), and its amount to the line of the entry: that
-// opening balance less openingLess. A row with no line is Skipped (spec
-// 10.2.2), and a line on an account that is inactive in Books is an Error:
-// Books refuses the post (../books/server/posting.go:219).
+// less the period's, and its amount to the line of the entry: that opening
+// balance plus retained (N of spec 10.3 case c on the Retained earnings row,
+// else 0; the caller adds its sentence to the detail) less openingLess. A row
+// with no line is Skipped (spec 10.2.2), and a line on an account that is
+// inactive in Books is an Error: Books refuses the post
+// (../books/server/posting.go:219).
 func (r *run) deriveRow(b *balanceRow, period, retained int64) {
-	opening := b.amount - period + retained
+	opening := b.amount - period
 	b.detail = fmt.Sprintf(detailDerivedF, amountText(b.amount), amountText(period), amountText(opening))
-	b.amount = opening - r.openingLess[b.account.id]
+	b.amount = opening + retained - r.openingLess[b.account.id]
 	switch {
 	case b.amount == 0:
 		b.status, b.reason = api.StatusSkipped, reasonNoBalance

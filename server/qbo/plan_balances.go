@@ -403,15 +403,7 @@ type entryLine struct {
 // QuickBooks balance.
 func (r *run) planEntry(part *entryPart, obe accountRef) {
 	ready, lines, notes := r.entryLines(part, obe)
-	if len(ready) == 0 {
-		return
-	}
-	switch {
-	case len(lines) > maxEntryLines:
-		setRows(ready, api.StatusError, fmt.Sprintf(msgTooManyLinesF, len(lines)), "")
-		return
-	case len(lines) < minEntryLines:
-		setRows(ready, api.StatusSkipped, reasonNoBalance, "")
+	if len(lines) == 0 {
 		return
 	}
 	for _, n := range notes {
@@ -458,9 +450,26 @@ func (r *run) planEntry(part *entryPart, obe accountRef) {
 // Ready rows of the part, the lines (a line for each Ready row with an
 // amount, in row order, and the Opening Balance Equity line last), and the
 // inventory difference notes, which are added only when the entry is
-// written. It writes nothing: a later planner that adds rows to a part calls
-// it again (the income and expenses entry of a history, spec 10.4.4).
+// written. It writes no group: a later planner that adds rows to a part calls
+// it again (the income and expenses entry of a history, spec 10.4.4). It
+// applies the limits of an entry to the rows, so every caller gets them: with
+// more lines than Books takes the Ready rows are an Error, with fewer than an
+// entry needs they are Skipped `no balance`; either way it answers no lines.
 func (r *run) entryLines(part *entryPart, obe accountRef) ([]*balanceRow, []entryLine, []string) {
+	ready, lines, notes := r.buildLines(part, obe)
+	switch {
+	case len(lines) > maxEntryLines:
+		setRows(ready, api.StatusError, fmt.Sprintf(msgTooManyLinesF, len(lines)), "")
+		return ready, nil, nil
+	case len(lines) < minEntryLines:
+		setRows(ready, api.StatusSkipped, reasonNoBalance, "")
+		return ready, nil, nil
+	}
+	return ready, lines, notes
+}
+
+// buildLines is entryLines before the limits of an entry.
+func (r *run) buildLines(part *entryPart, obe accountRef) ([]*balanceRow, []entryLine, []string) {
 	var ready []*balanceRow
 	var lines []entryLine
 	var sum int64
