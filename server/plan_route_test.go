@@ -345,21 +345,26 @@ func TestPlanRoute_RefusesTooManyFiles(t *testing.T) {
 		t.Errorf("message %q, want %q", msg, want)
 	}
 
-	// MaxJournalFiles Journal files alone are not refused for the count.
-	journal := casesFile(t, "qbo-cases", "case-history-journal.csv")
+	// MaxJournalFiles Journal files, each one day apart so none overlaps, are
+	// planned.
+	heading := strings.Join(strings.SplitAfter(string(casesFile(t, "qbo-cases", "case-history-journal.csv")), "\n")[:5], "")
 	journals := make([][]byte, api.MaxJournalFiles)
 	for i := range journals {
-		journals[i] = journal
+		group, day := 9001+i, 2+i
+		body := fmt.Sprintf("%d,,,,,,,,\n"+
+			",11/%02d/2026,Deposit,,,QBO hist deposit,QBO hist Checking,\"1,000.00\",\n"+
+			",11/%02d/2026,Deposit,,,,QBO hist Sales,,\"1,000.00\"\n"+
+			"Total for %d,,,,,,,\"$1,000.00\",\"$1,000.00\"\n", group, day, day, group)
+		journals[i] = []byte(heading + body)
 	}
-	_, parts := testJournalCaseRequest(t, journals...)
-	req = api.PlanRequest{Date: "2026-11-29"}
-	for _, p := range parts[4:] {
-		file, _ := testCasePlanFile(t, p.fileName, p.part, p.data)
-		req.Files = append(req.Files, file)
+	jreq, parts := testJournalCaseRequest(t, journals...)
+	rec := ta.postPlan(t, token, jreq, parts...)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d Journal files: status %d: %s", api.MaxJournalFiles, rec.Code, rec.Body.String())
 	}
-	rec := ta.postPlan(t, token, req, parts[4:]...)
-	if rec.Code == http.StatusBadRequest && strings.Contains(rec.Body.String(), "A plan reads at most") {
-		t.Errorf("%d Journal files refused for the count: %s", api.MaxJournalFiles, rec.Body.String())
+	got := testPlanAnswer(t, rec)
+	if len(got.JournalFiles) != api.MaxJournalFiles {
+		t.Errorf("journal_files has %d entries, want %d", len(got.JournalFiles), api.MaxJournalFiles)
 	}
 }
 

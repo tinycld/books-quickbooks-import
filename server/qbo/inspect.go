@@ -72,7 +72,7 @@ func Inspect(name string, data []byte, forceKind string) api.InspectResponse {
 		answer.Problem = ProblemNoDataRows
 	}
 	if kind.ID == api.KindHistory {
-		answer.FirstDate, answer.LastDate = journalDates(data, answer)
+		answer.FirstDate, answer.LastDate = journalDates(table, kind, answer)
 	}
 	return answer
 }
@@ -80,12 +80,9 @@ func Inspect(name string, data []byte, forceKind string) api.InspectResponse {
 // journalDates are the first and the last transaction day of a Journal file,
 // read with the mapping and the date format that Inspect found. A file that
 // cannot be read as a Journal, or has no dated transaction, answers "".
-func journalDates(data []byte, answer api.InspectResponse) (first, last string) {
-	s, err := readSheet(File{Name: answer.Name, Kind: api.KindHistory, Data: data, Mapping: answer.Mapping, DateFormat: answer.DateFormat})
-	if err != nil {
-		return "", ""
-	}
-	file := newJournalFile(s)
+func journalDates(table Table, kind Kind, answer api.InspectResponse) (first, last string) {
+	f := File{Name: answer.Name, Kind: kind.ID, Mapping: answer.Mapping, DateFormat: answer.DateFormat}
+	file := newJournalFile(sheet{file: f, kind: kind.forSource(table.Source), table: table})
 	return file.first, file.last
 }
 
