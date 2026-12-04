@@ -806,7 +806,7 @@ func TestOpeningStock_NewItemAfterOpeningEntry(t *testing.T) {
 	// Run 2: Bolt is in Books with its opening value, and the opening entry
 	// of run 1 is posted; Nut is corrected.
 	snap := testOpeningStockSnapshot()
-	snap.Products = append(snap.Products, api.SnapshotProduct{ID: bolt, Name: testBolt, Type: "inventory", OpeningValue: 15000, AssetAccount: testStockAsset})
+	snap.Products = append(snap.Products, api.SnapshotProduct{ID: bolt, Name: testBolt, Type: "inventory", OpeningQuantity: 3, OpeningValue: 15000, AssetAccount: testStockAsset})
 	testOwnOpeningEntry(&snap)
 	files := []File{journal, stock, testProductsFile(t, testInventoryItem(testBolt), nut), summary, balances}
 	resp = testPlanStock(t, snap, files...)

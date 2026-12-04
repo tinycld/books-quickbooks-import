@@ -196,7 +196,7 @@ func (h *historyStock) hold(r *run, items []*itemOpening) {
 		default:
 			inBooksOpening, inBooks := books[o.id]
 			h.held[o.id] = inBooks && inBooksOpening == open
-			h.differs[o.id] = inBooks && !h.held[o.id]
+			h.booksDiffers[o.id] = inBooks && !h.held[o.id]
 		}
 	}
 }
