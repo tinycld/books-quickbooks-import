@@ -28,7 +28,7 @@ Choose Off for a clean start. Choose On to keep the full ledger and to continue 
 ## More about On
 
 - With On, the Trial Balance is a check only. The import writes no opening balances, because the history brings each balance. A difference between the history and the Trial Balance is an error of that account on the Review step.
-- With On, the Journal report is required. The other three reports are optional. Without the Inventory Valuation Detail report, the Inventory items come in without stock. Without A/R Aging Detail and A/P Aging Detail, the open amounts stay in Accounts receivable and Accounts payable through the journal entries, and there are no documents.
+- With On, the Journal report is required. The other three reports are optional. Without the Inventory Valuation Detail report, the stock changes of the period are not brought, and the opening stock of each Inventory item is the stock of the Inventory Valuation Summary at the history start. Without A/R Aging Detail and A/P Aging Detail, the open amounts stay in Accounts receivable and Accounts payable through the journal entries, and there are no documents.
 - Invoices and bills that are closed in QuickBooks, payments, credit memos and vendor credits are journal entries, not documents. You cannot open, print or send them again from Books.
 - A part-paid invoice or bill comes in as a document for its open balance only. The paid part is in its journal entry.
 - A payment or credit of the history settles the invoice or bill that it pays: its line on Accounts receivable or Accounts payable names the line of the invoice or bill. Thus a paid invoice or bill and its payment do not show in the A/R Aging and A/P Aging reports and in the Open items statement. These show only what is still open.

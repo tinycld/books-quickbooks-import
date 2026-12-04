@@ -50,7 +50,7 @@ Go to **Sales → Products & services** and select **Export table**. QuickBooks 
 
 Run the **Inventory Valuation Summary** report as of the starting date, then select **Export to Excel** or **Export as CSV**. The import takes the opening quantity and the opening value of each Inventory item from this file. Without it, an Inventory item gets the quantity on hand of the products file at its purchase cost.
 
-With Include history on, the history brings the stock, and each row of this file is skipped.
+With Include history on, the opening stock of each Inventory item at the history start is the stock of this file less the stock changes of the period in the Inventory Valuation Detail. Without the Detail, it is the stock of this file at the history start, and the stock changes of the period are not brought. Without this file, no item gets opening stock.
 
 This report exists only when inventory tracking is on (**Settings → Account and settings → Sales → Track inventory quantity on hand**). A company without inventory tracking skips this file.
 
@@ -74,7 +74,7 @@ A payment or credit line of the history settles the invoice or bill line that it
 
 ### Inventory history
 
-Only with **Include history** on. Run the **Inventory Valuation Detail** report with **Report period** set to **All Dates**, then export it. Each stock movement becomes an inventory adjustment at the quantity and the value of QuickBooks. Without this file, the Inventory items come in without stock.
+Only with **Include history** on. Run the **Inventory Valuation Detail** report with **Report period** set to **All Dates**, then export it. Each stock movement becomes an inventory adjustment at the quantity and the value of QuickBooks. Without this file, the stock changes of the period are not brought.
 
 ### A/R Aging Detail
 
@@ -132,7 +132,7 @@ When Books refuses a record, the import stops and shows the row, its name, the r
 - Documents of the history, with Include history on: closed invoices and bills, payments, credit memos, vendor credits and sales receipts come in as journal entries, not as documents. Closed purchase orders do not come in.
 - Changes to records that exist. An account, customer, vendor or product that Books has already is never changed.
 - Opening balances, when Books has an opening balance entry already. To replace it, use the Books Opening balances screen.
-- Opening stock, when Books has an opening balance entry already: the items get no opening stock. The Inventory value rows of items that are not in Books yet are errors, and those items come in without stock. Import the inventory in the same run as the Trial Balance.
+- Opening stock, when Books has an opening balance entry already: the items get no opening stock. The Inventory value rows of items that are not in Books yet are errors, and those items come in without stock. Import the inventory in the same run as the Trial Balance. With Include history on, a new item that has opening stock is not created until you void that entry.
 
 ## Run the import again
 

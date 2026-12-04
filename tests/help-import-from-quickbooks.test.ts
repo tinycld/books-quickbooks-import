@@ -185,7 +185,19 @@ describe('help/import-from-quickbooks.md', () => {
 
     it('says what the Trial Balance and the Inventory value file do with the history on', () => {
         expect(plainText(/^Opening balances$/)).toMatch(/check only/)
-        expect(plainText(/^Inventory value$/)).toMatch(/history brings the stock/)
+        const value = plainText(/^Inventory value$/)
+        expect(value).toMatch(
+            /less the stock changes of the period in the Inventory Valuation Detail/
+        )
+        expect(value).toMatch(/stock changes of the period are not brought/)
+        expect(plainText(/^Inventory history$/)).toMatch(
+            /stock changes of the period are not brought/
+        )
+    })
+
+    it('says a new item with opening stock waits for the opening balance entry to be voided', () => {
+        const said = plainText(/^What is not imported$/)
+        expect(said).toMatch(/not created until you void that entry/)
     })
 
     it('names the switch on the Files step and the tabs of the history files', () => {

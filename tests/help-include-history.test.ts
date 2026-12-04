@@ -52,7 +52,9 @@ describe('help/include-history.md', () => {
     it('says which reports are required and what a missing one means', () => {
         expect(said).toContain('With On, the Journal report is required.')
         expect(said).toMatch(/other three reports are optional/)
-        expect(said).toMatch(/without the Inventory Valuation Detail.*without stock/i)
+        expect(said).toMatch(
+            /without the Inventory Valuation Detail.*stock changes of the period are not brought/i
+        )
         expect(said).toMatch(/without A\/R Aging Detail and A\/P Aging Detail.*no documents/is)
     })
 
