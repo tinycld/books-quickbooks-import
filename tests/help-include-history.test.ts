@@ -6,6 +6,7 @@ import {
     HISTORY_OFF,
     HISTORY_ON,
 } from '~/tinycld/books-quickbooks-import/lib/history-compare'
+import { goConstText } from './go-text'
 
 const root = path.resolve(import.meta.dirname, '..')
 const topicPath = path.join(root, 'help', 'include-history.md')
@@ -79,6 +80,50 @@ describe('help/include-history.md', () => {
     it('says an invoice from before the fiscal year is in the income and expenses entry on the clearing account', () => {
         expect(said).toMatch(
             /history start is after the first day of the fiscal year and such an invoice or bill is dated before the fiscal year, the income and expenses entry holds its amount on the clearing account, so the fiscal year agrees with QuickBooks/
+        )
+    })
+
+    // Rulings 91 and 95: only case b takes the early documents off Retained earnings.
+    it('says what the Retained earnings line is in case b, as the balances row shows it', () => {
+        const detail = goConstText(
+            'server/qbo/plan_history_start.go',
+            'detailRetainedEarlyF'
+        ).replace('%s', 'an amount')
+        const shown = detail.replace('%s', '…').replace(/^Less an amount, /, '')
+        expect(shown).toBe(
+            'the income of the invoices and bills dated before …, which the import brings.'
+        )
+        expect(said).toContain(
+            'the Retained earnings line of the opening balance entry is the amount in the Trial Balance, less the income of the invoices and bills dated before the fiscal year'
+        )
+        expect(said).toContain(shown)
+        expect(said).toMatch(/total equity and the fiscal year agree with QuickBooks/)
+        expect(said).toMatch(/Only in this case/)
+    })
+
+    // Rulings 61, 94 and 96: the texts are the Go constants, word for word.
+    it('quotes the two hold texts of an early invoice or bill with an error, and says what to do', () => {
+        const opening = goConstText('server/qbo/plan_history_start.go', 'msgEarlyDocsOpeningHeldF')
+        const income = goConstText('server/qbo/plan_history_start.go', 'msgEarlyDocsHeldF')
+        expect(said).toContain(opening.replace('%s', '…'))
+        expect(said).toContain(income.replace('%s', '…'))
+        expect(said).toMatch(
+            /opening balance entry and the income and expenses entry are not written/
+        )
+        expect(said).toMatch(
+            /Correct those rows of the A\/R Aging Detail and A\/P Aging Detail files, then import again/
+        )
+    })
+
+    // Ruling 102: the guard is off while the balances rows have another Error.
+    it('says the check of the opening balances runs only when the balance rows have no other error', () => {
+        const section =
+            said.match(
+                /^## When Books has opening balances that differ from the files$([\s\S]*?)^## /m
+            )?.[1] ?? ''
+        expect(section).toMatch(/check runs only when the balance rows have no other error/)
+        expect(section).toMatch(
+            /After you correct the other errors, the next import can show this error[\s\S]*one more import/
         )
     })
 

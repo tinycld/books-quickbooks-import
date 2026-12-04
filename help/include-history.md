@@ -51,6 +51,8 @@ To import again with On after an earlier import, void the opening balance entry 
 
 The opening balances in Books do not agree with the files. Void the opening balance entry in Books, then import again.
 
+This check runs only when the balance rows have no other error. While a balance row has another error, for example one from a report that does not agree or from an invoice or bill before the fiscal year, the check does not run. After you correct the other errors, the next import can show this error: one more import can be necessary.
+
 The error means that the opening balances that Books holds are not the ones that the files give now, for example because you changed a report or the Trial Balance after the first import. The import then holds back the opening balances and each transaction of the history that Books does not hold yet, so that nothing is counted two times. Transactions that Books holds already stay as they are. The "QuickBooks open balance at history start" entries of the customers and vendors are not held: they are not transactions of the history.
 
 To go on:
@@ -71,3 +73,30 @@ The clearing accounts show in the chart of accounts and in the reports. Each has
 The amount of an invoice or bill that is still open and is dated before the history start moves, in the open balance entry of its customer or vendor, from the Accounts receivable or Accounts payable line to a clearing account: "QuickBooks open invoices clearing" for an invoice, "QuickBooks unpaid bills clearing" for a bill. When the history start is after the first day of the fiscal year and such an invoice or bill is dated before the fiscal year, the income and expenses entry holds its amount on the clearing account, so the fiscal year agrees with QuickBooks.
 
 Do not delete them and do not post to them.
+
+## Retained earnings when the history starts after the first day of the fiscal year
+
+When the history start is after the first day of the fiscal year, and the files hold an invoice or bill dated before the fiscal year that is still open, the Retained earnings line of the opening balance entry is the amount in the Trial Balance, less the income of the invoices and bills dated before the fiscal year. Those documents post their income on the clearing accounts in Books, so Books would count it two times. With the less, total equity and the fiscal year agree with QuickBooks.
+
+On the Review step, the Retained earnings row of the balances shows the sentence "Less an amount, …": the income of the invoices and bills dated before …, which the import brings. The date there is the first day of the fiscal year.
+
+Only in this case does the line take this less. When the history starts on the first day of the fiscal year, or before it, such invoices and bills do not change the line.
+
+## When an invoice or bill from before the fiscal year has an error
+
+While an invoice or bill that is dated before the fiscal year has an error in the A/R Aging Detail or A/P Aging Detail file, the opening balance entry and the income and expenses entry are not written. Thus no entry holds an amount that the correction of the document would change.
+
+The Review step shows this error on the balance rows:
+
+An invoice or bill dated before … has an error, so the opening balance entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again.
+
+When the history start is after the first day of the fiscal year, the rows of the income and expenses entry show this error:
+
+An invoice or bill dated before … has an error, so the income and expenses entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again.
+
+The date in both texts is the first day of the fiscal year. To go on:
+
+1. Find the rows with an error in the A/R Aging Detail and A/P Aging Detail tabs of the Review step.
+2. Correct those rows of the A/R Aging Detail and A/P Aging Detail files, then import again.
+
+The next run writes both entries.
