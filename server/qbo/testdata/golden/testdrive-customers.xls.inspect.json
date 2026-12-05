@@ -1,0 +1,97 @@
+{
+  "name": "testdrive-customers.xls",
+  "kind": "customers",
+  "fields": [
+    {
+      "id": "name",
+      "label": "Name",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "company",
+      "label": "Company",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "email",
+      "label": "Email",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "phone",
+      "label": "Phone",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "terms",
+      "label": "Terms",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "street",
+      "label": "Street",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "city",
+      "label": "City",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "state",
+      "label": "State",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "zip",
+      "label": "ZIP",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "country",
+      "label": "Country",
+      "required": false,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "Name",
+    "Company name",
+    "Street Address",
+    "City",
+    "State",
+    "Country",
+    "Zip",
+    "Phone",
+    "Email",
+    "Customer type",
+    "Attachments",
+    "Open Balance"
+  ],
+  "mapping": {
+    "city": 3,
+    "company": 1,
+    "country": 5,
+    "email": 8,
+    "name": 0,
+    "phone": 7,
+    "state": 4,
+    "street": 2,
+    "terms": -1,
+    "zip": 6
+  },
+  "date_format": "",
+  "row_count": 29,
+  "as_of": "",
+  "problem": "",
+  "refused": false
+}

@@ -47,11 +47,48 @@ describe('books-quickbooks-import manifest', () => {
         expect(goMod.split('\n')[0]).toBe(`module ${manifest.cli.module}`)
     })
 
+    // The generator binds the Go module by these two values; the module path
+    // must be the one server/go.mod declares.
+    it('declares the server module that server/go.mod names', () => {
+        expect(manifest.server).toEqual({
+            package: 'server',
+            module: 'tinycld.org/packages/books-quickbooks-import',
+        })
+        const goMod = fs.readFileSync(path.join(root, manifest.server.package, 'go.mod'), 'utf8')
+        expect(goMod.split('\n')[0]).toBe(`module ${manifest.server.module}`)
+    })
+
+    // The generator writes the app's types of the inspect and plan routes
+    // from this Go package.
+    it('declares the payloads package', () => {
+        expect(manifest.payloads).toEqual({ package: 'server/api' })
+    })
+
+    it('routes its screens directory', () => {
+        expect(manifest.routes).toEqual({ directory: 'screens' })
+    })
+
+    // The one way into the import: a link in the Books sidebar, after its
+    // navigation, which the link component shows to a Books admin only.
+    it('contributes the import link to the Books sidebar', () => {
+        const contributions =
+            'sidebarContributions' in manifest ? manifest.sidebarContributions : undefined
+        expect(contributions).toEqual([
+            {
+                target: 'books',
+                slot: 'sidebar.after-navigation',
+                component: 'sidebar-contributions/import-link',
+            },
+        ])
+    })
+
+    // No `nav`: the import has no rail entry. No `sidebar`: core docks a
+    // package sidebar only for a manifest that has one, and the screen's
+    // widths assume the whole content area.
     it.each([
-        'routes',
         'publicRoutes',
         'nav',
-        'server',
+        'sidebar',
         'migrations',
         'collections',
     ])('declares no %s', field => {

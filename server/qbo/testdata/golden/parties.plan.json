@@ -1,0 +1,939 @@
+{
+  "kinds": [
+    {
+      "kind": "customers",
+      "ready": 29,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 2,
+          "name": "Ada's Orchid Gardens",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 3,
+          "name": "Hank's Kayak Rentals",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 4,
+          "name": "Fast Vans",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 5,
+          "name": "Andres Delvalle",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 6,
+          "name": "Hawks Volleyball Club",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 7,
+          "name": "Owen Brightwell",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 8,
+          "name": "Hartley Outdoor Supply",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 9,
+          "name": "Hartley Outdoor Supply:0412 Harbor Ridge Ln",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 10,
+          "name": "Hartley Outdoor Supply:81 Lark Lane",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 11,
+          "name": "Priya Ramanathan",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 12,
+          "name": "Halloran Photography",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 13,
+          "name": "Ray's Roadsters",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 14,
+          "name": "Paul Hensey",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 15,
+          "name": "Lucy Farrow",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 16,
+          "name": "Muffins by Maria",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 17,
+          "name": "Alan Yee",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 18,
+          "name": "Brandt Dental Laboratory",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 19,
+          "name": "Ivo's Bagel",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 20,
+          "name": "Orsa Tour Planners",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 21,
+          "name": "Blue Fern Cafe",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 22,
+          "name": "Halvorsen Fish and Bread",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 23,
+          "name": "Nadia Colburn",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 24,
+          "name": "Nadia Colburn:Colburn Studio",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 25,
+          "name": "Rosenberger Family Market",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 26,
+          "name": "Tacos by Florencia",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 27,
+          "name": "Derek Ashforth",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 28,
+          "name": "Board Games by Gus",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 29,
+          "name": "Party Planning by Rosalinda",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 30,
+          "name": "Lindgren Consulting",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "vendors",
+      "ready": 26,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 2,
+          "name": "Sal's Noodle House",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 3,
+          "name": "Pens by Patrice",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 4,
+          "name": "Whitcombe Assurance Groups",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 5,
+          "name": "Bay Telephone",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 6,
+          "name": "Ortiz's Fuel Depot",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 7,
+          "name": "Apex Health Plans",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 8,
+          "name": "Networks by Arturo",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 9,
+          "name": "Marco's Speedy Collision Shop",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 10,
+          "name": "DOL",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 11,
+          "name": "Quinn Machinery Rental",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 12,
+          "name": "Ironwell",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 13,
+          "name": "Vale Properties",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 14,
+          "name": "Doyle Hardware",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 15,
+          "name": "Fox Advertising",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 16,
+          "name": "Garrity Cups",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 17,
+          "name": "Arbor Dental Co",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 18,
+          "name": "Regional Eye Care",
+          "detail": "Email not imported: it is not an email address.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 19,
+          "name": "Kessler Timber and Building Supplies",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 20,
+          "name": "Joy Arden",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 21,
+          "name": "NV\u0026P",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 22,
+          "name": "Pemberton \u0026 Associates",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 23,
+          "name": "Bubbles Clean Car Wash",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 24,
+          "name": "Rhea's Spa Shop",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 25,
+          "name": "Ken Albers Masonry",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 26,
+          "name": "Eric Halvorsen",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 27,
+          "name": "Federal Revenue Office",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Open balances of customers and vendors are not imported: Accounts receivable and Accounts payable come in as one total each."
+  ],
+  "has_income_expenses": false,
+  "ready_total": 55,
+  "run_totals": [
+    {
+      "kind": "customers",
+      "rows": 29
+    },
+    {
+      "kind": "vendors",
+      "rows": 26
+    }
+  ],
+  "writes": [
+    {
+      "kind": "customers",
+      "done": [
+        {
+          "kind": "customers",
+          "rows": 29
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000001",
+          "body": "{\"billing_address\":{\"city\":\"Brookton\",\"country\":\"\",\"line1\":\"2730 Alder Ave\",\"line2\":\"\",\"postal_code\":\"94817\",\"region\":\"CA\"},\"company\":\"Ada's Orchid Gardens\",\"display_name\":\"Ada's Orchid Gardens\",\"email\":\"adas@example.com\",\"id\":\"id0000000000001\",\"phone\":\"(208) 555-0100\"}",
+          "row": 2,
+          "name": "Ada's Orchid Gardens",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000002",
+          "body": "{\"billing_address\":{\"city\":\"Silver Harbor\",\"country\":\"\",\"line1\":\"48 Shore Rd.\",\"line2\":\"\",\"postal_code\":\"94560\",\"region\":\"CA\"},\"company\":\"Hank's Kayak Rentals\",\"display_name\":\"Hank's Kayak Rentals\",\"email\":\"hkr@example.com\",\"id\":\"id0000000000002\",\"phone\":\"(207) 555-0101\"}",
+          "row": 3,
+          "name": "Hank's Kayak Rentals",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000003",
+          "body": "{\"billing_address\":{\"city\":\"Silver Harbor\",\"country\":\"\",\"line1\":\"91 Shore Rd.\",\"line2\":\"\",\"postal_code\":\"94560\",\"region\":\"CA\"},\"company\":\"Fast Vans\",\"display_name\":\"Fast Vans\",\"email\":\"fastvans@example.com\",\"id\":\"id0000000000003\",\"phone\":\"(207) 555-0102\"}",
+          "row": 4,
+          "name": "Fast Vans",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000004",
+          "body": "{\"billing_address\":{\"city\":\"Elm Ridge\",\"country\":\"\",\"line1\":\"617 Brookman\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"display_name\":\"Andres Delvalle\",\"email\":\"andresd@example.com\",\"id\":\"id0000000000004\",\"phone\":\"(208) 555-0103\"}",
+          "row": 5,
+          "name": "Andres Delvalle",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000005",
+          "body": "{\"billing_address\":{\"city\":\"Dalton\",\"country\":\"\",\"line1\":\"73 Bench St.\",\"line2\":\"\",\"postal_code\":\"85036\",\"region\":\"AZ\"},\"company\":\"Hawks Volleyball Club\",\"display_name\":\"Hawks Volleyball Club\",\"email\":\"hawks_club@example.com\",\"id\":\"id0000000000005\",\"phone\":\"(605) 555-0104\"}",
+          "row": 6,
+          "name": "Hawks Volleyball Club",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000006",
+          "body": "{\"display_name\":\"Owen Brightwell\",\"id\":\"id0000000000006\"}",
+          "row": 7,
+          "name": "Owen Brightwell",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000007",
+          "body": "{\"billing_address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"254 Fern St.\",\"line2\":\"\",\"postal_code\":\"94671\",\"region\":\"CA\"},\"company\":\"Hartley Outdoor Supply\",\"display_name\":\"Hartley Outdoor Supply\",\"email\":\"outdoorsupply@example.com\",\"id\":\"id0000000000007\",\"phone\":\"(208) 555-0105\"}",
+          "row": 8,
+          "name": "Hartley Outdoor Supply",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000008",
+          "body": "{\"billing_address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"254 Fern St.\",\"line2\":\"\",\"postal_code\":\"94671\",\"region\":\"CA\"},\"company\":\"Hartley Outdoor Supply\",\"display_name\":\"0412 Harbor Ridge Ln\",\"email\":\"outdoorsupply@example.com\",\"id\":\"id0000000000008\",\"parent\":\"id0000000000007\",\"phone\":\"(207) 555-0102\"}",
+          "row": 9,
+          "name": "Hartley Outdoor Supply:0412 Harbor Ridge Ln",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000009",
+          "body": "{\"billing_address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"254 Fern St.\",\"line2\":\"\",\"postal_code\":\"94671\",\"region\":\"CA\"},\"company\":\"Hartley Outdoor Supply\",\"display_name\":\"81 Lark Lane\",\"email\":\"outdoorsupply@example.com\",\"id\":\"id0000000000009\",\"parent\":\"id0000000000007\",\"phone\":\"(208) 555-0105\"}",
+          "row": 10,
+          "name": "Hartley Outdoor Supply:81 Lark Lane",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000010",
+          "body": "{\"billing_address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"3301 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"display_name\":\"Priya Ramanathan\",\"email\":\"priyaram@example.com\",\"id\":\"id0000000000010\",\"phone\":\"(208) 555-0106\"}",
+          "row": 11,
+          "name": "Priya Ramanathan",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000011",
+          "body": "{\"billing_address\":{\"city\":\"Silver Harbor\",\"country\":\"\",\"line1\":\"2216 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94560\",\"region\":\"CA\"},\"company\":\"Halloran Photography\",\"display_name\":\"Halloran Photography\",\"email\":\"halloranph@example.com\",\"id\":\"id0000000000011\",\"phone\":\"(207) 555-0107\"}",
+          "row": 12,
+          "name": "Halloran Photography",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000012",
+          "body": "{\"billing_address\":{\"city\":\"Cedar Glen\",\"country\":\"\",\"line1\":\"57 Laurel Rd.\",\"line2\":\"\",\"postal_code\":\"94238\",\"region\":\"CA\"},\"company\":\"Ray's Roadsters\",\"display_name\":\"Ray's Roadsters\",\"email\":\"rayroad@example.com\",\"id\":\"id0000000000012\",\"phone\":\"(208) 555-0108\"}",
+          "row": 13,
+          "name": "Ray's Roadsters",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000013",
+          "body": "{\"billing_address\":{\"city\":\"Cedar Glen\",\"country\":\"\",\"line1\":\"46 Lime St.\",\"line2\":\"\",\"postal_code\":\"94392\",\"region\":\"CA\"},\"display_name\":\"Paul Hensey\",\"email\":\"pjh@example.com\",\"id\":\"id0000000000013\",\"phone\":\"(208) 555-0109\"}",
+          "row": 14,
+          "name": "Paul Hensey",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000014",
+          "body": "{\"billing_address\":{\"city\":\"Cedar Glen\",\"country\":\"USA\",\"line1\":\"19 Third St.\",\"line2\":\"\",\"postal_code\":\"94392\",\"region\":\"CA\"},\"display_name\":\"Lucy Farrow\",\"email\":\"lfa@example.com\",\"id\":\"id0000000000014\",\"phone\":\"(208) 555-0110\"}",
+          "row": 15,
+          "name": "Lucy Farrow",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000015",
+          "body": "{\"billing_address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"512 Honey Lane\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Muffins by Maria\",\"display_name\":\"Muffins by Maria\",\"email\":\"muffinsbymaria16@example.com\",\"id\":\"id0000000000015\",\"phone\":\"(208) 555-0111\"}",
+          "row": 16,
+          "name": "Muffins by Maria",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000016",
+          "body": "{\"billing_address\":{\"city\":\"Cedar Glen\",\"country\":\"\",\"line1\":\"84 Laurel Rd\",\"line2\":\"\",\"postal_code\":\"94392\",\"region\":\"CA\"},\"display_name\":\"Alan Yee\",\"email\":\"alan@ye.test\",\"id\":\"id0000000000016\",\"phone\":\"(208) 555-0112\"}",
+          "row": 17,
+          "name": "Alan Yee",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000017",
+          "body": "{\"billing_address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"615 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Brandt Dental Laboratory\",\"display_name\":\"Brandt Dental Laboratory\",\"email\":\"dental@example.com\",\"id\":\"id0000000000017\",\"phone\":\"(208) 555-0113\"}",
+          "row": 18,
+          "name": "Brandt Dental Laboratory",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000018",
+          "body": "{\"billing_address\":{\"city\":\"North Fenton\",\"country\":\"\",\"line1\":\"128 Hilltop Ridge Dr.\",\"line2\":\"\",\"postal_code\":\"07351\",\"region\":\"NJ\"},\"company\":\"Ivo's Bagel\",\"display_name\":\"Ivo's Bagel\",\"email\":\"ivobagel@example.com\",\"id\":\"id0000000000018\",\"phone\":\"(802) 555-0114\"}",
+          "row": 19,
+          "name": "Ivo's Bagel",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000019",
+          "body": "{\"billing_address\":{\"city\":\"Brookton\",\"country\":\"\",\"line1\":\"426 Birch St.\",\"line2\":\"\",\"postal_code\":\"94817\",\"region\":\"CA\"},\"company\":\"Orsa Tour Planners\",\"display_name\":\"Orsa Tour Planners\",\"email\":\"orsa_tours@example.com\",\"id\":\"id0000000000019\",\"phone\":\"(208) 555-0115\"}",
+          "row": 20,
+          "name": "Orsa Tour Planners",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000020",
+          "body": "{\"billing_address\":{\"city\":\"Brookton\",\"country\":\"\",\"line1\":\"700 Blue Gum Rd.\",\"line2\":\"\",\"postal_code\":\"94817\",\"region\":\"CA\"},\"company\":\"Blue Fern Cafe\",\"display_name\":\"Blue Fern Cafe\",\"email\":\"muffinsbymaria16@example.com\",\"id\":\"id0000000000020\",\"phone\":\"(208) 555-0116\"}",
+          "row": 21,
+          "name": "Blue Fern Cafe",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000021",
+          "body": "{\"billing_address\":{\"city\":\"Rio Vale\",\"country\":\"\",\"line1\":\"362 Brookhaven Ave.\",\"line2\":\"\",\"postal_code\":\"95187\",\"region\":\"CA\"},\"display_name\":\"Halvorsen Fish and Bread\",\"email\":\"halvor@example.com\",\"id\":\"id0000000000021\",\"phone\":\"(208) 555-0117\"}",
+          "row": 22,
+          "name": "Halvorsen Fish and Bread",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000022",
+          "body": "{\"billing_address\":{\"city\":\"Elm Ridge\",\"country\":\"\",\"line1\":\"52 Collegiate\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"display_name\":\"Nadia Colburn\",\"email\":\"nadia@example.com\",\"id\":\"id0000000000022\",\"phone\":\"(208) 555-0118\"}",
+          "row": 23,
+          "name": "Nadia Colburn",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000023",
+          "body": "{\"billing_address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"63 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Colburn Studio\",\"display_name\":\"Colburn Studio\",\"email\":\"works@example.com\",\"id\":\"id0000000000023\",\"parent\":\"id0000000000022\",\"phone\":\"(208) 555-0119\"}",
+          "row": 24,
+          "name": "Nadia Colburn:Colburn Studio",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000024",
+          "body": "{\"billing_address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"8820 Juniper Knoll Dr.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Rosenberger Family Market\",\"display_name\":\"Rosenberger Family Market\",\"email\":\"generalmart@example.com\",\"id\":\"id0000000000024\",\"phone\":\"(208) 555-0120\"}",
+          "row": 25,
+          "name": "Rosenberger Family Market",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000025",
+          "body": "{\"billing_address\":{\"city\":\"Pinecrest\",\"country\":\"\",\"line1\":\"274 Fir St.\",\"line2\":\"\",\"postal_code\":\"07264\",\"region\":\"NJ\"},\"company\":\"Tacos by Florencia\",\"display_name\":\"Tacos by Florencia\",\"email\":\"taco@example.com\",\"id\":\"id0000000000025\",\"phone\":\"(406) 555-0121\"}",
+          "row": 26,
+          "name": "Tacos by Florencia",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000026",
+          "body": "{\"billing_address\":{\"city\":\"Cedar Glan\",\"country\":\"\",\"line1\":\"31 Fifth St.\",\"line2\":\"\",\"postal_code\":\"94392\",\"region\":\"CA\"},\"display_name\":\"Derek Ashforth\",\"email\":\"dereka@example.com\",\"id\":\"id0000000000026\",\"phone\":\"(208) 555-0122\"}",
+          "row": 27,
+          "name": "Derek Ashforth",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000027",
+          "body": "{\"billing_address\":{\"city\":\"Dalton\",\"country\":\"\",\"line1\":\"508 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"85142\",\"region\":\"AZ\"},\"company\":\"Board Games by Gus\",\"display_name\":\"Board Games by Gus\",\"email\":\"boardgame@example.com\",\"id\":\"id0000000000027\",\"phone\":\"(208) 555-0123\"}",
+          "row": 28,
+          "name": "Board Games by Gus",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000028",
+          "body": "{\"billing_address\":{\"city\":\"Cedar Glen\",\"country\":\"\",\"line1\":\"246 Parkside\",\"line2\":\"\",\"postal_code\":\"94392\",\"region\":\"CA\"},\"company\":\"Party Planning by Rosalinda\",\"display_name\":\"Party Planning by Rosalinda\",\"email\":\"party_events@example.com\",\"id\":\"id0000000000028\",\"phone\":\"(208) 555-0124\"}",
+          "row": 29,
+          "name": "Party Planning by Rosalinda",
+          "kind": "customers"
+        },
+        {
+          "op": "create",
+          "collection": "books_customers",
+          "id": "id0000000000029",
+          "body": "{\"billing_address\":{\"city\":\"Brookton\",\"country\":\"\",\"line1\":\"38104 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94817\",\"region\":\"CA\"},\"company\":\"Lindgren Consulting\",\"display_name\":\"Lindgren Consulting\",\"email\":\"lgadvisor@example.com\",\"id\":\"id0000000000029\",\"phone\":\"(208) 555-0125\"}",
+          "row": 30,
+          "name": "Lindgren Consulting",
+          "kind": "customers"
+        }
+      ]
+    },
+    {
+      "kind": "vendors",
+      "done": [
+        {
+          "kind": "vendors",
+          "rows": 26
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000030",
+          "body": "{\"display_name\":\"Sal's Noodle House\",\"id\":\"id0000000000030\"}",
+          "row": 2,
+          "name": "Sal's Noodle House",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000031",
+          "body": "{\"address\":{\"city\":\"Elm Ridge\",\"country\":\"\",\"line1\":\"27 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Pens by Patrice\",\"display_name\":\"Pens by Patrice\",\"email\":\"pens@example.com\",\"id\":\"id0000000000031\",\"phone\":\"(208) 555-0126\"}",
+          "row": 3,
+          "name": "Pens by Patrice",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000032",
+          "body": "{\"address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"P.O. Box 8\",\"line2\":\"\",\"postal_code\":\"94671\",\"region\":\"CA\"},\"company\":\"Whitcombe Assurance Groups\",\"display_name\":\"Whitcombe Assurance Groups\",\"id\":\"id0000000000032\",\"phone\":\"(208) 555-0127\"}",
+          "row": 4,
+          "name": "Whitcombe Assurance Groups",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000033",
+          "body": "{\"address\":{\"city\":\"Elm Ridge\",\"country\":\"\",\"line1\":\"82 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Bay Telephone\",\"display_name\":\"Bay Telephone\",\"id\":\"id0000000000033\",\"phone\":\"(208) 555-0128\"}",
+          "row": 5,
+          "name": "Bay Telephone",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000034",
+          "body": "{\"company\":\"Ortiz's Fuel Depot\",\"display_name\":\"Ortiz's Fuel Depot\",\"id\":\"id0000000000034\"}",
+          "row": 6,
+          "name": "Ortiz's Fuel Depot",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000035",
+          "body": "{\"company\":\"Apex Health Plans\",\"display_name\":\"Apex Health Plans\",\"id\":\"id0000000000035\",\"phone\":\"(605) 555-0129\"}",
+          "row": 7,
+          "name": "Apex Health Plans",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000036",
+          "body": "{\"address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"4040 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94671\",\"region\":\"CA\"},\"company\":\"Networks by Arturo\",\"display_name\":\"Networks by Arturo\",\"email\":\"netfix@example.com\",\"id\":\"id0000000000036\",\"phone\":\"(208) 555-0130\"}",
+          "row": 8,
+          "name": "Networks by Arturo",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000037",
+          "body": "{\"company\":\"Marco's Speedy Collision Shop\",\"display_name\":\"Marco's Speedy Collision Shop\",\"id\":\"id0000000000037\"}",
+          "row": 9,
+          "name": "Marco's Speedy Collision Shop",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000038",
+          "body": "{\"company\":\"DOL\",\"display_name\":\"DOL\",\"id\":\"id0000000000038\"}",
+          "row": 10,
+          "name": "DOL",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000039",
+          "body": "{\"address\":{\"city\":\"Westborough\",\"country\":\"USA\",\"line1\":\"61237 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Quinn Machinery Rental\",\"display_name\":\"Quinn Machinery Rental\",\"email\":\"quinn@example.com\",\"id\":\"id0000000000039\",\"phone\":\"(208) 555-0131\"}",
+          "row": 11,
+          "name": "Quinn Machinery Rental",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000040",
+          "body": "{\"company\":\"Ironwell\",\"display_name\":\"Ironwell\",\"id\":\"id0000000000040\"}",
+          "row": 12,
+          "name": "Ironwell",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000041",
+          "body": "{\"address\":{\"city\":\"North Fenton\",\"country\":\"\",\"line1\":\"P.O.Box 642\",\"line2\":\"\",\"postal_code\":\"07351\",\"region\":\"NJ\"},\"company\":\"Vale Properties\",\"display_name\":\"Vale Properties\",\"id\":\"id0000000000041\",\"phone\":\"(802) 555-0132\"}",
+          "row": 13,
+          "name": "Vale Properties",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000042",
+          "body": "{\"address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"95 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Doyle Hardware\",\"display_name\":\"Doyle Hardware\",\"id\":\"id0000000000042\",\"phone\":\"(208) 555-0133\"}",
+          "row": 14,
+          "name": "Doyle Hardware",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000043",
+          "body": "{\"address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"16 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Fox Advertising\",\"display_name\":\"Fox Advertising\",\"id\":\"id0000000000043\",\"phone\":\"(208) 555-0134\"}",
+          "row": 15,
+          "name": "Fox Advertising",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000044",
+          "body": "{\"company\":\"Garrity Cups\",\"display_name\":\"Garrity Cups\",\"id\":\"id0000000000044\"}",
+          "row": 16,
+          "name": "Garrity Cups",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000045",
+          "body": "{\"company\":\"Arbor Dental Co\",\"display_name\":\"Arbor Dental Co\",\"id\":\"id0000000000045\"}",
+          "row": 17,
+          "name": "Arbor Dental Co",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000046",
+          "body": "{\"address\":{\"city\":\"Dalton\",\"country\":\"\",\"line1\":\"907 Westward Ave\",\"line2\":\"\",\"postal_code\":\"85142\",\"region\":\"AZ\"},\"company\":\"Regional Eye Care\",\"display_name\":\"Regional Eye Care\",\"id\":\"id0000000000046\",\"phone\":\"(800) 555-0135\"}",
+          "row": 18,
+          "name": "Regional Eye Care",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000047",
+          "body": "{\"address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"6173 Prairie Road\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"Kessler Timber and Building Supplies\",\"display_name\":\"Kessler Timber and Building Supplies\",\"email\":\"supplies@example.com\",\"id\":\"id0000000000047\",\"phone\":\"(208) 555-0136\"}",
+          "row": 19,
+          "name": "Kessler Timber and Building Supplies",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000048",
+          "body": "{\"address\":{\"city\":\"Brookton\",\"country\":\"\",\"line1\":\"P.O. Box 72\",\"line2\":\"\",\"postal_code\":\"94817\",\"region\":\"CA\"},\"company\":\"Joy Arden, CPA\",\"display_name\":\"Joy Arden\",\"email\":\"ardencpa@example.com\",\"id\":\"id0000000000048\",\"phone\":\"(208) 555-0137\"}",
+          "row": 20,
+          "name": "Joy Arden",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000049",
+          "body": "{\"address\":{\"city\":\"Elm Ridge\",\"country\":\"\",\"line1\":\"7 Oak Ave.\",\"line2\":\"\",\"postal_code\":\"94129\",\"region\":\"CA\"},\"company\":\"NV\\u0026P\",\"display_name\":\"NV\\u0026P\",\"email\":\"nvp_power@example.com\",\"id\":\"id0000000000049\",\"phone\":\"(888) 555-0138\"}",
+          "row": 21,
+          "name": "NV\u0026P",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000050",
+          "body": "{\"address\":{\"city\":\"Brookton\",\"country\":\"\",\"line1\":\"P.O. Box 309\",\"line2\":\"\",\"postal_code\":\"94817\",\"region\":\"CA\"},\"company\":\"Pemberton \\u0026 Associates\",\"display_name\":\"Pemberton \\u0026 Associates\",\"id\":\"id0000000000050\",\"phone\":\"(208) 555-0139\"}",
+          "row": 22,
+          "name": "Pemberton \u0026 Associates",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000051",
+          "body": "{\"display_name\":\"Bubbles Clean Car Wash\",\"id\":\"id0000000000051\"}",
+          "row": 23,
+          "name": "Bubbles Clean Car Wash",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000052",
+          "body": "{\"address\":{\"city\":\"Westborough\",\"country\":\"USA\",\"line1\":\"2468 Fir St.\",\"line2\":\"\",\"postal_code\":\"94671\",\"region\":\"CA\"},\"company\":\"Rhea's Spa Shop\",\"display_name\":\"Rhea's Spa Shop\",\"email\":\"rheaspashop.info@example.com\",\"id\":\"id0000000000052\",\"phone\":\"(877) 555-0140\"}",
+          "row": 24,
+          "name": "Rhea's Spa Shop",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000053",
+          "body": "{\"address\":{\"city\":\"Westborough\",\"country\":\"\",\"line1\":\"5726 Fir St.\",\"line2\":\"\",\"postal_code\":\"94671\",\"region\":\"CA\"},\"company\":\"Ken Albers Masonry\",\"display_name\":\"Ken Albers Masonry\",\"email\":\"kalbers.masonry.biz@example.com\",\"id\":\"id0000000000053\",\"phone\":\"(800) 555-0141\"}",
+          "row": 25,
+          "name": "Ken Albers Masonry",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000054",
+          "body": "{\"display_name\":\"Eric Halvorsen\",\"email\":\"ericjr@example.com\",\"id\":\"id0000000000054\"}",
+          "row": 26,
+          "name": "Eric Halvorsen",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000055",
+          "body": "{\"address\":{\"city\":\"Dalton\",\"country\":\"\",\"line1\":\"7719 Federal Plaza\",\"line2\":\"\",\"postal_code\":\"85093\",\"region\":\"AZ\"},\"display_name\":\"Federal Revenue Office\",\"email\":\"taxpayerhelp@example.com\",\"id\":\"id0000000000055\",\"phone\":\"(888) 555-0142\"}",
+          "row": 27,
+          "name": "Federal Revenue Office",
+          "kind": "vendors"
+        }
+      ]
+    }
+  ]
+}

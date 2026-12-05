@@ -1,0 +1,196 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const root = path.resolve(import.meta.dirname, '..')
+const topicPath = path.join(root, 'help', 'import-from-quickbooks.md')
+const text = fs.existsSync(topicPath) ? fs.readFileSync(topicPath, 'utf8') : ''
+const [, frontmatter = '', body = ''] = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? []
+
+interface Section {
+    heading: string
+    level: number
+    text: string
+}
+
+// The body split at each heading, with the text up to the next heading.
+const sections: Section[] = body
+    .split(/^(?=#{1,4} )/m)
+    .filter(part => part.startsWith('#'))
+    .map(part => {
+        const [first, ...rest] = part.split('\n')
+        return {
+            heading: first.replace(/^#+\s*/, '').trim(),
+            level: first.match(/^#+/)?.[0].length ?? 0,
+            text: rest.join('\n'),
+        }
+    })
+
+function sectionNamed(pattern: RegExp): Section | undefined {
+    return sections.find(section => pattern.test(section.heading))
+}
+
+// The kinds of the spec's Terms table: the kind's name and its QuickBooks Online export.
+const KIND_EXPORTS = [
+    { kind: /chart of accounts/i, export: /Account List/ },
+    { kind: /\bcustomers\b/i, export: /Customers/ },
+    { kind: /\bvendors\b/i, export: /Vendors/ },
+    { kind: /products and services/i, export: /Products (and|&) services/i },
+    { kind: /inventory value/i, export: /Inventory Valuation Summary/ },
+    { kind: /opening balances/i, export: /Trial Balance/ },
+    { kind: /open purchase orders/i, export: /Open Purchase Order Detail/ },
+]
+
+// A heading that is the step name, alone or after "Step <n>" or "<n>.".
+function stepHeading(name: string): RegExp {
+    return new RegExp(`^(?:Step \\d+[:.]?\\s*|\\d+\\.\\s*)?${name}$`)
+}
+
+// `.xls` and not `.xlsx`.
+const XLS = /\.xls(?!x)/
+
+// The section text without bold marks, so a menu path reads as plain words.
+function plainText(pattern: RegExp): string {
+    return (sectionNamed(pattern)?.text ?? '').replaceAll('**', '')
+}
+
+// The text of a heading and of every deeper heading under it, up to the next
+// heading of its own level, without bold marks.
+function plainTree(pattern: RegExp): string {
+    const start = sections.findIndex(section => pattern.test(section.heading))
+    if (start < 0) return ''
+    const parts = [sections[start].text]
+    for (const section of sections.slice(start + 1)) {
+        if (section.level <= sections[start].level) break
+        parts.push(section.text)
+    }
+    return parts.join('\n').replaceAll('**', '')
+}
+
+// A QuickBooks menu path: the names with an arrow between them.
+function menuPath(...names: string[]): RegExp {
+    const escaped = names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    return new RegExp(escaped.join('\\s*→\\s*'))
+}
+
+describe('help/import-from-quickbooks.md', () => {
+    it('says the Customers and Vendors .xls files are read as QuickBooks gives them', () => {
+        for (const kind of [/^Customers$/, /^Vendors$/]) {
+            const said = plainText(kind)
+            expect(said, String(kind)).toMatch(XLS)
+            expect(said, String(kind)).not.toMatch(/does not read/i)
+            expect(said, String(kind)).not.toMatch(/save it as/i)
+        }
+        expect(plainText(/^Export the files from QuickBooks Online$/)).toMatch(XLS)
+        expect(plainText(stepHeading('Files'))).toMatch(XLS)
+    })
+
+    // omnidoc reads BIFF5/BIFF7 (Excel 5.0/95); only BIFF2-4 is refused.
+    it('says an .xls file from Excel 4.0 or older is refused', () => {
+        expect(body).toMatch(/Excel 4\.0 or older/)
+        expect(body).not.toMatch(/Excel 97/)
+    })
+
+    it('runs the Trial Balance for a custom period from the start of the fiscal year, accrual', () => {
+        const said = plainText(/^Opening balances$/)
+        expect(said).toMatch(/Report period/)
+        expect(said).toMatch(/Custom/)
+        expect(said).toMatch(/first day of the fiscal year/i)
+        expect(said).toMatch(/Accrual/)
+        expect(said).not.toMatch(/as of the starting date/i)
+    })
+
+    it('gives the menu path to each list and says where the reports are', () => {
+        expect(plainText(/^Chart of accounts$/)).toMatch(
+            menuPath('Accounting', 'Chart of accounts')
+        )
+        const customers = plainText(/^Customers$/)
+        expect(customers).toMatch(menuPath('Sales', 'Customers & leads'))
+        expect(customers).toMatch(/Customer Hub/)
+        expect(plainText(/^Vendors$/)).toMatch(menuPath('Expenses', 'Vendors'))
+        expect(plainText(/^Products and services$/)).toMatch(
+            menuPath('Sales', 'Products & services')
+        )
+        const exports = plainTree(/^Export the files from QuickBooks Online$/)
+        expect(exports).toMatch(/search box/i)
+        expect(exports).toMatch(/under Reports/)
+    })
+
+    it('names the setting each report needs, and says a company without it skips the file', () => {
+        const inventory = plainText(/^Inventory value$/)
+        expect(inventory).toMatch(
+            menuPath(
+                'Settings',
+                'Account and settings',
+                'Sales',
+                'Track inventory quantity on hand'
+            )
+        )
+        expect(inventory).toMatch(/skip/i)
+        const orders = plainText(/^Open purchase orders$/)
+        expect(orders).toMatch(
+            menuPath('Settings', 'Account and settings', 'Expenses', 'Use purchase orders')
+        )
+        expect(orders).toMatch(/skip/i)
+    })
+
+    it('says items get no opening stock when Books has opening balances already', () => {
+        const said = plainText(/^What is not imported$/)
+        expect(said).toMatch(/no opening stock/i)
+        expect(said).toMatch(/Inventory value rows/i)
+        expect(said).toMatch(/Inventory value rows of items that are not in Books yet are errors/i)
+        expect(said).toMatch(/same run as the Trial Balance/i)
+    })
+
+    it('has the title and a summary in its frontmatter', () => {
+        expect(frontmatter).toMatch(/^title: Import from QuickBooks$/m)
+        expect(frontmatter).toMatch(/^summary:\s*\S+/m)
+    })
+
+    it('names the QuickBooks Online export of each kind in its own section', () => {
+        for (const { kind, export: name } of KIND_EXPORTS) {
+            const section = sectionNamed(kind)
+            expect(section, String(kind)).toBeDefined()
+            expect(section?.text ?? '', String(kind)).toMatch(name)
+        }
+    })
+
+    it('has a heading for each of the four steps', () => {
+        const headings = sections.map(section => section.heading)
+        for (const step of ['Files', 'Map columns', 'Review', 'Import']) {
+            expect(
+                headings.some(heading => stepHeading(step).test(heading)),
+                step
+            ).toBe(true)
+        }
+    })
+
+    it('says what is not imported', () => {
+        const section = sectionNamed(/^What is not imported$/)
+        expect(section).toBeDefined()
+        const said = section?.text ?? ''
+        expect(said).toMatch(/open balances/i)
+        expect(said).toMatch(/customers/i)
+        expect(said).toMatch(/vendors/i)
+        expect(said).toMatch(/bundle/i)
+        expect(said).toMatch(/before the starting date/i)
+    })
+
+    it('says how to run the import again', () => {
+        const section = sectionNamed(/^Run the import again$/)
+        expect(section).toBeDefined()
+        expect(section?.text ?? '').toContain('rows that exist are skipped')
+    })
+
+    it('links the command line topic', () => {
+        expect(body).toContain('(help://books-quickbooks-import:command-line)')
+    })
+
+    // A hostname typed in a help body is copied as it is and cannot connect.
+    it('names no host other than the reader server', () => {
+        expect(body).not.toBe('')
+        const withoutToken = body.replaceAll('{{server-host}}', '')
+        expect(withoutToken).not.toMatch(/https?:\/\//)
+        expect(withoutToken).not.toMatch(/\b[a-z0-9-]+\.(com|org|net|io|app|dev|local)\b/i)
+    })
+})

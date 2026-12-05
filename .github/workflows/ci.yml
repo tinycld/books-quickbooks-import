@@ -56,13 +56,17 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: ws/.node-version
-      # The CLI module (cli/) has real dependencies and commits cli/go.sum.
-      # The modules the install's schema generation downloads are core's
-      # graph, so the tinycld go.sum files join the cache key.
+      # Go is set up before the install: the generator reads server/api to
+      # write the app's payload types. The server module commits no go.sum
+      # (its dependencies resolve through go.work replaces), so its cache key
+      # is server/go.mod. The CLI module (cli/) has real dependencies and
+      # commits cli/go.sum. The modules the install's schema generation
+      # downloads are core's graph, so the tinycld go.sum files join the key.
       - uses: actions/setup-go@v6
         with:
           go-version-file: ws/tinycld/core/server/go.mod
           cache-dependency-path: |
+            ws/books-quickbooks-import/server/go.mod
             ws/books-quickbooks-import/cli/go.sum
             ws/tinycld/server/go.sum
             ws/tinycld/core/server/go.sum
@@ -74,19 +78,38 @@ jobs:
       - name: Typecheck + unit
         working-directory: ws/${{ env.PACKAGE }}
         run: pnpm exec tinycld-pkg check
-      # The commands of cli/ are a Go module of their own; tinycld-pkg check
-      # runs no Go. The install writes cli/go.work; go mod download fills
-      # go.work.sum, which a workspace-mode build needs.
-      - name: Go CLI
-        working-directory: ws/${{ env.PACKAGE }}/cli
+      # The file reader and the routes are proven by the Go tests in server/;
+      # tinycld-pkg check runs no Go. The install writes server/go.work; go mod
+      # download fills go.work.sum, which a workspace-mode build needs.
+      - name: Go server
+        working-directory: ws/${{ env.PACKAGE }}/server
         run: |
           go mod download
           test -z "$(gofmt -l .)"
           go vet ./...
           go test ./...
+      # cli/ is a second Go module (tinycld.org/packages/books-quickbooks-import/cli)
+      # that tinycld-pkg does not cover. Its go.work, which resolves
+      # tinycld.org/cli against the assembled app shell, is emitted by the
+      # generator during the install above, so this must follow it.
+      #
+      # Deliberately no `go mod download`: with no arguments it resolves the
+      # ENTIRE module graph, including the tinycld.org/core requirement this
+      # module inherits through `replace tinycld.org/packages/books-quickbooks-import
+      # => ../server` and which only the server's own go.work resolves.
+      # build, vet and test are fine because pruning means they only load what
+      # is actually imported, and the api package this depends on imports
+      # nothing outside the standard library.
+      - name: Go CLI
+        working-directory: ws/${{ env.PACKAGE }}/cli
+        run: |
+          test -z "$(gofmt -l .)"
+          go build ./... && go vet ./... && go test ./...
       # go mod tidy ignores go.work, and tinycld.org/cli resolves only through
       # its replace there, so this checks the part of tidy that can drift:
-      # each module the code imports is a direct requirement of go.mod.
+      # each module the code imports is a direct requirement of go.mod. The
+      # package's own server module is one of them: go.mod requires it, with
+      # the replace to ../server.
       - name: Go CLI requirements
         working-directory: ws/${{ env.PACKAGE }}/cli
         run: |
@@ -99,3 +122,89 @@ jobs:
             fi
           done
           exit $status
+
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The specs drive the import screen against a running Books, so this job
+    # assembles Books too (the check job does not).
+    env:
+      TEST_USER_LOGIN: user@tinycld.org
+      TEST_USER_PW: TestUser1234!
+      ADMIN_USER_LOGIN: admin@tinycld.org
+      ADMIN_USER_PW: AdminPass1234!
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: ws/${{ env.PACKAGE }}
+      # Pin a Node that satisfies bootstrap's engines.node (>=24) so the
+      # assemble step below doesn't depend on whatever ubuntu-latest ships.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Resolve sibling refs
+        id: sibling
+        run: |
+          # Work that spans core, Books and this package lives on the SAME
+          # branch name in every repo. Assembling a sibling from its default
+          # branch would build this PR against one that lacks the branch's APIs.
+          BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+          for repo in tinycld books; do
+            if [ -n "$BRANCH" ] && \
+               git ls-remote --exit-code --heads "https://github.com/tinycld/$repo" "$BRANCH" >/dev/null 2>&1; then
+              echo "${repo}_ref=@$BRANCH" >> "$GITHUB_OUTPUT"
+              echo "$repo -> $BRANCH"
+            else
+              echo "${repo}_ref=" >> "$GITHUB_OUTPUT"
+              echo "$repo -> (default branch)"
+            fi
+          done
+      - name: Assemble workspace (tinycld + Books + this package)
+        working-directory: ws
+        run: |
+          TINYCLD_REPO_BASE=https://github.com/tinycld \
+            npx @tinycld/bootstrap@latest --assemble-only \
+            --with "tinycld${{ steps.sibling.outputs.tinycld_ref }}" \
+            --with "books${{ steps.sibling.outputs.books_ref }}" \
+            --with "${{ env.PACKAGE }}"
+      # Switch to the version the assembled workspace pins.
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: ws/.node-version
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: ws/tinycld/core/server/go.mod
+          cache-dependency-path: |
+            ws/books-quickbooks-import/server/go.mod
+            ws/books-quickbooks-import/cli/go.sum
+            ws/books/server/go.mod
+            ws/tinycld/server/go.sum
+            ws/tinycld/core/server/go.sum
+      - name: Enable corepack (pnpm)
+        run: corepack enable
+      - name: Install (workspace root)
+        working-directory: ws
+        run: pnpm install --no-frozen-lockfile
+      # Installs the Playwright browser and pre-builds the web bundle. The
+      # composite action lives in the tinycld member, assembled at ws/tinycld.
+      - name: Configure test env
+        uses: ./ws/tinycld/.github/actions/configure-test-env
+      - name: E2E
+        working-directory: ws/${{ env.PACKAGE }}
+        env:
+          # The bundle was built by the action above; reuse it (the webServer
+          # still seeds + promotes + serves, just doesn't export a second time).
+          TINYCLD_E2E_SKIP_EXPORT: '1'
+        run: pnpm exec tinycld-pkg test:e2e
+      # Playwright's per-failure artifacts (trace, screenshot, video,
+      # error-context.md), so a CI failure can be read without a re-run.
+      - name: Upload Playwright artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-artifacts
+          path: |
+            ws/${{ env.PACKAGE }}/test-results/
+            ws/${{ env.PACKAGE }}/playwright-report/
+          retention-days: 14

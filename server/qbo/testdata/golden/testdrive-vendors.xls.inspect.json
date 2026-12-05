@@ -1,0 +1,118 @@
+{
+  "name": "testdrive-vendors.xls",
+  "kind": "vendors",
+  "fields": [
+    {
+      "id": "name",
+      "label": "Name",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "company",
+      "label": "Company",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "email",
+      "label": "Email",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "phone",
+      "label": "Phone",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "terms",
+      "label": "Terms",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "tax_id",
+      "label": "Tax ID",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "is_1099",
+      "label": "1099",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "account_number",
+      "label": "Account number",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "street",
+      "label": "Street",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "city",
+      "label": "City",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "state",
+      "label": "State",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "zip",
+      "label": "ZIP",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "country",
+      "label": "Country",
+      "required": false,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "Vendor",
+    "Company name",
+    "Street Address",
+    "City",
+    "State",
+    "Country",
+    "Zip",
+    "Phone",
+    "Email",
+    "1099 Tracking",
+    "Attachments",
+    "Open Balance"
+  ],
+  "mapping": {
+    "account_number": -1,
+    "city": 3,
+    "company": 1,
+    "country": 5,
+    "email": 8,
+    "is_1099": 9,
+    "name": 0,
+    "phone": 7,
+    "state": 4,
+    "street": 2,
+    "tax_id": -1,
+    "terms": -1,
+    "zip": 6
+  },
+  "date_format": "",
+  "row_count": 26,
+  "as_of": "",
+  "problem": "",
+  "refused": false
+}

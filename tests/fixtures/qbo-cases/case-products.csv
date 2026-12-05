@@ -1,0 +1,5 @@
+"Product/Service Name","Variant Name","Quantity on hand","Item type","Single,parent or variant?","Category","SKU","Taxable","Price","Cost","Income Account","Expense Account","Inventory asset account","Sales Description","Purchase Description","Reorder Point","Preferred Supplier"
+"QBO case Widget","QBO case Widget",5,"Inventory","Single","QBO case Parts","W100-01","Yes",20,8,"QBO case Sales","QBO case COGS","QBO case Stock","QBO case widget","QBO case widget",,""
+"QBO case Kit","QBO case Kit",0,"Bundle","Single","QBO case Parts",,"Yes",45,,"QBO case Sales","","","QBO case kit",,,""
+"QBO case Service","QBO case Service",0,"Service","Single","QBO case Labor",,"No",40,,"QBO case Sales","","","QBO case service",,,""
+"QBO case Loose","QBO case Loose",-2,"Inventory","Single","QBO case Parts","L100-02","Yes",12,5,"QBO case Sales","QBO case COGS","QBO case Stock asset","QBO case loose part","QBO case loose part",,""

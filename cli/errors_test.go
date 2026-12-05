@@ -117,6 +117,42 @@ func TestAFailureWithoutJSONPrintsNothingOnStdout(t *testing.T) {
 	}
 }
 
+// A write that was stored, or whose answer was lost, keeps the CLI's own
+// words with --json: they name the row and the next step, which the server's
+// message does not (the stored-write and lost-answer branch of
+// books/cli/errors.go bodyOf).
+func TestBodyOfAStoredWriteKeepsTheCLIMessage(t *testing.T) {
+	err := &storedError{fmt.Errorf("Chart of accounts row 2 (Checking) was imported, and then it could not be read: %w",
+		&client.APIError{Status: 404, Message: "The requested resource wasn't found."})}
+	body := bodyOf(err)
+	if body.Message != err.Error() {
+		t.Errorf("message = %q, want the CLI's %q", body.Message, err.Error())
+	}
+	if body.Status != 404 {
+		t.Errorf("status = %d, want 404", body.Status)
+	}
+}
+
+func TestBodyOfAnUnansweredWriteKeepsTheCLIMessage(t *testing.T) {
+	lost := explain(&unansweredError{sends: 4, err: &client.APIError{Status: 503, Message: "Service Unavailable"}},
+		"Chart of accounts row 2", "Run the command again: rows that exist are skipped.")
+	body := bodyOf(lost)
+	if body.Message != lost.Error() || !strings.Contains(body.Message, "Chart of accounts row 2") {
+		t.Errorf("message = %q, want the CLI's %q", body.Message, lost.Error())
+	}
+	if body.Exit != exitcode.Unavailable || body.Status != 503 {
+		t.Errorf("exit %d, status %d; want %d, 503", body.Exit, body.Status, exitcode.Unavailable)
+	}
+}
+
+// Any other refusal still carries the server's own message.
+func TestBodyOfARefusalHasTheServerMessage(t *testing.T) {
+	body := bodyOf(fmt.Errorf("customer Acme: %w", refusal()))
+	if body.Message != "Failed to create record." {
+		t.Errorf("message = %q, want the server's", body.Message)
+	}
+}
+
 func TestReportPassesSuccessThrough(t *testing.T) {
 	if out, err := failWith(t, nil, "--json"); err != nil || out != "" {
 		t.Errorf("stdout = %q, err = %v; want neither", out, err)

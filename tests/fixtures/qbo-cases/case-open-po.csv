@@ -1,0 +1,21 @@
+QBO case Pool Company,,,,,,,,,,,,
+Open Purchase Order Detail,,,,,,,,,,,,
+"January 1-November 29, 2026",,,,,,,,,,,,
+,,,,,,,,,,,,
+,Transaction date,Num,Vendor display name,Product/Service,Account Name,Quantity,Received quantity,Backordered quantity,Total amount,Received amount,PO open balance,Rate
+QBO case Ghost,,,,,,,,,,,,
+,11/03/2026,2003,QBO case Vendor A,QBO case Ghost,QBO case Materials,1,0,1,15.00,0.00,15.00,15.00
+Total for QBO case Ghost,,,,,,1,0,1,15.00,0.00,15.00,
+QBO case Service,,,,,,,,,,,,
+,11/02/2026,2001,QBO case Vendor A,QBO case Service,QBO case Materials,5,2,3,62.50,25.00,37.50,12.50
+,11/02/2026,2001,QBO case Vendor A,QBO case Service,QBO case Materials,2,0,2,50.00,0.00,50.00,
+,11/04/2026,2002,QBO case Vendor A,QBO case Service,QBO case Materials,1,1,0,10.00,10.00,0.00,10.00
+,11/04/2026,2002,QBO case Vendor A,QBO case Service,QBO case Materials,1,0,1,20.00,0.00,20.00,20.00
+,11/03/2026,2003,QBO case Vendor A,QBO case Service,QBO case Materials,2,0,2,30.00,0.00,30.00,15.00
+,11/05/2026,2001,QBO case Vendor B,QBO case Service,QBO case Materials,4,0,4,40.00,0.00,40.00,10.00
+Total for QBO case Service,,,,,,15,3,12,212.50,35.00,177.50,
+TOTAL,,,,,,16,3,13,"$227.50",$35.00,$192.50,
+,,,,,,,,,,,,
+,,,,,,,,,,,,
+,,,,,,,,,,,,
+"Sunday, November 29, 2026 05:07 PM GMTZ",,,,,,,,,,,,

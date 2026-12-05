@@ -1,0 +1,260 @@
+import { and, eq, like, not } from '@tanstack/db'
+import { useLiveQuery } from '@tanstack/react-db'
+import {
+    MemoIncomeExpensesPrefix,
+    MemoOrderPrefix,
+    type Snapshot,
+} from '@tinycld/app-generated/books-quickbooks-import-api'
+import { log } from '@tinycld/core/lib/logger'
+import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
+import { useMemo } from 'react'
+import { booksCollection } from '../lib/books-collections'
+import { useImportStore } from '../stores/import-store'
+
+// The memos of the records an import made are server/api's, which the planner writes.
+const PO_MEMO_PATTERN = `${MemoOrderPrefix}%`
+
+const KEY = 'books-quickbooks-import.snapshot'
+
+interface QueryState {
+    isEnabled: boolean
+    isReady: boolean
+    isError: boolean
+}
+
+export interface BooksSnapshot {
+    // Null until every read has loaded, and while the step is not Review or Import.
+    snapshot: Snapshot | null
+    isLoading: boolean
+    isError: boolean
+    retry: () => void
+}
+
+/**
+ * The Books data the plan needs (spec "Data": the snapshot), read under the caller's
+ * access. The reads run on the Review and Import steps only. They stay live through the
+ * run: the post of an opening entry and of the income and expenses entry is an update of
+ * a row this client inserted, and pbtsdb updates only a row its store holds, so these
+ * reads hold both entries.
+ */
+export function useBooksSnapshot(): BooksSnapshot {
+    const step = useImportStore(s => s.step)
+    const date = useImportStore(s => s.date)
+    const isActive = step === 'review' || step === 'import'
+
+    const accountsCollection = booksCollection('books_accounts')
+    const customersCollection = booksCollection('books_customers')
+    const vendorsCollection = booksCollection('books_vendors')
+    const productsCollection = booksCollection('books_products')
+    const settingsCollection = booksCollection('books_settings')
+    const entriesCollection = booksCollection('books_journal_entries')
+    const ordersCollection = booksCollection('books_purchase_orders')
+
+    // The lists have no `where`: the plan matches every row of a file by name.
+    const accounts = useLiveQuery({
+        query: q => {
+            if (!isActive || !accountsCollection) return null
+            return q.from({ account: accountsCollection }).select(({ account }) => ({
+                id: account.id,
+                number: account.number,
+                full_name: account.full_name,
+                type: account.type,
+                detail_type: account.detail_type,
+                inactive: account.inactive,
+                parent: account.parent,
+            }))
+        },
+        queryKey: [KEY, 'accounts', isActive],
+    })
+    const customers = useLiveQuery({
+        query: q => {
+            if (!isActive || !customersCollection) return null
+            return q.from({ customer: customersCollection }).select(({ customer }) => ({
+                id: customer.id,
+                display_name: customer.display_name,
+                parent: customer.parent,
+            }))
+        },
+        queryKey: [KEY, 'customers', isActive],
+    })
+    const vendors = useLiveQuery({
+        query: q => {
+            if (!isActive || !vendorsCollection) return null
+            return q.from({ vendor: vendorsCollection }).select(({ vendor }) => ({
+                id: vendor.id,
+                display_name: vendor.display_name,
+                inactive: vendor.inactive,
+            }))
+        },
+        queryKey: [KEY, 'vendors', isActive],
+    })
+    const products = useLiveQuery({
+        query: q => {
+            if (!isActive || !productsCollection) return null
+            return q.from({ product: productsCollection }).select(({ product }) => ({
+                id: product.id,
+                name: product.name,
+                type: product.type,
+                inactive: product.inactive,
+                opening_value: product.opening_value,
+                asset_account: product.asset_account,
+            }))
+        },
+        queryKey: [KEY, 'products', isActive],
+    })
+    const settings = useLiveQuery({
+        query: q => {
+            if (!isActive || !settingsCollection) return null
+            return q.from({ settings: settingsCollection }).select(({ settings }) => ({
+                id: settings.id,
+                close_date: settings.close_date,
+                costing_method: settings.costing_method,
+                costing_locked: settings.costing_locked,
+            }))
+        },
+        queryKey: [KEY, 'settings', isActive],
+    })
+    const opening = useLiveQuery({
+        query: q => {
+            if (!isActive || !entriesCollection) return null
+            return q
+                .from({ entry: entriesCollection })
+                .where(({ entry }) =>
+                    and(eq(entry.origin, 'opening_balance'), not(eq(entry.status, 'void')))
+                )
+                .select(({ entry }) => ({
+                    id: entry.id,
+                    date: entry.date,
+                    status: entry.status,
+                    memo: entry.memo,
+                }))
+        },
+        queryKey: [KEY, 'opening', isActive],
+    })
+    // The exact memo of this Starting date: an entry of another date is not this run's.
+    const incomeMemo = `${MemoIncomeExpensesPrefix}${date}`
+    const income = useLiveQuery({
+        query: q => {
+            if (!isActive || !entriesCollection) return null
+            return q
+                .from({ entry: entriesCollection })
+                .where(({ entry }) =>
+                    and(eq(entry.memo, incomeMemo), not(eq(entry.status, 'void')))
+                )
+                .select(({ entry }) => ({ id: entry.id, status: entry.status }))
+        },
+        queryKey: [KEY, 'income', isActive, incomeMemo],
+    })
+    const orders = useLiveQuery({
+        query: q => {
+            if (!isActive || !ordersCollection) return null
+            return q
+                .from({ order: ordersCollection })
+                .where(({ order }) => like(order.memo, PO_MEMO_PATTERN))
+                .select(({ order }) => ({ vendor: order.vendor, memo: order.memo }))
+        },
+        queryKey: [KEY, 'orders', isActive],
+    })
+
+    const reads: QueryState[] = [
+        accounts,
+        customers,
+        vendors,
+        products,
+        settings,
+        opening,
+        income,
+        orders,
+    ]
+    const isError = reads.some(read => read.isError)
+    const isLoaded = reads.every(read => read.isEnabled && read.isReady)
+
+    const snapshot = useMemo(() => {
+        if (!isLoaded) return null
+        const openingEntry = opening.data?.[0]
+        const incomeEntry = income.data?.[0]
+        const setting = settings.data?.[0]
+        const built: Snapshot = {
+            accounts: (accounts.data ?? []).map(row => ({
+                id: row.id,
+                number: row.number ?? '',
+                full_name: row.full_name ?? '',
+                type: row.type,
+                detail_type: row.detail_type,
+                inactive: row.inactive === true,
+                parent: row.parent ?? '',
+            })),
+            customers: (customers.data ?? []).map(row => ({
+                id: row.id,
+                display_name: row.display_name,
+                parent: row.parent ?? '',
+            })),
+            vendors: (vendors.data ?? []).map(row => ({
+                id: row.id,
+                display_name: row.display_name,
+                inactive: row.inactive === true,
+            })),
+            products: (products.data ?? []).map(row => ({
+                id: row.id,
+                name: row.name,
+                type: row.type,
+                inactive: row.inactive === true,
+                opening_value: row.opening_value ?? 0,
+                asset_account: row.asset_account ?? '',
+            })),
+            opening_balance_date: openingEntry?.date ?? '',
+            opening_balance_id: openingEntry?.id ?? '',
+            opening_balance_status: openingEntry?.status ?? '',
+            opening_balance_memo: openingEntry?.memo ?? '',
+            income_expenses_id: incomeEntry?.id ?? '',
+            income_expenses_status: incomeEntry?.status ?? '',
+            income_expenses_entry: incomeEntry !== undefined,
+            close_date: setting?.close_date ?? '',
+            costing_method: setting?.costing_method ?? '',
+            costing_locked: setting?.costing_locked === true,
+            purchase_orders: (orders.data ?? []).map(row => ({
+                vendor: row.vendor,
+                memo: row.memo ?? '',
+            })),
+        }
+        return built
+    }, [
+        isLoaded,
+        accounts.data,
+        customers.data,
+        vendors.data,
+        products.data,
+        settings.data,
+        opening.data,
+        income.data,
+        orders.data,
+    ])
+
+    const retry = () => {
+        const sources = [
+            accountsCollection,
+            customersCollection,
+            vendorsCollection,
+            productsCollection,
+            settingsCollection,
+            entriesCollection,
+            ordersCollection,
+        ].filter(source => source !== undefined)
+        void recoverLiveQueries({
+            queries: [
+                accounts.collection,
+                customers.collection,
+                vendors.collection,
+                products.collection,
+                settings.collection,
+                opening.collection,
+                income.collection,
+                orders.collection,
+            ],
+            sources,
+            onError: err => log.error('books-quickbooks-import.snapshot', err),
+        })
+    }
+
+    return { snapshot, isLoading: isActive && !isLoaded && !isError, isError, retry }
+}

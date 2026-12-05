@@ -1,0 +1,41 @@
+{
+  "name": "testdrive-inventory-valuation.xlsx",
+  "kind": "inventory",
+  "fields": [
+    {
+      "id": "name",
+      "label": "Item",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "quantity",
+      "label": "Quantity",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "value",
+      "label": "Asset value",
+      "required": true,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "SKU",
+    "Qty",
+    "Asset Value",
+    "Calc. Avg"
+  ],
+  "mapping": {
+    "name": 0,
+    "quantity": 2,
+    "value": 3
+  },
+  "date_format": "",
+  "row_count": 4,
+  "as_of": "2026-11-29",
+  "problem": "",
+  "refused": false
+}

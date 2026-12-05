@@ -1,0 +1,83 @@
+{
+  "name": "testdrive-open-po.xlsx",
+  "kind": "purchase-orders",
+  "fields": [
+    {
+      "id": "number",
+      "label": "Order number",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "date",
+      "label": "Date",
+      "required": true,
+      "is_date": true
+    },
+    {
+      "id": "vendor",
+      "label": "Vendor",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "product",
+      "label": "Product",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "open_quantity",
+      "label": "Open quantity",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "rate",
+      "label": "Rate",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "quantity",
+      "label": "Quantity",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "total",
+      "label": "Total amount",
+      "required": false,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "Transaction date",
+    "Num",
+    "Vendor display name",
+    "Product/Service",
+    "Account Name",
+    "Quantity",
+    "Received quantity",
+    "Backordered quantity",
+    "Total amount",
+    "Received amount",
+    "PO open balance"
+  ],
+  "mapping": {
+    "date": 1,
+    "number": 2,
+    "open_quantity": 8,
+    "product": 4,
+    "quantity": 6,
+    "rate": -1,
+    "total": 9,
+    "vendor": 3
+  },
+  "date_format": "M/D/YYYY",
+  "row_count": 1,
+  "as_of": "",
+  "problem": "",
+  "refused": false
+}

@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"tinycld.org/cli/output"
+	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
 // source is one kind of QuickBooks data this version can import.
@@ -25,14 +26,26 @@ type sourcesDoc struct {
 
 // sources lists what this version imports. The unit that adds an import adds
 // its source here, so `sources` and the import commands cannot disagree.
-var sources = []source{}
+var sources = []source{
+	{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: acceptedFormats(), Modes: []string{"cutover"}},
+}
+
+// acceptedFormats are the extensions of the server's accept list
+// (api.AcceptedExtensions, ".csv,.xlsx,.xls") without their dots.
+func acceptedFormats() []string {
+	formats := []string{}
+	for _, extension := range strings.Split(api.AcceptedExtensions, ",") {
+		formats = append(formats, strings.TrimPrefix(strings.TrimSpace(extension), "."))
+	}
+	return formats
+}
 
 var sourcesSchema = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
 		"sources": map[string]any{
 			"type":        "array",
-			"description": "the kinds of QuickBooks data this version imports; empty when it imports none",
+			"description": "the kinds of QuickBooks data this version imports",
 			"items": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -56,14 +69,10 @@ func newSourcesCmd() *cobra.Command {
 		Short:  "List the kinds of QuickBooks data this version imports",
 		Output: sourcesSchema,
 	}, func(cmd *cobra.Command, _ []string, o output.Options, _ bool) error {
-		// A nil list must still print [], never null: copy it into a non-nil slice.
 		list := append([]source{}, sources...)
 		rows := make([][]string, len(list))
 		for i, s := range list {
 			rows[i] = []string{s.ID, s.Name, strings.Join(s.Formats, ", "), strings.Join(s.Modes, ", ")}
-		}
-		if len(list) == 0 {
-			o.Info(cmd.ErrOrStderr(), "This version imports no QuickBooks data yet.")
 		}
 		return o.Write(cmd.OutOrStdout(), []string{"ID", "NAME", "FORMATS", "MODES"}, rows, sourcesDoc{Sources: list})
 	})

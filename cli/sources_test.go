@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -21,18 +22,23 @@ var twoSources = []source{
 	{ID: "quickbooks-desktop", Name: "QuickBooks Desktop", Formats: []string{"iif"}, Modes: []string{"cutover", "full-history"}},
 }
 
-// The scaffold imports nothing. The list is empty, never null: an agent
-// reads `sources` as an array.
-func TestSourcesIsAnEmptyArrayInTheScaffold(t *testing.T) {
+// This version imports a cutover of QuickBooks Online from CSV, .xlsx and
+// .xls files.
+func TestSourcesListsQuickBooksOnline(t *testing.T) {
 	out, errOut, err := runCmd(t, nil, "", groupName, "sources", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(strings.Fields(out), "") != `{"sources":[]}` {
-		t.Errorf("stdout = %s, want {\"sources\": []}", out)
+	var doc sourcesDoc
+	if jsonErr := json.Unmarshal([]byte(out), &doc); jsonErr != nil {
+		t.Fatalf("stdout is not one JSON document: %v\n%s", jsonErr, out)
 	}
-	if !strings.Contains(errOut, "imports no QuickBooks data yet") {
-		t.Errorf("stderr = %q, want it to say that nothing is imported yet", errOut)
+	want := source{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: []string{"csv", "xlsx", "xls"}, Modes: []string{"cutover"}}
+	if len(doc.Sources) != 1 || !reflect.DeepEqual(doc.Sources[0], want) {
+		t.Errorf("sources = %+v, want exactly %+v", doc.Sources, want)
+	}
+	if errOut != "" {
+		t.Errorf("stderr = %q, want nothing: the version imports a source", errOut)
 	}
 }
 

@@ -5,3 +5,80 @@ export type ImportSource = 'quickbooks-online' | 'quickbooks-desktop'
 
 /** Cutover brings the lists and the opening balances as of a date; full history brings every transaction. */
 export type ImportMode = 'cutover' | 'full-history'
+
+// The Books rows the import reads, as minimal local interfaces: the package imports no
+// Books code, and Books may be absent from the assembly.
+
+/** A Books access level (the `level` of the books_access view). */
+export type BooksAccessLevel = 'none' | 'read_only' | 'bookkeeper' | 'admin'
+
+/** One row of the books_access view: the caller's Books level. */
+export interface BooksAccessRow {
+    id: string
+    user: string
+    level: BooksAccessLevel
+    is_admin: boolean
+}
+
+// The columns of the Books rows that the Review step reads for the plan's snapshot. A
+// field that Books leaves empty may be absent from the row, so each optional field is
+// optional here too.
+
+/** One row of books_accounts. */
+export interface BooksAccountRow {
+    id: string
+    number?: string
+    full_name?: string
+    type: string
+    detail_type: string
+    inactive?: boolean
+    parent?: string
+}
+
+/** One row of books_customers. */
+export interface BooksCustomerRow {
+    id: string
+    display_name: string
+    parent?: string
+}
+
+/** One row of books_vendors. */
+export interface BooksVendorRow {
+    id: string
+    display_name: string
+    inactive?: boolean
+}
+
+/** One row of books_products: `opening_value` in integer cents. */
+export interface BooksProductRow {
+    id: string
+    name: string
+    type: string
+    inactive?: boolean
+    opening_value?: number | null
+    asset_account?: string
+}
+
+/** The one row of books_settings; `close_date` is YYYY-MM-DD or ''. */
+export interface BooksSettingsRow {
+    id: string
+    close_date?: string
+    costing_method?: string
+    costing_locked?: boolean
+}
+
+/** One row of books_journal_entries; `date` is YYYY-MM-DD. */
+export interface BooksJournalEntryRow {
+    id: string
+    date: string
+    status: string
+    memo?: string
+    origin: string
+}
+
+/** One row of books_purchase_orders. */
+export interface BooksPurchaseOrderRow {
+    id: string
+    vendor: string
+    memo?: string
+}

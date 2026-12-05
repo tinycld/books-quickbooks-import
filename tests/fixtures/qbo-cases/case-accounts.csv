@@ -1,0 +1,17 @@
+QBO case Pool Company,,,,
+Account List,,,,
+
+Account Name,Type,Detail type,Description,Total balance
+QBO case Cash,Bank,Checking,,100.00
+QBO case Cash:QBO case Till,Bank,Cash on hand,,50.00
+QBO case Odd,Mystery,x,,
+QBO case Deep:A:B:C:D:E,Expenses,,,
+QBO case Fees,Expenses,Zebra,,
+QBO case Sales,Income,Service/Fee Income,,
+QBO case Stock asset,Other Current Assets,Inventory,,
+QBO case COGS,Cost of Goods Sold,Supplies & Materials - COGS,,
+TOTAL,,,,"$150.00"
+
+
+
+" Sunday, November 29, 2026 05:02 PM GMTZ",,,,

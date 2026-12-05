@@ -1,0 +1,481 @@
+package qbo
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"tinycld.org/packages/books-quickbooks-import/api"
+)
+
+// File is one uploaded file of a plan, with its kind and its mapping.
+type File struct {
+	Kind string
+	Name string
+	Data []byte
+	// Mapping is field id → column index (0-based), -1 for no column.
+	Mapping    map[string]int
+	DateFormat string
+}
+
+// Planner makes the plan of a set of files. NewID makes the id of each
+// record the plan creates.
+type Planner struct {
+	NewID func() string
+}
+
+// planLater are the planners that run after the list kinds, in order. A
+// later kind (opening balances, purchase orders) reads the accounts, vendors
+// and products the lists planned through the run.
+var planLater = []func(r *run){planBalances, planOrders}
+
+// The row texts that more than one planner uses.
+const (
+	reasonExists   = "already exists"
+	msgNoName      = "The row has no name."
+	msgBlankLevel  = "A level of the name is blank."
+	msgNameTooLong = "The name is over 200 characters."
+	msgSameNameF   = "Row %d has the same name."
+	msgNoTypeCell  = "The row has no QuickBooks type."
+	msgUnknownType = "QuickBooks type %s is not known."
+)
+
+// maxNameLength is the Books bound of a name and a display name.
+const maxNameLength = 200
+
+// The notes of the plan.
+const (
+	noteOpenBalances     = "Open balances of customers and vendors are not imported: Accounts receivable and Accounts payable come in as one total each."
+	noteNoValuation      = "No Inventory Valuation Summary: opening values are quantity times purchase cost."
+	noteCostingLockF     = "Importing inventory locks the costing method (%s)."
+	noteOpeningExistsF   = "Opening balances exist in Books (as of %s). The import leaves them."
+	noteInventoryDiffF   = "%s: the trial balance has %s, the items have %s, the difference is %s."
+	inventoryDiffMarker  = ": the trial balance has "
+	openingExistsStarter = "Opening balances exist in Books"
+)
+
+// noteOrder is the order the Notes block lists the notes in: each test
+// matches the notes of one rank. A note that none matches comes after these,
+// in the order the planners added it.
+var noteOrder = []func(note string) bool{
+	startsWith(openingExistsStarter),
+	startsWith(strings.SplitN(noteCostingLockF, "(", 2)[0]),
+	startsWith(noteNoValuation),
+	func(note string) bool { return strings.Contains(note, inventoryDiffMarker) },
+	startsWith(noteOpenBalances),
+}
+
+func startsWith(start string) func(string) bool {
+	return func(note string) bool { return strings.HasPrefix(note, start) }
+}
+
+// runTotalOrder is the order of PlanResponse.RunTotals: the order Import
+// writes the kinds in.
+var runTotalOrder = []string{api.KindAccounts, api.KindCustomers, api.KindVendors, api.KindProducts, api.KindInventory, api.KindBalances, api.KindIncomeExpenses, api.KindPurchaseOrders}
+
+// sheet is the table of one file, read by its mapping.
+type sheet struct {
+	file  File
+	kind  Kind
+	table Table
+}
+
+// cell is the text of the row's cell of the field, or "" for a field with no
+// column.
+func (s sheet) cell(row Row, field string) string {
+	column, ok := s.file.Mapping[field]
+	if !ok || column < 0 || column >= len(row.Cells) {
+		return ""
+	}
+	return row.Cells[column]
+}
+
+func (s sheet) mapped(field string) bool {
+	column, ok := s.file.Mapping[field]
+	return ok && column >= 0
+}
+
+// accountRef is an account of the plan or of Books.
+type accountRef struct {
+	id, typ, detail string
+	inactive        bool
+	// fullName is the name the user knows the account by.
+	fullName string
+}
+
+type productRef struct {
+	id, typ  string
+	inactive bool
+}
+
+// run is the working state of one plan.
+type run struct {
+	req    api.PlanRequest
+	newID  func() string
+	sheets map[string]sheet
+	kinds  map[string]*api.PlanKind
+	groups []api.WriteGroup
+	notes  []string
+
+	// accounts is the accounts of Books and of the plan by folded full name;
+	// leaves is them by folded leaf name, each leaf with the accounts that
+	// have it.
+	accounts map[string]accountRef
+	leaves   map[string]map[string]accountRef
+	// blocked is the folded full names and leaf names of the Error rows of
+	// the accounts file: a cell that names one names that row, not another
+	// account with the same leaf.
+	blocked map[string]bool
+	// vendors and products are those of Books and of the plan by folded name.
+	vendors  map[string]string
+	products map[string]productRef
+	// inactiveVendors is the ids of the vendors that are inactive in Books.
+	inactiveVendors map[string]bool
+	// openingValues is inventory asset account id → the sum of the opening
+	// values of the items in Books on it and of the Ready items on it.
+	openingValues map[string]int64
+	// hasIncomeExpenses is true when a trial balance row names an income or
+	// expense account.
+	hasIncomeExpenses bool
+}
+
+// Plan reads the files and answers the plan. It answers an error only for a
+// bad request: an unknown kind id, two files of one kind, a mapping that the
+// file does not fit, a file that cannot be read, or a date that is not a day.
+func (p Planner) Plan(req api.PlanRequest, files []File) (api.PlanResponse, error) {
+	if _, ok := ParseDay(req.Date, api.FormatISO); !ok {
+		return api.PlanResponse{}, fmt.Errorf("The starting date is not a day: %q.", req.Date)
+	}
+	sheets := map[string]sheet{}
+	for _, f := range files {
+		s, err := readSheet(f)
+		if err != nil {
+			return api.PlanResponse{}, err
+		}
+		if earlier, twice := sheets[s.kind.ID]; twice {
+			return api.PlanResponse{}, fmt.Errorf("%s and %s are both %s files: give one file of each kind.", earlier.file.Name, f.Name, s.kind.Name)
+		}
+		sheets[s.kind.ID] = s
+	}
+	r := newRun(req, p.NewID, sheets)
+	planAccounts(r)
+	planCustomers(r)
+	planVendors(r)
+	planProducts(r)
+	for _, later := range planLater {
+		later(r)
+	}
+	return r.response(), nil
+}
+
+// readSheet checks the kind and the mapping of a file and reads its rows.
+func readSheet(f File) (sheet, error) {
+	kind, ok := KindByID(f.Kind)
+	if !ok {
+		return sheet{}, errors.New(UnknownKindMessage(f.Kind))
+	}
+	if len(f.Data) > api.MaxFileBytes {
+		return sheet{}, fmt.Errorf("%s: %s", f.Name, api.ProblemTooBig)
+	}
+	table, err := ReadTable(f.Data, kind)
+	if err != nil {
+		return sheet{}, fmt.Errorf("%s: %s", f.Name, problemText(err))
+	}
+	if len(table.Rows) > api.MaxDataRows {
+		return sheet{}, fmt.Errorf("%s: %s", f.Name, ProblemTooManyRows)
+	}
+	mapping, err := checkMapping(f, kind, table)
+	if err != nil {
+		return sheet{}, err
+	}
+	f.Mapping = mapping
+	if kindHasDate(kind) && !knownDateFormat(f.DateFormat) {
+		return sheet{}, fmt.Errorf("%s: the date format %q is not one of %s.", kind.Name, f.DateFormat, strings.Join(api.DateFormats, ", "))
+	}
+	return sheet{file: f, kind: kind, table: table}, nil
+}
+
+// checkMapping answers the mapping with every field of the kind, -1 for a
+// field with no column. A field the kind does not have, a column the file
+// does not have, and a required field with no column are refused.
+func checkMapping(f File, kind Kind, table Table) (map[string]int, error) {
+	fields := map[string]bool{}
+	for _, field := range kind.Fields {
+		fields[field.ID] = true
+	}
+	for id := range f.Mapping {
+		if !fields[id] {
+			return nil, fmt.Errorf("%s: %s is not a field of this kind.", kind.Name, id)
+		}
+	}
+	mapping := map[string]int{}
+	for _, field := range kind.Fields {
+		column, ok := f.Mapping[field.ID]
+		if !ok {
+			column = -1
+		}
+		if column < -1 || column >= len(table.Headings) {
+			return nil, fmt.Errorf("%s: %s is mapped to column %d, which %s does not have.", kind.Name, field.Label, column+1, f.Name)
+		}
+		if column == -1 && field.Required {
+			return nil, fmt.Errorf("%s: %s needs a column.", kind.Name, field.Label)
+		}
+		mapping[field.ID] = column
+	}
+	return mapping, nil
+}
+
+func kindHasDate(kind Kind) bool {
+	for _, f := range kind.Fields {
+		if f.IsDate {
+			return true
+		}
+	}
+	return false
+}
+
+func knownDateFormat(format string) bool {
+	return slices.Contains(api.DateFormats, format)
+}
+
+func newRun(req api.PlanRequest, newID func() string, sheets map[string]sheet) *run {
+	r := &run{
+		req:             req,
+		newID:           newID,
+		sheets:          sheets,
+		kinds:           map[string]*api.PlanKind{},
+		accounts:        map[string]accountRef{},
+		leaves:          map[string]map[string]accountRef{},
+		blocked:         map[string]bool{},
+		vendors:         map[string]string{},
+		products:        map[string]productRef{},
+		inactiveVendors: map[string]bool{},
+		openingValues:   map[string]int64{},
+	}
+	for id := range sheets {
+		r.kinds[id] = &api.PlanKind{Kind: id, Rows: []api.PlanRow{}}
+	}
+	for _, a := range req.Snapshot.Accounts {
+		r.addAccount(a.FullName, accountRef{id: a.ID, typ: a.Type, detail: a.DetailType, inactive: a.Inactive, fullName: a.FullName})
+	}
+	for _, v := range req.Snapshot.Vendors {
+		r.vendors[Fold(v.DisplayName)] = v.ID
+		if v.Inactive {
+			r.inactiveVendors[v.ID] = true
+		}
+	}
+	for _, p := range req.Snapshot.Products {
+		r.products[Fold(p.Name)] = productRef{id: p.ID, typ: p.Type, inactive: p.Inactive}
+		// Books posted the opening stock of an item in Books already
+		// (../books/server/stock_posting.go); a products file row of the item
+		// is "already exists", so the plan never counts it a second time.
+		if p.AssetAccount != "" && p.OpeningValue != 0 {
+			r.openingValues[p.AssetAccount] += p.OpeningValue
+		}
+	}
+	return r
+}
+
+// id makes the id of a record the plan creates.
+func (r *run) id() string {
+	return r.newID()
+}
+
+// addRow adds a row of a file to its kind and counts its status.
+func (r *run) addRow(kind string, row api.PlanRow) {
+	k, ok := r.kinds[kind]
+	if !ok {
+		k = &api.PlanKind{Kind: kind, Rows: []api.PlanRow{}}
+		r.kinds[kind] = k
+	}
+	k.Rows = append(k.Rows, row)
+	switch row.Status {
+	case api.StatusReady:
+		k.Ready++
+	case api.StatusSkipped:
+		k.Skipped++
+	case api.StatusError:
+		k.Errors++
+	}
+}
+
+// addGroup adds the writes of one transaction, after the groups before it.
+func (r *run) addGroup(group api.WriteGroup) {
+	r.groups = append(r.groups, group)
+}
+
+// note adds a line of the Notes block once.
+func (r *run) note(text string) {
+	for _, n := range r.notes {
+		if n == text {
+			return
+		}
+	}
+	r.notes = append(r.notes, text)
+}
+
+// addAccount files an account by its full name and by its leaf name. The
+// first account of a full name keeps it.
+func (r *run) addAccount(fullName string, ref accountRef) {
+	key := Fold(fullName)
+	if key == "" {
+		return
+	}
+	if _, taken := r.accounts[key]; !taken {
+		r.accounts[key] = ref
+	}
+	leaf := leafOf(key)
+	if r.leaves[leaf] == nil {
+		r.leaves[leaf] = map[string]accountRef{}
+	}
+	r.leaves[leaf][ref.id] = ref
+}
+
+// blockAccount files the full name and the leaf name of an Error row of the
+// accounts file. A name that an account of the plan or of Books has in full
+// is not blocked: a repeated row names that account.
+func (r *run) blockAccount(fullName string) {
+	key := Fold(fullName)
+	if _, taken := r.accounts[key]; key == "" || taken {
+		return
+	}
+	r.blocked[key] = true
+	r.blocked[leafOf(key)] = true
+}
+
+func leafOf(key string) string {
+	if i := strings.LastIndex(key, ":"); i >= 0 {
+		return strings.TrimSpace(key[i+1:])
+	}
+	return key
+}
+
+// findAccount answers the account of a full name, else the one account whose
+// leaf name it is. A name of an Error row of the accounts file finds none.
+func (r *run) findAccount(name string) (accountRef, bool) {
+	key := Fold(name)
+	if ref, ok := r.accounts[key]; ok {
+		return ref, true
+	}
+	if r.blocked[key] {
+		return accountRef{}, false
+	}
+	if byID := r.leaves[key]; len(byID) == 1 {
+		for _, ref := range byID {
+			return ref, true
+		}
+	}
+	return accountRef{}, false
+}
+
+// accountByName answers the id, Books type and detail type of the account a
+// file names: one the plan creates, one a skipped row matched, or one in
+// Books.
+func (r *run) accountByName(name string) (id string, typ string, detail string, ok bool) {
+	ref, found := r.findAccount(name)
+	return ref.id, ref.typ, ref.detail, found
+}
+
+// vendorByName answers the id of the vendor a file names.
+func (r *run) vendorByName(name string) (id string, ok bool) {
+	id, ok = r.vendors[Fold(name)]
+	return id, ok
+}
+
+// productByName answers the id and the Books type of the product a file
+// names.
+func (r *run) productByName(name string) (id string, typ string, ok bool) {
+	ref, found := r.products[Fold(name)]
+	return ref.id, ref.typ, found
+}
+
+func (r *run) response() api.PlanResponse {
+	resp := api.PlanResponse{
+		Kinds:             []api.PlanKind{},
+		Notes:             r.sortedNotes(),
+		HasIncomeExpenses: r.hasIncomeExpenses,
+		RunTotals:         []api.KindCount{},
+		Writes:            append([]api.WriteGroup{}, r.groups...),
+	}
+	for _, kind := range Kinds() {
+		if k, ok := r.kinds[kind.ID]; ok {
+			resp.Kinds = append(resp.Kinds, *k)
+			resp.ReadyTotal += k.Ready
+		}
+	}
+	done := map[string]int{}
+	for _, g := range r.groups {
+		for _, c := range g.Done {
+			done[c.Kind] += c.Rows
+		}
+	}
+	for _, kind := range runTotalOrder {
+		if done[kind] > 0 {
+			resp.RunTotals = append(resp.RunTotals, api.KindCount{Kind: kind, Rows: done[kind]})
+		}
+	}
+	return resp
+}
+
+func (r *run) sortedNotes() []string {
+	rank := func(note string) int {
+		for i, matches := range noteOrder {
+			if matches(note) {
+				return i
+			}
+		}
+		return len(noteOrder)
+	}
+	notes := append([]string{}, r.notes...)
+	sort.SliceStable(notes, func(i, j int) bool { return rank(notes[i]) < rank(notes[j]) })
+	return notes
+}
+
+// rowOf is the PlanRow of a file row.
+func rowOf(row Row, name string, details []string, status, reason string) api.PlanRow {
+	return api.PlanRow{Row: row.Number, Name: name, Detail: strings.Join(details, " "), Status: status, Reason: reason}
+}
+
+// nameParts splits a "Parent:Child" name into its levels, each trimmed. It
+// answers the reason of an Error for a blank name or a blank level.
+func nameParts(text string) ([]string, string) {
+	if strings.TrimSpace(text) == "" {
+		return nil, msgNoName
+	}
+	parts := strings.Split(text, ":")
+	for i, p := range parts {
+		parts[i] = strings.TrimSpace(p)
+		if parts[i] == "" {
+			return nil, msgBlankLevel
+		}
+	}
+	return parts, ""
+}
+
+func tooLong(text string, limit int) bool {
+	return utf8.RuneCountInString(text) > limit
+}
+
+// cut answers the text cut to limit characters, and whether it was cut.
+func cut(text string, limit int) (string, bool) {
+	if !tooLong(text, limit) {
+		return text, false
+	}
+	return string([]rune(text)[:limit]), true
+}
+
+// firstRows remembers the first row of each match key of a file.
+type firstRows map[string]int
+
+// earlier answers the row of an earlier row with the key, and files the row
+// under it when it is the first.
+func (f firstRows) earlier(key string, row int) (int, bool) {
+	if first, ok := f[key]; ok {
+		return first, true
+	}
+	f[key] = row
+	return 0, false
+}

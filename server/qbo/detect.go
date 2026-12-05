@@ -1,0 +1,219 @@
+package qbo
+
+// headerScanRows is how many rows from the top the header row may be in.
+const headerScanRows = 20
+
+// headingLists holds, for each kind and field, the headings QuickBooks
+// Online writes for the field, compared after Fold.
+var headingLists = map[string]map[string][]string{
+	"accounts": {
+		"name":        {"Account Name", "Full name", "Account"},
+		"type":        {"Type", "Account type"},
+		"detail_type": {"Detail type", "Detail Type"},
+		"number":      {"Number", "Account #", "Account number"},
+		"description": {"Description"},
+	},
+	"customers": {
+		"name":    {"Name", "Customer", "Customer full name", "Display name"},
+		"company": {"Company name", "Company"},
+		"email":   {"Email"},
+		"phone":   {"Phone", "Phone Numbers"},
+		"terms":   {"Terms"},
+		"street":  {"Street Address", "Billing address", "Bill street"},
+		"city":    {"City"},
+		"state":   {"State"},
+		"zip":     {"Zip", "ZIP code"},
+		"country": {"Country"},
+	},
+	"vendors": {
+		"name":           {"Vendor", "Vendor name", "Display name"},
+		"company":        {"Company name", "Company"},
+		"email":          {"Email"},
+		"phone":          {"Phone", "Phone Numbers"},
+		"terms":          {"Terms"},
+		"tax_id":         {"Tax ID", "Business ID No. / Social Security No."},
+		"is_1099":        {"1099 Tracking", "Track 1099"},
+		"account_number": {"Account No.", "Account number"},
+		"street":         {"Street Address", "Billing address", "Bill street"},
+		"city":           {"City"},
+		"state":          {"State"},
+		"zip":            {"Zip", "ZIP code"},
+		"country":        {"Country"},
+	},
+	"products": {
+		"name":              {"Product/Service Name", "Product/Service", "Name"},
+		"type":              {"Item type", "Type"},
+		"sku":               {"SKU"},
+		"sales_price":       {"Price", "Sales price / rate", "Sales Price"},
+		"purchase_cost":     {"Cost", "Purchase cost"},
+		"income_account":    {"Income Account"},
+		"expense_account":   {"Expense Account"},
+		"inventory_account": {"Inventory asset account", "Inventory Asset Account"},
+		"quantity":          {"Quantity on hand", "Qty On Hand"},
+	},
+	"inventory": {
+		// The Inventory Valuation Summary leaves the item column without a
+		// heading: suggestMapping takes the blank column before SKU first.
+		"name":     {"Product/Service", "Item"},
+		"quantity": {"Qty", "Quantity"},
+		"value":    {"Asset Value"},
+	},
+	"balances": {
+		"account": {"Account Name", "Account"},
+		"debit":   {"Debit"},
+		"credit":  {"Credit"},
+	},
+	"purchase-orders": {
+		"date":          {"Transaction date", "Date"},
+		"number":        {"Num", "No."},
+		"vendor":        {"Vendor display name", "Vendor"},
+		"product":       {"Product/Service", "Product/Service full name"},
+		"open_quantity": {"Backordered quantity", "Open quantity", "Backordered Qty"},
+		"rate":          {"Rate"},
+		"quantity":      {"Quantity", "Qty"},
+		"total":         {"Total amount", "Amount"},
+	},
+}
+
+// headingSet is the folded non-blank headings of a row.
+type headingSet map[string]bool
+
+func newHeadingSet(cells []string) headingSet {
+	set := headingSet{}
+	for _, c := range cells {
+		if f := Fold(c); f != "" {
+			set[f] = true
+		}
+	}
+	return set
+}
+
+// any answers whether the row has one of the headings.
+func (s headingSet) any(headings ...string) bool {
+	for _, h := range headings {
+		if s[Fold(h)] {
+			return true
+		}
+	}
+	return false
+}
+
+// signature is the set of headings that only one kind has together.
+type signature struct {
+	kind    string
+	matches func(headingSet) bool
+}
+
+// signatures is in the order they are tried. Open purchase orders come
+// before vendors, because an order report may head its vendor column
+// "Vendor", the vendors list's own heading.
+var signatures = []signature{
+	{"purchase-orders", func(s headingSet) bool {
+		return s.any("Num") && s.any("Vendor display name", "Vendor") && s.any("Product/Service")
+	}},
+	{"accounts", func(s headingSet) bool {
+		// Type is not part of it: a file without its Type column is still an
+		// account list, and the Map step shows the required field unmapped.
+		return s.any("Account Name", "Account") && s.any("Detail type", "Total balance")
+	}},
+	{"customers", func(s headingSet) bool {
+		return s.any("Name", "Customer") && s.any("Open Balance") && !s.any("1099 Tracking") && !s.any("Vendor")
+	}},
+	{"vendors", func(s headingSet) bool {
+		return s.any("Vendor") || (s.any("Name") && s.any("1099 Tracking"))
+	}},
+	{"products", func(s headingSet) bool {
+		return s.any("Product/Service Name") || (s.any("Item type") && s.any("Income Account"))
+	}},
+	{"inventory", func(s headingSet) bool {
+		return s.any("Qty") && s.any("Asset Value")
+	}},
+	{"balances", func(s headingSet) bool {
+		return s.any("Debit") && s.any("Credit") && len(s) <= 4
+	}},
+}
+
+func signatureOf(kind string) func(headingSet) bool {
+	for _, sig := range signatures {
+		if sig.kind == kind {
+			return sig.matches
+		}
+	}
+	return func(headingSet) bool { return false }
+}
+
+// detect finds the header row of an unnamed file: the first of the first 20
+// rows that matches the signature of a kind. It answers the row index and
+// the kind, or -1 when no row matches.
+func detect(grid [][]string) (int, Kind) {
+	for i := 0; i < len(grid) && i < headerScanRows; i++ {
+		set := newHeadingSet(grid[i])
+		for _, sig := range signatures {
+			if sig.matches(set) {
+				kind, _ := KindByID(sig.kind)
+				return i, kind
+			}
+		}
+	}
+	return -1, Kind{}
+}
+
+// headerRowOf finds the header row of a file whose kind is known: the first
+// of the first 20 rows that matches the kind's signature, else the first of
+// them with two or more non-blank cells (a file the user set the kind of).
+func headerRowOf(grid [][]string, kind Kind) int {
+	matches := signatureOf(kind.ID)
+	for i := 0; i < len(grid) && i < headerScanRows; i++ {
+		if matches(newHeadingSet(grid[i])) {
+			return i
+		}
+	}
+	for i := 0; i < len(grid) && i < headerScanRows; i++ {
+		if len(newHeadingSet(grid[i])) >= 2 {
+			return i
+		}
+	}
+	return -1
+}
+
+// suggestMapping takes for each field, in the kind's order, the first column
+// whose heading is in the field's list and that no earlier field took.
+func suggestMapping(headings []string, kind Kind) map[string]int {
+	lists := headingLists[kind.ID]
+	used := map[int]bool{}
+	mapping := map[string]int{}
+	for _, f := range kind.Fields {
+		mapping[f.ID] = -1
+	}
+	if kind.ID == "inventory" {
+		if column := blankBeforeSKU(headings); column >= 0 {
+			mapping["name"] = column
+			used[column] = true
+		}
+	}
+	for _, f := range kind.Fields {
+		if mapping[f.ID] >= 0 {
+			continue
+		}
+		wanted := newHeadingSet(lists[f.ID])
+		for column, heading := range headings {
+			if !used[column] && wanted[Fold(heading)] {
+				mapping[f.ID] = column
+				used[column] = true
+				break
+			}
+		}
+	}
+	return mapping
+}
+
+// blankBeforeSKU answers the column before the SKU heading when its heading
+// is blank, else -1.
+func blankBeforeSKU(headings []string) int {
+	for column, heading := range headings {
+		if Fold(heading) == "sku" && column > 0 && Fold(headings[column-1]) == "" {
+			return column - 1
+		}
+	}
+	return -1
+}
