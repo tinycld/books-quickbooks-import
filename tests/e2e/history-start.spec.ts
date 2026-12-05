@@ -135,7 +135,12 @@ test.describe('history-start: the field', () => {
         await continueToReview(page)
 
         await page.getByTestId('qbo-review-tab-history').click()
-        const before = page
+        // The history tab's list is the table (wide) or the cards (phone); the other tabs'
+        // rows are not mounted, but scoping keeps stock rows out of this count.
+        const list = page.locator(
+            '[data-testid="qbo-review-table"], [data-testid="qbo-review-cards"]'
+        )
+        const before = list
             .locator('[data-testid^="qbo-review-row-"]')
             .filter({ hasText: 'before the history start' })
         await expect(before).toHaveCount(BEFORE_START_NAMES.length)

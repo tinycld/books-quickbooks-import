@@ -15,8 +15,8 @@ export function historyStartAfterText(start: string, date: string): string {
 // fileCount is not an input: it counts the kinds with a usable file, so the rule "at
 // least one file" is a rule of the form like the Starting date. It is the first key, so
 // its issue comes first and the footer names a missing file before the date. The
-// history start is checked last, in superRefine, which runs only when every field
-// parses, so its issue comes after those of the fields.
+// history start is checked last, in superRefine: the issues of the fields are added
+// before the object refine runs, so its issue comes after those of the fields.
 const filesSchema = z
     .object({
         fileCount: z.number().min(1, NO_FILE_HINT),
@@ -51,9 +51,10 @@ function footerHint(values: FilesValues): string | undefined {
 }
 
 // The form of the Files step. The Starting date, the "Include history" choice, the
-// History start and the Source choice live in the import store (the trial balance can fill the date and a file
-// can turn the Source while the step is open, and the blocks follow both choices); the
-// form reads them through `values` and writes each change back to the store.
+// History start and the Source choice live in the import store (the trial balance can
+// fill the date and a file can turn the Source while the step is open, and the blocks
+// follow both choices); the form reads them through `values` and writes each change
+// back to the store.
 export function useFilesForm() {
     const date = useImportStore(s => s.date)
     const includeHistory = useImportStore(s => s.includeHistory)
