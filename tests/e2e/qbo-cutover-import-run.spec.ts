@@ -603,8 +603,17 @@ test.describe('qbo-cutover-import: run', () => {
         await expect(
             page.getByTestId('qbo-import-column').getByRole('button', { name: 'Back', exact: true })
         ).toHaveCount(0)
+        const lineIds = await page
+            .getByTestId('qbo-run-progress')
+            .locator('[data-testid^="qbo-run-"]')
+            .evaluateAll(lines => lines.map(line => line.getAttribute('data-testid') ?? ''))
+        expect(lineIds.length).toBeGreaterThan(1)
         release()
 
+        // The run writes one kind after the other: each step finishes in turn.
+        for (const lineId of lineIds) {
+            await expect(page.getByTestId(lineId)).toContainText(/(\d+) of \1$|imported/)
+        }
         await expect(page.getByText('The import is finished', { exact: true })).toBeVisible()
         for (const kind of ['accounts', 'customers', 'vendors', 'purchase-orders']) {
             expect(await importedCount(page, kind), kind).toBeGreaterThan(0)
