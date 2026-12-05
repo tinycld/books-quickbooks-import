@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import {
     chooseParamOption,
     downloadReport,
@@ -19,10 +19,31 @@ export function casePath(name: string): string {
     return fileURLToPath(new URL(`../fixtures/qbo-cases/${name}`, import.meta.url))
 }
 
-// A name is looked up in the real exports first, then in the case files.
+// The fixture folders a name is looked up in, in this order: the QuickBooks Online exports
+// and their case files, then the QuickBooks Desktop ones.
+const FIXTURE_FOLDERS = ['qbo', 'qbo-cases', 'qbd', 'qbd-cases']
+
+function fixtureIn(folder: string, name: string): string {
+    return fileURLToPath(new URL(`../fixtures/${folder}/${name}`, import.meta.url))
+}
+
+// A name that is in no folder gives the path of the last one, so the chooser names it.
 function filePath(name: string): string {
-    const real = fixturePath(name)
-    return fs.existsSync(real) ? real : casePath(name)
+    const paths = FIXTURE_FOLDERS.map(folder => fixtureIn(folder, name))
+    return paths.find(path => fs.existsSync(path)) ?? paths[paths.length - 1]
+}
+
+export type SourceName = 'QuickBooks Online' | 'QuickBooks Desktop'
+
+// One option of the Source choice, by its name.
+export function sourceRadio(page: Page, name: SourceName): Locator {
+    return page.getByTestId('qbo-source-choice').getByRole('radio', { name, exact: true })
+}
+
+export async function chooseSource(page: Page, name: SourceName): Promise<void> {
+    const radio = sourceRadio(page, name)
+    await radio.click()
+    await expect(radio).toHaveAttribute('aria-checked', 'true')
 }
 
 const MIME_TYPES: Record<string, string> = {

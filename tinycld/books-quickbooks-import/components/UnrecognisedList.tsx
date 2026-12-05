@@ -2,7 +2,7 @@ import { useWritesAvailable } from '@tinycld/core/lib/use-writes-available'
 import { PickMenu } from '@tinycld/core/ui/pick-menu'
 import { Text, View } from 'react-native'
 import { useImportFiles } from '../hooks/useImportFiles'
-import { ALL_KINDS } from '../lib/kinds'
+import { USE_AS_KINDS } from '../lib/kinds'
 import { type UnrecognisedFile, useImportStore } from '../stores/import-store'
 import { RemoveButton } from './KindBlock'
 
@@ -17,7 +17,7 @@ function UnrecognisedRow({ entry, isStacked }: RowProps) {
     const writes = useWritesAvailable()
     const takeUnrecognised = useImportStore(s => s.takeUnrecognised)
     const name = entry.picked.name
-    const items = ALL_KINDS.map(kind => ({
+    const items = USE_AS_KINDS.map(kind => ({
         id: kind.id,
         label: kind.name,
         onSelect: () => void assignKind(name, kind.id),

@@ -1,11 +1,12 @@
-import type {
-    InspectResponse,
-    KindCount,
-    PlanResponse,
+import {
+    type InspectResponse,
+    type KindCount,
+    type PlanResponse,
+    SourceOnline,
 } from '@tinycld/app-generated/books-quickbooks-import-api'
 import type { PickedFile } from '@tinycld/core/file-viewer/picked-file'
 import { create } from '@tinycld/core/lib/store'
-import type { KindId } from '../lib/kinds'
+import type { KindId, SourceId } from '../lib/kinds'
 
 export type ImportStep = 'files' | 'map' | 'review' | 'import'
 
@@ -56,6 +57,8 @@ export type RunState = {
 
 interface ImportData {
     step: ImportStep
+    // The QuickBooks product of the Source choice: it picks the blocks of the Files step.
+    source: SourceId
     // The Starting date as YYYY-MM-DD, or '' before it is set.
     date: string
     files: ImportFile[]
@@ -83,6 +86,7 @@ interface ImportData {
 
 interface ImportState extends ImportData {
     setStep: (step: ImportStep) => void
+    setSource: (source: SourceId) => void
     setDate: (date: string) => void
     putFile: (file: ImportFile) => void
     removeFile: (kind: KindId) => void
@@ -104,6 +108,7 @@ interface ImportState extends ImportData {
 
 const INITIAL: ImportData = {
     step: 'files',
+    source: SourceOnline,
     date: '',
     files: [],
     unrecognised: [],
@@ -124,6 +129,7 @@ const INITIAL: ImportData = {
 export const useImportStore = create<ImportState>()(set => ({
     ...INITIAL,
     setStep: step => set({ step }),
+    setSource: source => set({ source }),
     setDate: date => set({ date }),
     // A file of a kind that has one takes its place; the block then names the old file.
     // A file is in one place only, so an earlier refused or unrecognised entry of the

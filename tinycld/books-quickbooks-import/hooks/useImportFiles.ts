@@ -9,7 +9,7 @@ import { usePickFiles } from '@tinycld/core/file-viewer/use-pick-files'
 import { log } from '@tinycld/core/lib/logger'
 import { Platform } from 'react-native'
 import { inspectFile, refusalOf } from '../lib/import-api'
-import { type KindId, kindIdOf } from '../lib/kinds'
+import { isSourceId, type KindId, kindIdOf } from '../lib/kinds'
 import { useImportStore } from '../stores/import-store'
 
 export const SEND_FAILED_TEXT = 'The file could not be sent. Try again.'
@@ -68,6 +68,10 @@ export function useImportFiles() {
             dateFormat: answer.date_format,
             replaced: null,
         })
+        // A file of the other product turns the Source choice, so its block and exports show.
+        if (isSourceId(answer.source) && answer.source !== store.source) {
+            store.setSource(answer.source)
+        }
         // The trial balance names its as-of day; it fills an empty Starting date only.
         if (kind === 'balances' && store.date === '' && answer.as_of !== '') {
             store.setDate(answer.as_of)
