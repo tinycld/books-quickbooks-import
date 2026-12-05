@@ -1,6 +1,8 @@
+import { KindLists } from '@tinycld/app-generated/books-quickbooks-import-api'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
 import { Check, X } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
+import { listsCountsText, rowsText } from '../lib/file-lines'
 import type { KindDef } from '../lib/kinds'
 import { type ImportFile, useImportStore } from '../stores/import-store'
 
@@ -38,26 +40,26 @@ export function RemoveButton({
     )
 }
 
-function FileLine({ text, tone }: { text: string | null; tone: string }) {
+function FileLine({ text, tone, testID }: { text: string | null; tone: string; testID?: string }) {
     if (!text) return null
-    return <Text className={`text-xs ${tone}`}>{text}</Text>
-}
-
-function rowCountText(count: number): string {
-    if (count === 1) return ' · 1 row'
-    return ` · ${count} rows`
+    return (
+        <Text testID={testID} className={`text-xs ${tone}`}>
+            {text}
+        </Text>
+    )
 }
 
 function FileName({ file }: { file: ImportFile }) {
     const { inspect } = file
-    const rowCount = rowCountText(inspect.row_count)
-    if (inspect.problem) {
+    // A lists file holds four lists: its counts line says their rows, not the name line.
+    if (inspect.problem || file.kind === KindLists) {
         return (
             <Text className="text-sm text-foreground" numberOfLines={1}>
                 {file.picked.name}
             </Text>
         )
     }
+    const rowCount = ` · ${rowsText(inspect.row_count)}`
     return (
         <View className="flex-row">
             <Text className="shrink text-sm text-foreground" numberOfLines={1}>
@@ -76,9 +78,12 @@ function FileState({ file }: { file?: ImportFile }) {
     const { inspect } = file
     const asOf = inspect.as_of && !inspect.problem ? `As of ${inspect.as_of}` : null
     const replaced = file.replaced ? `Replaced ${file.replaced}` : null
+    const isListsCounts = file.kind === KindLists && !inspect.problem
+    const listsCounts = isListsCounts ? listsCountsText(inspect.lists) : null
     return (
         <View className="gap-0.5">
             <FileName file={file} />
+            <FileLine text={listsCounts} tone="text-success" testID="qbo-kind-lists-counts" />
             <FileLine text={inspect.problem} tone="text-danger" />
             <FileLine text={asOf} tone="text-muted-foreground" />
             <FileLine text={replaced} tone="text-muted-foreground" />

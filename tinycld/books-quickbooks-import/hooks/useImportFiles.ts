@@ -18,11 +18,15 @@ export const PICK_FAILED_TEXT = 'The file picker could not open. Try again.'
 export const PICK_FAILED_NAME = 'Choose files'
 
 // The MIME type of each extension the server may accept. The accept list itself is the
-// server's (AcceptedExtensions); a native picker filters by MIME type only.
+// server's (AcceptedExtensions); a native picker filters by MIME type only. IIF has no
+// registered MIME type, so .iif takes application/octet-stream and the native picker offers
+// the file (iOS reads it as public.data); the server reads every file by its content and
+// refuses any other.
 const EXTENSION_MIME_TYPES: Record<string, string> = {
     '.csv': 'text/csv',
     '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     '.xls': 'application/vnd.ms-excel',
+    '.iif': 'application/octet-stream',
 }
 
 const ACCEPTED = AcceptedExtensions.split(',')

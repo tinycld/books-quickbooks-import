@@ -1,4 +1,9 @@
-import { FormatDMY, FormatISO, FormatMDY } from '@tinycld/app-generated/books-quickbooks-import-api'
+import {
+    FormatDMY,
+    FormatISO,
+    FormatMDY,
+    KindLists,
+} from '@tinycld/app-generated/books-quickbooks-import-api'
 import { type FieldErrors, useForm, z, zodResolver } from '@tinycld/core/ui/form'
 import { useMemo, useState } from 'react'
 import { type KindId, kindName } from '../lib/kinds'
@@ -21,9 +26,10 @@ const kindMappingSchema = z.object({
     dateFormat: z.string(),
 })
 
-// A file with a problem is shown on the Files step but is not mapped or imported.
+// A file with a problem is shown on the Files step but is not mapped or imported. A lists
+// file is imported but has no card: its layout is fixed, so it has no fields to map.
 function usableFiles(files: ImportFile[]): ImportFile[] {
-    return files.filter(file => !file.inspect.problem)
+    return files.filter(file => !file.inspect.problem && file.kind !== KindLists)
 }
 
 // Every field of the kind has a value: the server's column, or -1.

@@ -2,14 +2,17 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import {
     chooseFiles,
     chooseSource,
+    expectCurrentStep,
     expectFilesRead,
     expectNoSidewaysScroll,
+    filePath,
     openImport,
     sourceRadio,
 } from './qbo-helpers'
 
-// The QuickBooks Desktop parts of the Files step. No test here stores a Books record:
-// each one stops before the Review step.
+// The QuickBooks Desktop parts of the import screen. No test here stores a Books record:
+// each one stops at the Review step at the latest. One e2e database holds one opening
+// balance entry, which the Online cutover run stores and asserts.
 
 const DESKTOP_BLOCKS = [
     { id: 'lists', exportName: 'File → Utilities → Export → Lists to IIF Files' },
@@ -114,5 +117,101 @@ test.describe('desktop-import: the Source choice', () => {
         await expect
             .poll(() => isAbove(kindBlock(page, 'lists'), kindBlock(page, 'inventory')))
             .toBe(true)
+    })
+})
+
+// The counts of desktop-lists.iif (server/api TestInspect_Lists), spec 9.2 word for word.
+const LISTS_COUNTS = '237 accounts, 884 customers, 1,033 vendors, 161 items'
+
+// The four files of a Desktop cutover (server/qbo plan_desktop_cutover_test.go).
+const DESKTOP_CUTOVER_FILES = [
+    'desktop-lists.iif',
+    'desktop-trial-balance.csv',
+    'desktop-inventory-valuation.csv',
+    'desktop-open-po.csv',
+]
+
+// The as-of day of desktop-trial-balance.csv (its inspect golden).
+const DESKTOP_TRIAL_BALANCE_DAY = '2026-11-30'
+
+// The rows of each list in the plan of the four files (desktop-cutover.plan.json). The
+// count of rows does not hang on what Books holds; the statuses do.
+const DESKTOP_LIST_ROWS = [
+    { kind: 'accounts', rows: 237 },
+    { kind: 'customers', rows: 884 },
+    { kind: 'vendors', rows: 1033 },
+    { kind: 'products', rows: 161 },
+]
+
+// The tabs of the Review step of a Desktop cutover.
+const DESKTOP_REVIEW_TABS = [
+    'accounts',
+    'customers',
+    'vendors',
+    'products',
+    'inventory',
+    'balances',
+    'purchase-orders',
+]
+
+// The rows of a Review tab: ready + skipped + error of its counts line.
+async function tabRows(page: Page, kind: string): Promise<number> {
+    const text = await page.getByTestId(`qbo-review-tab-${kind}`).innerText()
+    const match = /(\d+) ready · (\d+) skipped · (\d+) error/.exec(text)
+    if (!match) throw new Error(`no counts in the ${kind} tab: "${text}"`)
+    return Number(match[1]) + Number(match[2]) + Number(match[3])
+}
+
+test.describe('desktop-import: the Lists file', () => {
+    test('the Lists block names the file and the counts of its lists', async ({ page }) => {
+        await openImport(page)
+        const [chooser] = await Promise.all([
+            page.waitForEvent('filechooser'),
+            page.getByTestId('qbo-import-choose').click(),
+        ])
+        // Spec 9.3, web: the file input offers IIF files.
+        await expect
+            .poll(async () => (await chooser.element().getAttribute('accept')) ?? '')
+            .toContain('.iif')
+        await expect(page.getByTestId('qbo-import-drop')).toContainText('.iif')
+
+        await chooser.setFiles(filePath('desktop-lists.iif'))
+        await expectFilesRead(page, ['desktop-lists.iif'])
+        await expect(kindBlock(page, 'lists')).toContainText('desktop-lists.iif')
+        await expect(page.getByTestId('qbo-kind-lists-counts')).toHaveText(LISTS_COUNTS)
+    })
+
+    test('a Desktop cutover plans the lists under their four kinds', async ({ page }) => {
+        await openImport(page)
+        await chooseFiles(page, DESKTOP_CUTOVER_FILES)
+        await expectFilesRead(page, DESKTOP_CUTOVER_FILES)
+        await expect(page.getByTestId('qbo-starting-date')).toHaveValue(DESKTOP_TRIAL_BALANCE_DAY)
+
+        await page.getByTestId('qbo-import-continue').click()
+        await expectCurrentStep(page, 'Map columns')
+        await expect(page.getByTestId('qbo-map-balances')).toBeVisible()
+        await expect(page.getByTestId('qbo-map-lists')).toHaveCount(0)
+
+        await page.getByTestId('qbo-import-continue').click()
+        await expectCurrentStep(page, 'Review')
+        for (const kind of DESKTOP_REVIEW_TABS) {
+            await expect(page.getByTestId(`qbo-review-tab-${kind}`)).toBeVisible()
+        }
+        await expect(page.getByTestId('qbo-review-tab-lists')).toHaveCount(0)
+        for (const list of DESKTOP_LIST_ROWS) {
+            await expect.poll(() => tabRows(page, list.kind)).toBe(list.rows)
+        }
+    })
+
+    test('on a phone the Lists block shows its counts', async ({ page }) => {
+        await openImport(page)
+        await chooseFiles(page, ['desktop-lists.iif'])
+        await expectFilesRead(page, ['desktop-lists.iif'])
+        await page.setViewportSize({ width: 390, height: 844 })
+        const counts = page.getByTestId('qbo-kind-lists-counts')
+        await counts.scrollIntoViewIfNeeded()
+        await expect(counts).toBeInViewport({ ratio: 1 })
+        await expect(counts).toHaveText(LISTS_COUNTS)
+        await expectNoSidewaysScroll(page)
     })
 })

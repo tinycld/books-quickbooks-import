@@ -28,7 +28,7 @@ function fixtureIn(folder: string, name: string): string {
 }
 
 // A name that is in no folder gives the path of the last one, so the chooser names it.
-function filePath(name: string): string {
+export function filePath(name: string): string {
     const paths = FIXTURE_FOLDERS.map(folder => fixtureIn(folder, name))
     return paths.find(path => fs.existsSync(path)) ?? paths[paths.length - 1]
 }

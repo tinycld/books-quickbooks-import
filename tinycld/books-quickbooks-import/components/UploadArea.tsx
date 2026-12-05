@@ -10,7 +10,7 @@ import { useImportFiles } from '../hooks/useImportFiles'
 const IS_WEB = Platform.OS === 'web'
 
 // The file types are the server's accept list, so the line cannot name a type it refuses.
-const FILE_TYPES = `CSV or Excel (${AcceptedExtensions.split(',').join(', ')}). Add them all at once: the import tells them apart.`
+const FILE_TYPES = `CSV, Excel or IIF (${AcceptedExtensions.split(',').join(', ')}). Add them all at once: the import tells them apart.`
 
 // A drop is web only; native has Choose files.
 const PROMPT = IS_WEB
