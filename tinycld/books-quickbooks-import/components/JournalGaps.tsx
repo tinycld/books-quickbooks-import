@@ -17,7 +17,7 @@ const CONFIRM_WRAPPER = {
     style: { minHeight: 44 },
 }
 
-// The times with no transaction in the Journal files, one line each, and the box that
+// The times with no transaction in the Journal files, one line each, and the switch that
 // confirms them. They sit above the Import action, outside the rows, so they stay in view.
 export function JournalGaps({ gaps, control, isVisible }: JournalGapsProps) {
     if (!isVisible) return null

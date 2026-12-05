@@ -47,7 +47,7 @@ The import warns when the Journal has a time of more than 31 days with no transa
 
 Each `<date>` is a day, written YYYY-MM-DD.
 
-A warning is not an error: nothing is held back by the plan. When a Journal file is missing, add it. When the company had no transactions in that time, select the box **The company had no transactions in these times.** on the Review step. **Import** stays off until you select it. A new plan, for example from another file or another date, clears the box.
+A warning is not an error: nothing is held back by the plan. When a Journal file is missing, add it. When the company had no transactions in that time, turn on the switch **The company had no transactions in these times.** on the Review step. **Import** stays off until you turn it on. A new plan, for example from another file or another date, turns the switch off.
 
 From the command line, `cutover run` stops and prints each warning. When the company had no transactions in these times, run the same command again with `--confirm-journal-gaps`.
 

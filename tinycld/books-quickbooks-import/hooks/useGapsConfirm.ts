@@ -13,9 +13,9 @@ function gapsSchema(gaps: readonly JournalGap[]) {
 
 type GapsValues = z.infer<ReturnType<typeof gapsSchema>>
 
-// The confirm box of the plan's Journal warnings. The server holds nothing back for a
+// The confirm switch of the plan's Journal warnings. The server holds nothing back for a
 // warning (spec 3.5.9), so the rule lives here and gates the Import button. The form
-// lives as long as one plan: a new plan unmounts the Review rows and so clears the box.
+// lives as long as one plan: a new plan unmounts the Review rows and so turns the switch off.
 export function useGapsConfirm(gaps: readonly JournalGap[]) {
     const schema = gapsSchema(gaps)
     const form = useForm<GapsValues>({

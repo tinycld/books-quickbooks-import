@@ -385,7 +385,7 @@ function footerText(page: Page, text: string) {
     return page.getByTestId('qbo-import-screen').getByText(text, { exact: true })
 }
 
-// Import is held while the box is clear, and a press on the switch frees it.
+// Import is held while the switch is off, and a press on the switch frees it.
 async function expectGapGate(page: Page): Promise<void> {
     const confirm = page.getByTestId('qbo-journal-gaps-confirm')
     const importButton = page.getByTestId('qbo-import-run')
@@ -398,7 +398,7 @@ async function expectGapGate(page: Page): Promise<void> {
 }
 
 test.describe('desktop-import: the Journal warnings', () => {
-    test('a Journal warning holds Import until the box is checked', async ({ page }) => {
+    test('a Journal warning holds Import until the switch is on', async ({ page }) => {
         await openImport(page)
         await addGapFiles(page)
         await continueToReview(page)
@@ -406,7 +406,7 @@ test.describe('desktop-import: the Journal warnings', () => {
         await expect(page.getByTestId('qbo-journal-gap-1')).toHaveCount(0)
         await expectGapGate(page)
 
-        // A new plan clears the box.
+        // A new plan turns the switch off.
         await page.getByTestId('qbo-import-back').click()
         await expectCurrentStep(page, 'Map columns')
         await page.getByTestId('qbo-import-continue').click()
@@ -415,7 +415,7 @@ test.describe('desktop-import: the Journal warnings', () => {
         await expect(page.getByTestId('qbo-import-run')).toBeDisabled()
     })
 
-    test('on a phone the Journal warning and its box fit', async ({ page }) => {
+    test('on a phone the Journal warning and its switch fit', async ({ page }) => {
         await openImport(page)
         await addGapFiles(page)
         await page.setViewportSize({ width: 390, height: 844 })

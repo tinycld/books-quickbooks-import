@@ -151,7 +151,7 @@ The import asks the server for the plan and shows one tab for each file, with it
 - **Skipped**: the import leaves the row, with the reason. A row whose record exists in Books already is skipped.
 - **Error**: the row is not imported, with the reason, for example "No account named Shipping income." The other rows of the file are imported.
 
-With a Journal that has times of more than 31 days with no transactions, the step shows a warning for each time, above the Import action, and the box **The company had no transactions in these times.** The action stays off until you select the box. When a Journal file is missing, add it instead. For the texts, see [QuickBooks Desktop: a long Journal in more than one file](help://books-quickbooks-import:desktop-journal-files).
+With a Journal that has times of more than 31 days with no transactions, the step shows a warning for each time, above the Import action, and the switch **The company had no transactions in these times.** The action stays off until you turn on the switch. When a Journal file is missing, add it instead. For the texts, see [QuickBooks Desktop: a long Journal in more than one file](help://books-quickbooks-import:desktop-journal-files).
 
 Use the chips over the list to show All, Ready, Skipped or Error rows. The **Notes** above the tabs say what the run changes outside the rows and what it leaves out.
 
