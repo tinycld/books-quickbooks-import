@@ -139,11 +139,22 @@ func testDesktopHistoryClasses() map[string][]string {
 // testDesktopHistoryAllowed is true when the reason is of an allowed class of
 // the kind. The transaction of an aging row with msgStockBlockF must have an
 // Error of an allowed class of the history.
-func testDesktopHistoryAllowed(kind, reason string) bool {
+func testDesktopHistoryAllowed(kind, reason string, productErrors map[string]bool) bool {
 	classes := testDesktopHistoryClasses()
 	for _, format := range classes[kind] {
 		if !testFormatMatch(format, reason) {
 			continue
+		}
+		// A product that is not found is allowed only when it is one of the
+		// products with an Error (class 2), not for any name.
+		if format == msgNoInventoryItemF || format == msgNoProductF {
+			prefix, suffix, _ := strings.Cut(format, "%s")
+			// The name may carry its description in parentheses.
+			name := strings.TrimSuffix(strings.TrimPrefix(reason, prefix), suffix)
+			name, _, _ = strings.Cut(name, " (")
+			if !productErrors[name] {
+				continue
+			}
 		}
 		if format != msgStockBlockF || kind == api.KindInventoryHistory {
 			return true
@@ -182,6 +193,12 @@ func testDesktopHistoryPlan(t *testing.T, snapshot api.Snapshot, files []File) a
 func TestDesktopHistory_RealGolden(t *testing.T) {
 	resp := testDesktopHistoryPlan(t, api.Snapshot{}, testDesktopHistorySet(t))
 	refused := []string{"The A/R Aging Detail report adds", "The A/P Aging Detail report adds", "The opening balances in Books do not agree", "No account named", "More than one account"}
+	productErrors := map[string]bool{}
+	for _, row := range testKind(t, resp, api.KindProducts).Rows {
+		if row.Status == api.StatusError {
+			productErrors[row.Name] = true
+		}
+	}
 	for _, k := range resp.Kinds {
 		if k.Ready+k.Skipped+k.Errors != len(k.Rows) {
 			t.Errorf("%s: %d Ready, %d Skipped, %d Errors; want %d rows in all", k.Kind, k.Ready, k.Skipped, k.Errors, len(k.Rows))
@@ -206,7 +223,7 @@ func TestDesktopHistory_RealGolden(t *testing.T) {
 					}
 				}
 			}
-			if row.Status == api.StatusError && !testDesktopHistoryAllowed(k.Kind, row.Reason) {
+			if row.Status == api.StatusError && !testDesktopHistoryAllowed(k.Kind, row.Reason, productErrors) {
 				t.Errorf("%s row %d (%s): %q is no allowed Error class", k.Kind, row.Row, row.Name, row.Reason)
 			}
 			if testFormatMatch(msgStockSumsF, row.Reason) {
@@ -225,6 +242,10 @@ func TestDesktopHistory_RealGolden(t *testing.T) {
 	receipt := testRow(t, testKind(t, resp, api.KindUnpaidBills), testDesktopReceiptRow)
 	if !testFormatMatch(msgStockBlockF, receipt.Reason) || !strings.HasPrefix(receipt.Reason, "The transaction Item Receipt · ") {
 		t.Errorf("A/P Aging Detail row %d: %q, want the stock Error of its transaction", testDesktopReceiptRow, receipt.Reason)
+	}
+	// Row 757 of the Inventory history file is the stock row of Trans # 15389.
+	if !strings.HasSuffix(receipt.Reason, "Row 757 of the Inventory history file has an error.") {
+		t.Errorf("A/P Aging Detail row %d: %q, want the error of Row 757 (Trans # 15389)", testDesktopReceiptRow, receipt.Reason)
 	}
 	for _, format := range []string{msgOpenOverF, msgOpenKeyManyF, msgOpenKeyNoneF} {
 		if testFormatMatch(format, receipt.Reason) {
