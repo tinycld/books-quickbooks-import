@@ -18,7 +18,11 @@ import {
 
 // The Import step. Two tests store records, and their order in this file is a rule.
 // First "imports a full history, and a second run imports nothing" stores the hand-built
-// set case-history-*.csv (every name starts with "QBO hist"). The two tests after it,
+// set case-history-*.csv (every name starts with "QBO hist"). Its Trial Balance and its
+// history start 2026-11-01, after the first day of the fiscal year, make it case b: it
+// stores an income and expenses entry dated 2026-10-31 and no opening balance entry,
+// because each balance sheet amount of its Trial Balance is the period's sum. The two
+// tests after it,
 // "a paid QuickBooks invoice ..." and "a paid QuickBooks bill ...", read what it stored
 // in the Books reports, so they stay right after it. Then "a second import while the
 // opening lines differ ..." stores case-guard-*.csv (every name starts with "QBO guard")
@@ -158,14 +162,18 @@ const HISTORY_FILES = [
     'case-history-inventory-detail.csv',
     'case-history-open-invoices.csv',
     'case-history-unpaid-bills.csv',
+    'case-history-trial-balance.csv',
 ]
 
-// The Ready rows of each kind on the first run.
+// The Ready rows of each kind on the first run (TestCaseHistory_TrialBalanceOfCaseB).
+// The two Ready balances rows are QBO hist Sales and QBO hist Rent, the income and
+// expenses before the history start; the four balance sheet rows are Skipped "no balance".
 const HISTORY_READY: Record<string, number> = {
     accounts: 7,
     customers: 1,
     vendors: 1,
     products: 1,
+    balances: 2,
     history: 8,
     'inventory-history': 1,
     'open-invoices': 1,
@@ -181,6 +189,10 @@ const HISTORY_EXISTING: Record<string, number> = {
     'unpaid-bills': 1,
 }
 
+// The balances rows of the income and expenses entry, Skipped on the second run.
+const HISTORY_INCOME_ROWS = ['QBO hist Sales', 'QBO hist Rent']
+const INCOME_EXISTS = 'the income and expenses entry exists already'
+
 const HISTORY_KIND_IDS = ['history', 'inventory-history', 'open-invoices', 'unpaid-bills']
 
 // The Files step with "Include history" on and the hand-built set, then the Review step.
@@ -191,7 +203,7 @@ async function historyToReview(page: Page): Promise<void> {
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await chooseFiles(page, HISTORY_FILES)
     await expectFilesRead(page, HISTORY_FILES)
-    for (const kind of HISTORY_KIND_IDS) {
+    for (const kind of [...HISTORY_KIND_IDS, 'balances']) {
         await expect(page.getByTestId(`qbo-kind-${kind}`)).not.toContainText('No file')
     }
     await page.getByTestId('qbo-starting-date').fill('2026-11-29')
@@ -285,13 +297,17 @@ test.describe('qbo-full-history: run', () => {
         await openImport(page)
         await historyToReview(page)
 
-        // Every tab of the eight files shows whole, with its counts.
+        // Every tab of the nine files shows whole, with its counts.
         for (const [kind, ready] of Object.entries(HISTORY_READY)) {
             const tab = page.getByTestId(`qbo-review-tab-${kind}`)
             await expect(tab).toBeInViewport({ ratio: 1 })
-            await expect(tab, kind).toContainText(`${ready} ready`)
-            await expect(tab, kind).toContainText('0 error')
+            await expect(tab, kind).toContainText(tabCount(ready, 'ready'))
+            await expect(tab, kind).toContainText(tabCount(0, 'error'))
         }
+        await expect(page.getByTestId('qbo-review-tab-balances')).toContainText('4 skipped')
+        await expect(page.getByTestId('qbo-review-income-switch')).toBeVisible()
+        // The case Journal has no time without transactions to warn of.
+        await expect(page.getByTestId('qbo-journal-gaps')).toHaveCount(0)
         // The transaction of 12/05/2026 is after the starting date.
         const historyTab = page.getByTestId('qbo-review-tab-history')
         await expect(historyTab).toContainText('1 skipped')
@@ -309,6 +325,8 @@ test.describe('qbo-full-history: run', () => {
             expect(await importedCount(page, kind), kind).toBe(1)
         }
         expect(await importedCount(page, 'accounts')).toBe(7)
+        // Case b: the income and expenses before the history start, one entry.
+        expect(await importedCount(page, 'income-expenses')).toBe(1)
 
         // "Import more files" starts again with the choice off and both columns shown.
         await page.getByTestId('qbo-import-more').click()
@@ -333,14 +351,22 @@ test.describe('qbo-full-history: run', () => {
         ).toBeVisible()
         for (const kind of Object.keys(HISTORY_READY)) {
             const tab = page.getByTestId(`qbo-review-tab-${kind}`)
-            await expect(tab, kind).toContainText('0 ready')
-            await expect(tab, kind).toContainText('0 error')
+            await expect(tab, kind).toContainText(tabCount(0, 'ready'))
+            await expect(tab, kind).toContainText(tabCount(0, 'error'))
         }
+        await expect(page.getByTestId('qbo-journal-gaps')).toHaveCount(0)
         for (const [kind, existing] of Object.entries(HISTORY_EXISTING)) {
             await page.getByTestId(`qbo-review-tab-${kind}`).click()
             const exist = reviewRows(page).filter({ hasText: 'already exists' })
             await expect(exist, kind).toHaveCount(existing)
             await expect(exist.filter({ hasText: 'Skipped' }), kind).toHaveCount(existing)
+        }
+        // The income and expenses entry of the first run is in Books.
+        await page.getByTestId('qbo-review-tab-balances').click()
+        for (const name of HISTORY_INCOME_ROWS) {
+            const row = reviewRow(page, name)
+            await expect(row, name).toContainText('Skipped')
+            await expect(row, name).toContainText(INCOME_EXISTS)
         }
     })
 
