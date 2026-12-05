@@ -11,7 +11,7 @@ import {
 // The QuickBooks Desktop parts of the Files step. No test here stores a Books record:
 // each one stops before the Review step.
 
-const DESKTOP_KINDS = [
+const DESKTOP_BLOCKS = [
     { id: 'lists', exportName: 'File → Utilities → Export → Lists to IIF Files' },
     {
         id: 'inventory',
@@ -61,7 +61,7 @@ test.describe('desktop-import: the Source choice', () => {
         await expect(kindBlock(page, 'lists')).toHaveCount(0)
 
         await chooseSource(page, 'QuickBooks Desktop')
-        for (const kind of DESKTOP_KINDS) {
+        for (const kind of DESKTOP_BLOCKS) {
             const block = kindBlock(page, kind.id)
             await expect(block).toBeVisible()
             await expect(block).toContainText(kind.exportName)

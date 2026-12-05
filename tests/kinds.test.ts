@@ -13,6 +13,8 @@ import {
 
 const LISTS_EXPORT = 'File → Utilities → Export → Lists to IIF Files'
 
+const ACCOUNTS_EXPORT = 'Account List report'
+
 const DESKTOP_IDS = ['lists', 'inventory', 'balances', 'purchase-orders']
 
 const DESKTOP_EXPORTS = [
@@ -115,7 +117,7 @@ describe('kinds', () => {
     it('keeps a kind that holds a file in the other source', () => {
         const desktop = shownKinds(SourceDesktop, false, ['accounts', 'open-invoices'])
         expect(desktop.map(kind => kind.id)).toEqual([...DESKTOP_IDS, 'open-invoices', 'accounts'])
-        expect(desktop.find(kind => kind.id === 'accounts')?.exportName).toBe('Account List report')
+        expect(desktop.find(kind => kind.id === 'accounts')?.exportName).toBe(ACCOUNTS_EXPORT)
 
         const online = shownKinds(SourceOnline, false, ['lists'])
         expect(online.map(kind => kind.id)).toEqual([...CUTOVER_IDS, 'lists'])
