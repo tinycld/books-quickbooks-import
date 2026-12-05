@@ -3,6 +3,7 @@ package qbo
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -145,6 +146,18 @@ type stockKey struct {
 	// starting date.
 	outside bool
 	problem string
+	// unshown is the lines of the key's transactions that stay on the
+	// inventory asset account because their memo names an item that a Desktop
+	// Detail does not show (spec 7.8).
+	unshown []unshownLine
+}
+
+// unshownLine is a Journal line of an item that the Inventory Valuation
+// Detail does not show: the item's name and the line's debit less its credit,
+// in cents.
+type unshownLine struct {
+	item  string
+	cents int64
 }
 
 func (k *stockKey) fail(reason string) {
@@ -553,6 +566,7 @@ const (
 	msgStockNoBlockF      = "The Journal has no transaction %s on %s."
 	msgStockBlockF        = "The transaction %s has an error in the Journal: %s"
 	msgStockSumsF         = "The Journal gives %s on the inventory asset accounts for this transaction, and the Inventory Valuation Detail gives %s."
+	noteInactiveItemF     = "The Inventory Valuation Detail does not show the item %s (it is inactive in QuickBooks). Its stock changes in the Journal, %s in all, stay on the inventory asset account with no quantity."
 	msgEntryStockF        = "Row %d of the Inventory history file has an error."
 	msgEntryStockKeyF     = "The Inventory history file has an error for this transaction: %s"
 	labelInventoryHistory = "Inventory history"
@@ -625,19 +639,152 @@ func matchHistoryStock(r *run) *historyStock {
 		return nil
 	}
 	byKey := historyByKey(r)
+	var shown map[string]bool
+	if r.source == api.SourceDesktop {
+		shown = h.shownItems(r)
+	}
 	for _, k := range h.keys {
 		if !k.outside {
 			k.entries = byKey[k.key]
-			matchStockKey(r, k)
+			matchStockKey(r, k, shown)
 		}
 	}
 	return h
 }
 
+// shownItems is the Inventory items of the lists file that the Inventory
+// Valuation Detail shows, by foldName of their names: those whose last level,
+// alone or with a description, is the text of a row (spec 5.1).
+func (h *historyStock) shownItems(r *run) map[string]bool {
+	labels := map[string]bool{}
+	for _, st := range h.rows {
+		if st.label != "" {
+			labels[r.foldName(st.label)] = true
+		}
+	}
+	shown := map[string]bool{}
+	if r.lists == nil {
+		return shown
+	}
+	items := r.lists.Lists[iifItems]
+	if items == nil {
+		return shown
+	}
+	for _, row := range items.Rows {
+		name := items.cell(row, "NAME")
+		levels := strings.Split(name, ":")
+		leaf := strings.TrimSpace(levels[len(levels)-1])
+		texts := []string{leaf}
+		for _, column := range itemDescriptions {
+			if desc := items.cell(row, column); desc != "" {
+				texts = append(texts, leaf+" ("+desc+")")
+			}
+		}
+		for _, text := range texts {
+			if labels[r.foldName(text)] {
+				shown[r.foldName(name)] = true
+			}
+		}
+	}
+	return shown
+}
+
+// journalItemTails are the texts that QuickBooks writes after an item's name
+// in the memo of an Inventory Adjust line.
+var journalItemTails = []string{" Inventory Adjustment", " Opening balance"}
+
+// journalItemOf answers the name of the Inventory item of the lists file that
+// a Journal line's memo names, when shown (the items that the Inventory
+// Valuation Detail shows, by foldName) does not hold it (spec 7.8). Less a
+// last journalItemTails text, the memo is an item's name (its full name or its
+// last level), else its purchase description, else its description. The first
+// of these steps that finds an item decides: one item is the answer, two or
+// more name none.
+func (r *run) journalItemOf(memo string, shown map[string]bool) (string, bool) {
+	key := r.foldName(memo)
+	for _, tail := range journalItemTails {
+		if cut, ok := strings.CutSuffix(key, " "+r.foldName(tail)); ok {
+			key = cut
+			break
+		}
+	}
+	if key == "" {
+		return "", false
+	}
+	items := r.inventoryListItems()
+	for step := range journalItemSteps {
+		var found []string
+		for _, item := range items {
+			if !shown[item.key] && slices.Contains(item.texts[step], key) {
+				found = append(found, item.name)
+			}
+		}
+		switch len(found) {
+		case 0:
+			continue
+		case 1:
+			return found[0], true
+		}
+		return "", false
+	}
+	return "", false
+}
+
+// The steps of journalItemOf, the indexes of listItem.texts.
+const (
+	journalItemByName = iota
+	journalItemByPurchaseDesc
+	journalItemByDesc
+	journalItemSteps
+)
+
+// listItem is an Inventory item of the lists file: its name, the name by
+// foldName, and the texts by foldName that a memo names it by at each step of
+// journalItemOf.
+type listItem struct {
+	name, key string
+	texts     [journalItemSteps][]string
+}
+
+// inventoryListItems is the Inventory items of the lists file, read once.
+func (r *run) inventoryListItems() []listItem {
+	if r.listItems != nil || r.lists == nil {
+		return r.listItems
+	}
+	r.listItems = []listItem{}
+	items := r.lists.Lists[iifItems]
+	if items == nil {
+		return r.listItems
+	}
+	for _, row := range items.Rows {
+		if !strings.EqualFold(items.cell(row, "INVITEMTYPE"), "INVENTORY") {
+			continue
+		}
+		name := items.cell(row, "NAME")
+		levels := strings.Split(name, ":")
+		item := listItem{name: name, key: r.foldName(name)}
+		item.texts[journalItemByName] = []string{item.key, r.foldName(levels[len(levels)-1])}
+		item.texts[journalItemByPurchaseDesc] = []string{r.foldName(items.cell(row, "PURCHASEDESC"))}
+		item.texts[journalItemByDesc] = []string{r.foldName(items.cell(row, "DESC"))}
+		r.listItems = append(r.listItems, item)
+	}
+	return r.listItems
+}
+
 // matchStockKey matches the rows of a key to its Journal transactions: the
 // lines of the transactions on inventory asset accounts must add up to the
-// Inventory cost of the rows. Then those lines go to the clearing account.
-func matchStockKey(r *run, k *stockKey) {
+// Inventory cost of the rows. Then those lines go to the clearing account. In
+// a Desktop run (shown is not nil) a line whose memo names an item that the
+// Detail does not show (journalItemOf) is not in the sum and stays on its
+// account.
+func matchStockKey(r *run, k *stockKey, shown map[string]bool) {
+	var unshown []unshownLine
+	isUnshown := func(line historyEntryLine) (string, bool) {
+		if shown == nil {
+			return "", false
+		}
+		return r.journalItemOf(line.Description, shown)
+	}
 	var cost, asset int64
 	open := 0
 	for _, st := range k.rows {
@@ -654,9 +801,14 @@ func matchStockKey(r *run, k *stockKey) {
 			return
 		}
 		for _, line := range e.Lines {
-			if line.account.detail == detailInventoryAsset {
-				asset += line.Debit - line.Credit
+			if line.account.detail != detailInventoryAsset {
+				continue
 			}
+			if item, ok := isUnshown(line); ok {
+				unshown = append(unshown, unshownLine{item: item, cents: line.Debit - line.Credit})
+				continue
+			}
+			asset += line.Debit - line.Credit
 		}
 	}
 	switch {
@@ -672,6 +824,7 @@ func matchStockKey(r *run, k *stockKey) {
 		k.fail(fmt.Sprintf(msgStockSumsF, centsText(asset), centsText(cost)))
 		return
 	case open == 0:
+		k.unshown = unshown
 		return
 	}
 	clearing, problem := r.clearingAccount(clearingStock)
@@ -679,9 +832,13 @@ func matchStockKey(r *run, k *stockKey) {
 		k.fail(problem)
 		return
 	}
+	k.unshown = unshown
 	for _, e := range k.entries {
 		for i := range e.Out {
-			if e.Out[i].account.detail == detailInventoryAsset {
+			if e.Out[i].account.detail != detailInventoryAsset {
+				continue
+			}
+			if _, ok := isUnshown(e.Out[i]); !ok {
 				e.Out[i].account = clearing
 				e.stock = true
 			}
@@ -794,9 +951,17 @@ func (h *historyStock) finish(r *run) {
 	if h == nil {
 		return
 	}
+	var unshown []string
+	sums := map[string]int64{}
 	for _, k := range h.keys {
 		if k.outside || k.problem != "" {
 			continue
+		}
+		for _, line := range k.unshown {
+			if _, known := sums[line.item]; !known {
+				unshown = append(unshown, line.item)
+			}
+			sums[line.item] += line.cents
 		}
 		for i, part := range k.parts {
 			if part.exists {
@@ -810,6 +975,11 @@ func (h *historyStock) finish(r *run) {
 			}
 			r.docs = append(r.docs, r.adjustmentDoc(k, i))
 		}
+	}
+	// Only a key that is matched in the end leaves its lines on the account:
+	// the lines of a key with an Error are not written.
+	for _, item := range unshown {
+		r.note(fmt.Sprintf(noteInactiveItemF, item, centsText(sums[item])))
 	}
 	failed := false
 	for _, st := range h.rows {

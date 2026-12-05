@@ -176,6 +176,9 @@ type run struct {
 	// with its purchase description or description, the name of a Books
 	// product. The key is foldDesktop of the text.
 	itemTexts [3]map[string][]productRef
+	// listItems is the Inventory items of a Desktop lists file, read once by
+	// inventoryListItems; nil until then.
+	listItems []listItem
 	// blocked is the folded full names and leaf names of the Error rows of
 	// the accounts file: a cell that names one names that row, not another
 	// account with the same leaf.

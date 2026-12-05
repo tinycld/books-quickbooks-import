@@ -42,8 +42,22 @@ function fillInOrder(template: string, words: string[]) {
     let next = 0
     return template.replace(/%s/g, () => words[next++] ?? '%s')
 }
+const INACTIVE_NOTE = goConstText('server/qbo/plan_history_stock.go', 'noteInactiveItemF')
+// The note's words after its first %s, up to the next %.
+const INACTIVE_NOTE_WORDS = INACTIVE_NOTE.slice(
+    INACTIVE_NOTE.indexOf('%s') + 2,
+    INACTIVE_NOTE.indexOf('%', INACTIVE_NOTE.indexOf('%s') + 2)
+)
+// The note with the help's placeholder words in place of each %s, in order.
+const INACTIVE_NOTE_FILLED = fillInOrder(INACTIVE_NOTE, ['<item>', '<amount>'])
+
+// The section of the heading, up to the next section.
+function section(heading: string) {
+    return said.split(`## ${heading}\n`)[1]?.split('\n## ')[0] ?? ''
+}
 // The section on transactions with no number, up to the next section.
-const noNumber = said.split('## Transactions with no number')[1]?.split('\n## ')[0] ?? ''
+const noNumber = section('Transactions with no number')
+const inactive = section('Items that are inactive in QuickBooks')
 // The screen's text.
 const CONFIRM_BOX = 'The company had no transactions in these times.'
 
@@ -136,6 +150,23 @@ describe('help/desktop-journal-files.md', () => {
         expect(KEY_NONE_FILLED).not.toContain('%s')
         expect(noNumber).toContain(KEY_NONE_FILLED)
         expect(noNumber).toContain(KEY_NONE_PAYABLE_NOTE)
+    })
+
+    it('the section on inactive items quotes the note', () => {
+        expect(body.indexOf('## Transactions with no number')).toBeLessThan(
+            body.indexOf('## Items that are inactive in QuickBooks')
+        )
+        expect(body.indexOf('## Items that are inactive in QuickBooks')).toBeLessThan(
+            body.indexOf('## More about the import')
+        )
+        expect(INACTIVE_NOTE_WORDS).toBe(
+            ' (it is inactive in QuickBooks). Its stock changes in the Journal, '
+        )
+        expect(inactive).toContain(INACTIVE_NOTE_WORDS)
+        expect(inactive).toContain('stay on the inventory asset account')
+        expect(INACTIVE_NOTE_FILLED).not.toContain('%s')
+        expect(inactive).toContain(INACTIVE_NOTE_FILLED)
+        expect(inactive).toMatch(/make it active in QuickBooks before you export/)
     })
 
     it('links the import topic', () => {

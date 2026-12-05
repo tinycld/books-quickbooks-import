@@ -65,6 +65,14 @@ The second text is also shown for an invoice or a bill that is part paid, becaus
 
 To correct it, give the transactions a number (Num) in QuickBooks, then export the Journal and the report again, and add the new files.
 
+## Items that are inactive in QuickBooks
+
+QuickBooks Desktop leaves an inactive item out of the Inventory Valuation Detail and the Inventory Valuation Summary. The Journal still holds the stock changes of the item. The import keeps those amounts on the inventory asset account with no quantity, and the review notes name each such item:
+
+> `The Inventory Valuation Detail does not show the item <item> (it is inactive in QuickBooks). Its stock changes in the Journal, <amount> in all, stay on the inventory asset account with no quantity.`
+
+To bring the quantities of the item, make it active in QuickBooks before you export the reports.
+
 ## More about the import
 
 For the other files that a QuickBooks Desktop import takes, and the steps of the import, see [Import from QuickBooks](help://books-quickbooks-import:import-from-quickbooks).

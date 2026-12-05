@@ -2,6 +2,7 @@ package qbo
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -1090,4 +1091,191 @@ func TestPlanHistoryStock_TwoItemsDisagreeOnTheOrderOfADay(t *testing.T) {
 	if got := len(testWrites(resp, api.KindInventoryHistory)) + len(testWrites(resp, api.KindHistory)); got != 0 {
 		t.Errorf("%d writes, want none", got)
 	}
+}
+
+// The case files of an item that the Desktop Inventory Valuation Detail does
+// not show (tests/fixtures/qbd-cases): Hidden and Broken are inactive, Shown
+// and Other are in the Detail, and Other's purchase description is the name
+// Inactive case Hidden.
+const (
+	testInactiveLists   = "case-inactive-lists.iif"
+	testInactiveJournal = "case-inactive-journal.csv"
+	testInactiveDetail  = "case-inactive-detail.csv"
+	testInactiveSummary = "case-inactive-summary.csv"
+	// testInactiveLineAsset is the Inventory Asset line of the lists file.
+	testInactiveLineAsset = 4
+)
+
+// The rows of the case files: the first row of each Journal transaction, and
+// the rows of the Detail.
+const (
+	testInactiveRowAdjust    = 2
+	testInactiveRowBill      = 7
+	testInactiveRowLater     = 11
+	testInactiveRowOther     = 4
+	testInactiveRowShown     = 7
+	testInactiveRowShownBill = 8
+)
+
+// testInactiveCase is the four case files, with the lists file text and the
+// Journal text given (the case files' own for "").
+func testInactiveCase(t *testing.T, lists, journal string) []File {
+	t.Helper()
+	if lists == "" {
+		lists = string(fileBytes(t, testDesktopCasesDir, testInactiveLists))
+	}
+	if journal == "" {
+		journal = string(fileBytes(t, testDesktopCasesDir, testInactiveJournal))
+	}
+	files := []File{testListsFile(testInactiveLists, []byte(lists))}
+	for _, c := range []struct{ kind, name, data string }{
+		{api.KindHistory, testInactiveJournal, journal},
+		{api.KindInventory, testInactiveSummary, string(fileBytes(t, testDesktopCasesDir, testInactiveSummary))},
+		{api.KindInventoryHistory, testInactiveDetail, string(fileBytes(t, testDesktopCasesDir, testInactiveDetail))},
+	} {
+		f := testFile(t, c.kind, c.name, []byte(c.data), nil)
+		f.DateFormat = api.FormatMDY
+		files = append(files, f)
+	}
+	return files
+}
+
+// testLinesOn is the debit less the credit of each line of the entry on the
+// account, in line order.
+func testLinesOn(t *testing.T, e testEntry, account string) []int64 {
+	t.Helper()
+	var out []int64
+	for _, l := range e.lines {
+		if l["account"] == account {
+			out = append(out, testCents(t, l, "debit")-testCents(t, l, "credit"))
+		}
+	}
+	return out
+}
+
+// Spec 7.8, rule B as changed: the Journal lines of an item that the Detail
+// does not show stay on the inventory asset account, and the key compares
+// without them.
+func TestInactiveItem_LinesStayOnTheAssetAccount(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{}, testInactiveCase(t, "", "")...)
+	stock := testKind(t, resp, api.KindInventoryHistory)
+	for _, row := range []int{testInactiveRowOther, testInactiveRowShown, testInactiveRowShownBill} {
+		testStatus(t, stock, row, api.StatusReady, "")
+	}
+	history := testKind(t, resp, api.KindHistory)
+	for _, row := range []int{testInactiveRowAdjust, testInactiveRowBill, testInactiveRowLater} {
+		testStatus(t, history, row, api.StatusReady, "")
+	}
+
+	adjustments := testAdjustments(t, resp)
+	if len(adjustments) != 2 {
+		t.Fatalf("adjustments: %+v, want two", adjustments)
+	}
+	for i, want := range [][]int64{{1000, 4000}, {3000}} {
+		var got []int64
+		for _, l := range adjustments[i].lines {
+			got = append(got, testCents(t, l, "value"))
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("adjustment %d: values %v, want only the Detail rows %v", i+1, got, want)
+		}
+	}
+
+	asset := testWriteID(t, resp, api.KindAccounts, testInactiveLineAsset)
+	clearing := testClearingID(t, resp, api.ClearingInventoryName)
+	entries := testEntriesByTail(t, resp)
+	for _, c := range []struct {
+		tail             string
+		onAsset, cleared []int64
+	}{
+		{"301", []int64{5200}, []int64{4000, 1000}},
+		{"302", []int64{5400}, []int64{3000}},
+		{"303", []int64{-1000}, nil},
+	} {
+		e := testEntryOf(t, entries, c.tail, 2)
+		if got := testLinesOn(t, e, asset); !slices.Equal(got, c.onAsset) {
+			t.Errorf("entry %s: %v on the inventory asset account, want %v", c.tail, got, c.onAsset)
+		}
+		if got := testLinesOn(t, e, clearing); !slices.Equal(got, c.cleared) {
+			t.Errorf("entry %s: %v on the clearing account, want %v", c.tail, got, c.cleared)
+		}
+	}
+}
+
+// Each item whose lines a key leaves on the inventory asset account has one
+// note with the sum of those lines. The -10.00 of Inactive case Hidden is in
+// a transaction of no key of the Detail: it adds nothing.
+func TestInactiveItem_Notes(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{}, testInactiveCase(t, "", "")...)
+	prefix, _, _ := strings.Cut(noteInactiveItemF, "%s")
+	var got []string
+	for _, n := range resp.Notes {
+		if strings.HasPrefix(n, prefix) {
+			got = append(got, n)
+		}
+	}
+	want := []string{
+		fmt.Sprintf(noteInactiveItemF, "Inactive case Hidden", "52.00"),
+		fmt.Sprintf(noteInactiveItemF, "Inactive case Broken", "54.00"),
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("notes %q, want %q, each once", got, want)
+	}
+}
+
+// journalItemOf takes the name before the descriptions, leaves a shown item
+// out, and names no item when a step finds two.
+func TestInactiveItem_NameBeforeDescription(t *testing.T) {
+	item := func(name, desc, purchaseDesc string) string {
+		return strings.Join([]string{"INVITEM", name, "9", "INVENTORY", desc, purchaseDesc, "Inactive case Sales", "Inventory Asset", "", "0", "0.00", "12.00", "10.00", "Y"}, "\t")
+	}
+	lists := string(fileBytes(t, testDesktopCasesDir, testInactiveLists)) + strings.Join([]string{
+		item("Inactive case Twin A", "", "Inactive case Twin"),
+		item("Inactive case Twin B", "", "Inactive case Twin"),
+		item("Inactive case Lone", "Inactive case Lone text", ""),
+		item("Inactive case Shadow", "", "Inactive case Lone"),
+	}, "\n") + "\n"
+	journal := strings.Replace(string(fileBytes(t, testDesktopCasesDir, testInactiveJournal)),
+		"Inactive case Hidden Opening balance", "Inactive case Twin Opening balance", 1)
+
+	type answer struct {
+		name string
+		ok   bool
+	}
+	var shown map[string]bool
+	got := map[string]answer{}
+	memos := []string{"Inactive case Hidden", "Inactive case Lone", "Inactive case Lone text", "Inactive case Twin", "Inactive case Other", "Inactive case Shown Inventory Adjustment"}
+	testProbe(t, func(r *run) {
+		shown = r.stock.shownItems(r)
+		for _, memo := range memos {
+			name, ok := r.journalItemOf(memo, shown)
+			got[memo] = answer{name, ok}
+		}
+	})
+	resp := testPlanDH(t, api.Snapshot{}, testInactiveCase(t, lists, journal)...)
+
+	if want := map[string]bool{foldDesktop("Inactive case Shown"): true, foldDesktop("Inactive case Other"): true}; !maps.Equal(shown, want) {
+		t.Errorf("shown items %v, want %v", shown, want)
+	}
+	want := map[string]answer{
+		// By the name, though it is the purchase description of the shown
+		// item Inactive case Other.
+		"Inactive case Hidden": {"Inactive case Hidden", true},
+		// By the name, before the purchase description of Inactive case Shadow.
+		"Inactive case Lone":      {"Inactive case Lone", true},
+		"Inactive case Lone text": {"Inactive case Lone", true},
+		// The purchase description of two items.
+		"Inactive case Twin": {"", false},
+		// Shown in the Detail.
+		"Inactive case Other":                      {"", false},
+		"Inactive case Shown Inventory Adjustment": {"", false},
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("journalItemOf:\n got %v\nwant %v", got, want)
+	}
+	stock := testKind(t, resp, api.KindInventoryHistory)
+	testStatus(t, stock, testInactiveRowOther, api.StatusError, fmt.Sprintf(msgStockSumsF, "102.00", "50.00"))
 }
