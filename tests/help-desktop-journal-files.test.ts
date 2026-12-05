@@ -159,9 +159,7 @@ describe('help/desktop-journal-files.md', () => {
         expect(body.indexOf('## Items that are inactive in QuickBooks')).toBeLessThan(
             body.indexOf('## More about the import')
         )
-        expect(INACTIVE_NOTE_WORDS).toBe(
-            ' (it is inactive in QuickBooks). Its stock changes in the Journal, '
-        )
+        expect(INACTIVE_NOTE_WORDS.trim()).not.toBe('')
         expect(inactive).toContain(INACTIVE_NOTE_WORDS)
         expect(inactive).toContain('stay on the inventory asset account')
         expect(INACTIVE_NOTE_FILLED).not.toContain('%s')

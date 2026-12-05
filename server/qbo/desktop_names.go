@@ -148,12 +148,26 @@ func (r *run) addListItem(s sheet, p *productRow) {
 			ref.inactive = known.inactive
 		}
 	}
+	if r.listItemIDs == nil {
+		r.listItemIDs = map[string]string{}
+	}
+	r.listItemIDs[listItemKey(r, p.fullName)] = p.id
 	r.addItemText(itemTextLeaf, leaf, ref)
 	for _, column := range itemDescriptions {
 		if desc := strings.TrimSpace(s.listCell(p.row, column)); desc != "" {
 			r.addItemText(itemTextDescribed, leaf+" ("+desc+")", ref)
 		}
 	}
+}
+
+// listItemKey is the key of run.listItemIDs for the full name of an item of a
+// lists file: each level trimmed, by foldName.
+func listItemKey(r *run, fullName string) string {
+	levels := strings.Split(fullName, ":")
+	for i := range levels {
+		levels[i] = strings.TrimSpace(levels[i])
+	}
+	return r.foldName(strings.Join(levels, ":"))
 }
 
 // findReportItem answers the item a report text names (spec 5.1). parents is

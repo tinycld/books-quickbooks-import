@@ -1115,23 +1115,33 @@ const (
 	testInactiveRowOther     = 4
 	testInactiveRowShown     = 7
 	testInactiveRowShownBill = 8
+	// testInactiveRowTwin is the Detail row that TestInactiveItem_SameLeafUnderOtherParent
+	// adds, of Parent A's Inactive case Twin.
+	testInactiveRowTwin = 12
 )
 
 // testInactiveCase is the four case files, with the lists file text and the
 // Journal text given (the case files' own for "").
 func testInactiveCase(t *testing.T, lists, journal string) []File {
 	t.Helper()
-	if lists == "" {
-		lists = string(fileBytes(t, testDesktopCasesDir, testInactiveLists))
+	return testInactiveCaseFiles(t, lists, journal, "", "")
+}
+
+// testInactiveCaseFiles is the four case files, with the text of each given
+// (the case file's own for "").
+func testInactiveCaseFiles(t *testing.T, lists, journal, detail, summary string) []File {
+	t.Helper()
+	own := func(text, name string) string {
+		if text == "" {
+			return string(fileBytes(t, testDesktopCasesDir, name))
+		}
+		return text
 	}
-	if journal == "" {
-		journal = string(fileBytes(t, testDesktopCasesDir, testInactiveJournal))
-	}
-	files := []File{testListsFile(testInactiveLists, []byte(lists))}
+	files := []File{testListsFile(testInactiveLists, []byte(own(lists, testInactiveLists)))}
 	for _, c := range []struct{ kind, name, data string }{
-		{api.KindHistory, testInactiveJournal, journal},
-		{api.KindInventory, testInactiveSummary, string(fileBytes(t, testDesktopCasesDir, testInactiveSummary))},
-		{api.KindInventoryHistory, testInactiveDetail, string(fileBytes(t, testDesktopCasesDir, testInactiveDetail))},
+		{api.KindHistory, testInactiveJournal, own(journal, testInactiveJournal)},
+		{api.KindInventory, testInactiveSummary, own(summary, testInactiveSummary)},
+		{api.KindInventoryHistory, testInactiveDetail, own(detail, testInactiveDetail)},
 	} {
 		f := testFile(t, c.kind, c.name, []byte(c.data), nil)
 		f.DateFormat = api.FormatMDY
@@ -1245,19 +1255,24 @@ func TestInactiveItem_NameBeforeDescription(t *testing.T) {
 		name string
 		ok   bool
 	}
-	var shown map[string]bool
+	shown := map[string]bool{}
 	got := map[string]answer{}
 	memos := []string{"Inactive case Hidden", "Inactive case Lone", "Inactive case Lone text", "Inactive case Twin", "Inactive case Other", "Inactive case Shown Inventory Adjustment"}
 	testProbe(t, func(r *run) {
-		shown = r.stock.shownItems(r)
+		ids := r.stock.shownItems()
+		for _, item := range r.inventoryListItems() {
+			if ids[item.id] {
+				shown[item.name] = true
+			}
+		}
 		for _, memo := range memos {
-			name, ok := r.journalItemOf(memo, shown)
+			name, ok := r.journalItemOf(memo, ids)
 			got[memo] = answer{name, ok}
 		}
 	})
 	resp := testPlanDH(t, api.Snapshot{}, testInactiveCase(t, lists, journal)...)
 
-	if want := map[string]bool{foldDesktop("Inactive case Shown"): true, foldDesktop("Inactive case Other"): true}; !maps.Equal(shown, want) {
+	if want := map[string]bool{"Inactive case Shown": true, "Inactive case Other": true}; !maps.Equal(shown, want) {
 		t.Errorf("shown items %v, want %v", shown, want)
 	}
 	want := map[string]answer{
@@ -1278,4 +1293,64 @@ func TestInactiveItem_NameBeforeDescription(t *testing.T) {
 	}
 	stock := testKind(t, resp, api.KindInventoryHistory)
 	testStatus(t, stock, testInactiveRowOther, api.StatusError, fmt.Sprintf(msgStockSumsF, "102.00", "50.00"))
+}
+
+// An item is shown when a Detail row was matched to it, not when a Detail
+// label is its last level: of two items Inactive case Twin under different
+// parents, the Detail shows only the one under Parent A, so the Journal line
+// of the one under Parent B stays on the inventory asset account.
+func TestInactiveItem_SameLeafUnderOtherParent(t *testing.T) {
+	item := func(name, quantity, value, hidden string) string {
+		return strings.Join([]string{"INVITEM", name, "9", "INVENTORY", "", "", "Inactive case Sales", "Inventory Asset", "", quantity, value, "12.00", "10.00", hidden}, "\t")
+	}
+	lists := string(fileBytes(t, testDesktopCasesDir, testInactiveLists)) + strings.Join([]string{
+		item("Inactive case Parent A", "0", "0.00", "N"),
+		item("Inactive case Parent A:Inactive case Twin", "2", "20.00", "N"),
+		item("Inactive case Parent B", "0", "0.00", "N"),
+		item("Inactive case Parent B:Inactive case Twin", "0", "0.00", "Y"),
+	}, "\n") + "\n"
+	journal := strings.Replace(string(fileBytes(t, testDesktopCasesDir, testInactiveJournal)), `"TOTAL",,,,,,,196.00,196.00`, strings.Join([]string{
+		`"304","Inventory Adjust","11/03/2026",,,"Inactive case Parent A:Inactive case Twin Inventory Adjustment","1300 · Inventory Asset",20.00,""`,
+		`,,,,,"Inactive case Parent B:Inactive case Twin Opening balance","1300 · Inventory Asset",36.00,""`,
+		`,,,,,"Inactive case count","3000 · Opening Balance Equity","",56.00`,
+		`,,,,,,,56.00,56.00`,
+		`"TOTAL",,,,,,,252.00,252.00`,
+	}, "\n"), 1)
+	detail := strings.Replace(string(fileBytes(t, testDesktopCasesDir, testInactiveDetail)), `"Total Inventory",,,,,,,8.00,"ea",,80.00
+"TOTAL",,,,,,,8.00,"ea",,80.00`, strings.Join([]string{
+		`"Inactive case Parent A",,,,,,,"",,,""`,
+		`"Inactive case Twin",,,,,,,"",,,""`,
+		`,"Inventory Adjust","11/03/2026",,,2,"",2,"ea",10.00,20.00`,
+		`"Total Inactive case Twin",,,,,,,2.00,"ea",,20.00`,
+		`"Total Inactive case Parent A",,,,,,,2.00,"ea",,20.00`,
+		`"Total Inventory",,,,,,,10.00,"ea",,100.00`,
+		`"TOTAL",,,,,,,10.00,"ea",,100.00`,
+	}, "\n"), 1)
+	summary := strings.Replace(string(fileBytes(t, testDesktopCasesDir, testInactiveSummary)), `"Total Inventory",8,"ea",,80.00,100.0%,,96.00,100.0%
+"TOTAL",8,"ea",,80.00,100.0%,,96.00,100.0%`, strings.Join([]string{
+		`"Inactive case Parent A",,,,,,,,`,
+		`"Inactive case Twin",2,"ea",10.00,20.00,20.0%,12.00,24.00,20.0%`,
+		`"Total Inactive case Parent A",2,"ea",,20.00,20.0%,,24.00,20.0%`,
+		`"Total Inventory",10,"ea",,100.00,100.0%,,120.00,100.0%`,
+		`"TOTAL",10,"ea",,100.00,100.0%,,120.00,100.0%`,
+	}, "\n"), 1)
+
+	resp := testPlanDH(t, api.Snapshot{}, testInactiveCaseFiles(t, lists, journal, detail, summary)...)
+	stock := testKind(t, resp, api.KindInventoryHistory)
+	for _, row := range []int{testInactiveRowOther, testInactiveRowShown, testInactiveRowShownBill, testInactiveRowTwin} {
+		testStatus(t, stock, row, api.StatusReady, "")
+	}
+	asset := testWriteID(t, resp, api.KindAccounts, testInactiveLineAsset)
+	clearing := testClearingID(t, resp, api.ClearingInventoryName)
+	e := testEntryOf(t, testEntriesByTail(t, resp), "304", 2)
+	if got, want := testLinesOn(t, e, asset), []int64{3600}; !slices.Equal(got, want) {
+		t.Errorf("entry 304: %v on the inventory asset account, want %v", got, want)
+	}
+	if got, want := testLinesOn(t, e, clearing), []int64{2000}; !slices.Equal(got, want) {
+		t.Errorf("entry 304: %v on the clearing account, want %v", got, want)
+	}
+	note := fmt.Sprintf(noteInactiveItemF, "Inactive case Parent B:Inactive case Twin", "36.00")
+	if !slices.Contains(resp.Notes, note) {
+		t.Errorf("notes %q, want %q", resp.Notes, note)
+	}
 }

@@ -179,6 +179,9 @@ type run struct {
 	// listItems is the Inventory items of a Desktop lists file, read once by
 	// inventoryListItems; nil until then.
 	listItems []listItem
+	// listItemIDs is the product id of each item of a Desktop lists file that
+	// is Ready or in Books (addListItem), by listItemKey of its full name.
+	listItemIDs map[string]string
 	// blocked is the folded full names and leaf names of the Error rows of
 	// the accounts file: a cell that names one names that row, not another
 	// account with the same leaf.

@@ -641,7 +641,7 @@ func matchHistoryStock(r *run) *historyStock {
 	byKey := historyByKey(r)
 	var shown map[string]bool
 	if r.source == api.SourceDesktop {
-		shown = h.shownItems(r)
+		shown = h.shownItems()
 	}
 	for _, k := range h.keys {
 		if !k.outside {
@@ -652,38 +652,15 @@ func matchHistoryStock(r *run) *historyStock {
 	return h
 }
 
-// shownItems is the Inventory items of the lists file that the Inventory
-// Valuation Detail shows, by foldName of their names: those whose last level,
-// alone or with a description, is the text of a row (spec 5.1).
-func (h *historyStock) shownItems(r *run) map[string]bool {
-	labels := map[string]bool{}
-	for _, st := range h.rows {
-		if st.label != "" {
-			labels[r.foldName(st.label)] = true
-		}
-	}
+// shownItems is the products that the rows of the Inventory Valuation Detail
+// were matched to (readStockRow), by id: an item's last level alone does not
+// tell two items under different parents apart. A row that was matched to no
+// product is an Error, and so is its key (matchStockKey).
+func (h *historyStock) shownItems() map[string]bool {
 	shown := map[string]bool{}
-	if r.lists == nil {
-		return shown
-	}
-	items := r.lists.Lists[iifItems]
-	if items == nil {
-		return shown
-	}
-	for _, row := range items.Rows {
-		name := items.cell(row, "NAME")
-		levels := strings.Split(name, ":")
-		leaf := strings.TrimSpace(levels[len(levels)-1])
-		texts := []string{leaf}
-		for _, column := range itemDescriptions {
-			if desc := items.cell(row, column); desc != "" {
-				texts = append(texts, leaf+" ("+desc+")")
-			}
-		}
-		for _, text := range texts {
-			if labels[r.foldName(text)] {
-				shown[r.foldName(name)] = true
-			}
+	for _, st := range h.rows {
+		if st.item != "" && !strings.HasPrefix(st.item, "\x00") {
+			shown[st.item] = true
 		}
 	}
 	return shown
@@ -694,8 +671,8 @@ func (h *historyStock) shownItems(r *run) map[string]bool {
 var journalItemTails = []string{" Inventory Adjustment", " Opening balance"}
 
 // journalItemOf answers the name of the Inventory item of the lists file that
-// a Journal line's memo names, when shown (the items that the Inventory
-// Valuation Detail shows, by foldName) does not hold it (spec 7.8). Less a
+// a Journal line's memo names, when shown (the products that the Inventory
+// Valuation Detail shows, by id) does not hold it (spec 7.8). Less a
 // last journalItemTails text, the memo is an item's name (its full name or its
 // last level), else its purchase description, else its description. The first
 // of these steps that finds an item decides: one item is the answer, two or
@@ -715,7 +692,7 @@ func (r *run) journalItemOf(memo string, shown map[string]bool) (string, bool) {
 	for step := range journalItemSteps {
 		var found []string
 		for _, item := range items {
-			if !shown[item.key] && slices.Contains(item.texts[step], key) {
+			if !shown[item.id] && slices.Contains(item.texts[step], key) {
 				found = append(found, item.name)
 			}
 		}
@@ -738,12 +715,12 @@ const (
 	journalItemSteps
 )
 
-// listItem is an Inventory item of the lists file: its name, the name by
-// foldName, and the texts by foldName that a memo names it by at each step of
-// journalItemOf.
+// listItem is an Inventory item of the lists file: its name, the id of its
+// product ("" when the products row has none, r.listItemIDs), and the texts by
+// foldName that a memo names it by at each step of journalItemOf.
 type listItem struct {
-	name, key string
-	texts     [journalItemSteps][]string
+	name, id string
+	texts    [journalItemSteps][]string
 }
 
 // inventoryListItems is the Inventory items of the lists file, read once.
@@ -762,8 +739,8 @@ func (r *run) inventoryListItems() []listItem {
 		}
 		name := items.cell(row, "NAME")
 		levels := strings.Split(name, ":")
-		item := listItem{name: name, key: r.foldName(name)}
-		item.texts[journalItemByName] = []string{item.key, r.foldName(levels[len(levels)-1])}
+		item := listItem{name: name, id: r.listItemIDs[listItemKey(r, name)]}
+		item.texts[journalItemByName] = []string{r.foldName(name), r.foldName(levels[len(levels)-1])}
 		item.texts[journalItemByPurchaseDesc] = []string{r.foldName(items.cell(row, "PURCHASEDESC"))}
 		item.texts[journalItemByDesc] = []string{r.foldName(items.cell(row, "DESC"))}
 		r.listItems = append(r.listItems, item)
@@ -779,12 +756,10 @@ func (r *run) inventoryListItems() []listItem {
 // account.
 func matchStockKey(r *run, k *stockKey, shown map[string]bool) {
 	var unshown []unshownLine
-	isUnshown := func(line historyEntryLine) (string, bool) {
-		if shown == nil {
-			return "", false
-		}
-		return r.journalItemOf(line.Description, shown)
-	}
+	// taken is the indexes of each entry's lines that stay on their account.
+	// Out is still a copy of Lines here (matchHistoryStock runs before
+	// matchHistoryOpen), so an index of Lines is the same line of Out.
+	taken := map[*historyEntry]map[int]bool{}
 	var cost, asset int64
 	open := 0
 	for _, st := range k.rows {
@@ -800,13 +775,19 @@ func matchStockKey(r *run, k *stockKey, shown map[string]bool) {
 		if e.status == api.StatusError {
 			return
 		}
-		for _, line := range e.Lines {
+		for i, line := range e.Lines {
 			if line.account.detail != detailInventoryAsset {
 				continue
 			}
-			if item, ok := isUnshown(line); ok {
-				unshown = append(unshown, unshownLine{item: item, cents: line.Debit - line.Credit})
-				continue
+			if shown != nil {
+				if item, ok := r.journalItemOf(line.Description, shown); ok {
+					unshown = append(unshown, unshownLine{item: item, cents: line.Debit - line.Credit})
+					if taken[e] == nil {
+						taken[e] = map[int]bool{}
+					}
+					taken[e][i] = true
+					continue
+				}
 			}
 			asset += line.Debit - line.Credit
 		}
@@ -838,7 +819,7 @@ func matchStockKey(r *run, k *stockKey, shown map[string]bool) {
 			if e.Out[i].account.detail != detailInventoryAsset {
 				continue
 			}
-			if _, ok := isUnshown(e.Out[i]); !ok {
+			if !taken[e][i] {
 				e.Out[i].account = clearing
 				e.stock = true
 			}
