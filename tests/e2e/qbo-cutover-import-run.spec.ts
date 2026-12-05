@@ -291,6 +291,10 @@ async function entryCount(page: Page, filter: string): Promise<number> {
 const LIVE_OPENING_ENTRIES = 'origin = "opening_balance" && status != "void"'
 // historyMemoStarter (server/qbo/plan_history.go): every entry of a history import.
 const LIVE_IMPORT_ENTRIES = 'memo ~ "QuickBooks%" && status != "void"'
+// The one posted income and expenses entry of the full history (memoIncomeF, day before
+// the history start 2026-11-01).
+const HISTORY_INCOME_ENTRY =
+    'memo = "QuickBooks import: income and expenses through 2026-10-31" && status = "posted"'
 
 test.describe('qbo-full-history: run', () => {
     test('imports a full history, and a second run imports nothing', async ({ page }) => {
@@ -325,8 +329,11 @@ test.describe('qbo-full-history: run', () => {
             expect(await importedCount(page, kind), kind).toBe(1)
         }
         expect(await importedCount(page, 'accounts')).toBe(7)
-        // Case b: the income and expenses before the history start, one entry.
-        expect(await importedCount(page, 'income-expenses')).toBe(1)
+        // Case b: the income and expenses before the history start, one entry. The run line
+        // counts the trial balance rows the entry holds (the group's Done is its Ready
+        // rows, plan_balances.go postGroup), not the entries.
+        expect(await importedCount(page, 'income-expenses')).toBe(HISTORY_INCOME_ROWS.length)
+        expect(await entryCount(page, HISTORY_INCOME_ENTRY)).toBe(1)
 
         // "Import more files" starts again with the choice off and both columns shown.
         await page.getByTestId('qbo-import-more').click()
