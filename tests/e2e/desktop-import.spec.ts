@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import {
     chooseFiles,
     chooseSource,
+    continueToReview,
     expectCurrentStep,
     expectFilesRead,
     expectNoSidewaysScroll,
@@ -260,6 +261,11 @@ function historyFile(page: Page, index: number) {
     return page.getByTestId(`qbo-history-file-${index}`)
 }
 
+// The Review rows of one file of a kind with more than one file.
+function rowsOfFile(page: Page, name: string) {
+    return page.locator(`[data-testid^="qbo-review-row-${name}-"]`)
+}
+
 test.describe('desktop-import: the Journal files', () => {
     test('two Journal files show in the History block with their dates and row counts', async ({
         page,
@@ -320,6 +326,28 @@ test.describe('desktop-import: the Journal files', () => {
         await expect(page.getByTestId('qbo-desktop-journal-note')).toHaveCount(0)
     })
 
+    test('each history row names its file', async ({ page }) => {
+        await desktopWithHistory(page)
+        await addJournalHalves(page)
+        await fillHistoryStart(page, JOURNAL_PART_1.first)
+        await page.getByTestId('qbo-starting-date').fill(JOURNAL_PART_2.last)
+        await continueToReview(page)
+        await page.getByTestId('qbo-review-tab-history').click()
+
+        // Statuses are not asserted: with no lists file the transactions are Errors.
+        for (const name of [JOURNAL_PART_1.name, JOURNAL_PART_2.name]) {
+            const rows = rowsOfFile(page, name)
+            await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(1)
+            await expect(rows.first()).toContainText(name)
+        }
+
+        await page.setViewportSize({ width: 390, height: 844 })
+        await expect(page.getByTestId('qbo-review-cards')).toBeVisible()
+        await expect(rowsOfFile(page, JOURNAL_PART_1.name).first()).toContainText(
+            /Row \d+ of case-journal-part-1\.csv/
+        )
+    })
+
     test('on a phone the Desktop Journal note shows', async ({ page }) => {
         await openImport(page)
         await page.setViewportSize({ width: 390, height: 844 })
@@ -331,6 +359,82 @@ test.describe('desktop-import: the Journal files', () => {
         await note.scrollIntoViewIfNeeded()
         await expect(note).toBeInViewport({ ratio: 1 })
         await expect(note.getByText(DESKTOP_JOURNAL_NOTE, { exact: true })).toBeVisible()
+        await expectNoSidewaysScroll(page)
+    })
+})
+
+// testdrive-journal.csv runs from 2026-06-25 to 2026-12-03 (part 1b Task 8d), so a
+// history start of 2026-01-01 leaves one time with no transactions before it. No test
+// stores the rows of case-stop-accounts.csv, so they are Ready and Import has records.
+const GAP_FILES = ['case-stop-accounts.csv', 'testdrive-journal.csv']
+const GAP_TEXT =
+    'No transactions from 2026-01-01 to 2026-06-24. If a Journal file is missing, add it. If the company had no transactions then, confirm.'
+const GAPS_HINT = 'Confirm the times with no transactions, or add the missing Journal file.'
+
+async function addGapFiles(page: Page): Promise<void> {
+    const toggle = page.getByTestId('qbo-include-history')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await chooseFiles(page, GAP_FILES)
+    await expectFilesRead(page, GAP_FILES)
+    await page.getByTestId('qbo-starting-date').fill('2026-12-02')
+    await fillHistoryStart(page, '2026-01-01')
+}
+
+function footerText(page: Page, text: string) {
+    return page.getByTestId('qbo-import-screen').getByText(text, { exact: true })
+}
+
+// Import is held while the box is clear, and a press on the switch frees it.
+async function expectGapGate(page: Page): Promise<void> {
+    const confirm = page.getByTestId('qbo-journal-gaps-confirm')
+    const importButton = page.getByTestId('qbo-import-run')
+    await expect(confirm).not.toBeChecked()
+    await expect(importButton).toBeDisabled()
+    await expect(footerText(page, GAPS_HINT)).toBeVisible()
+    await confirm.click()
+    await expect(confirm).toBeChecked()
+    await expect(importButton).toBeEnabled()
+}
+
+test.describe('desktop-import: the Journal warnings', () => {
+    test('a Journal warning holds Import until the box is checked', async ({ page }) => {
+        await openImport(page)
+        await addGapFiles(page)
+        await continueToReview(page)
+        await expect(page.getByTestId('qbo-journal-gap-0')).toHaveText(GAP_TEXT)
+        await expect(page.getByTestId('qbo-journal-gap-1')).toHaveCount(0)
+        await expectGapGate(page)
+
+        // A new plan clears the box.
+        await page.getByTestId('qbo-import-back').click()
+        await expectCurrentStep(page, 'Map columns')
+        await page.getByTestId('qbo-import-continue').click()
+        await expectCurrentStep(page, 'Review')
+        await expect(page.getByTestId('qbo-journal-gaps-confirm')).not.toBeChecked()
+        await expect(page.getByTestId('qbo-import-run')).toBeDisabled()
+    })
+
+    test('on a phone the Journal warning and its box fit', async ({ page }) => {
+        await openImport(page)
+        await addGapFiles(page)
+        await page.setViewportSize({ width: 390, height: 844 })
+        // On a phone the step row says "Map", not "Map columns".
+        await page.getByTestId('qbo-import-continue').click()
+        await expectCurrentStep(page, 'Map')
+        await page.getByTestId('qbo-import-continue').click()
+        await expectCurrentStep(page, 'Review')
+
+        const gap = page.getByTestId('qbo-journal-gap-0')
+        await gap.scrollIntoViewIfNeeded()
+        await expect(gap).toBeVisible()
+        await expect(gap).toHaveText(GAP_TEXT)
+        const confirm = page.getByTestId('qbo-journal-gaps-confirm')
+        await confirm.scrollIntoViewIfNeeded()
+        await expect(confirm).toBeVisible()
+        const confirmRow = page.getByTestId('qbo-journal-gaps-confirm-row')
+        await expect.poll(() => heightOf(confirmRow)).toBeGreaterThanOrEqual(44)
+        await expectGapGate(page)
         await expectNoSidewaysScroll(page)
     })
 })

@@ -6,11 +6,13 @@ import { Button, ButtonText } from '@tinycld/core/ui/button'
 import { ShortcutButton } from '@tinycld/core/ui/shortcut-button'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
+import { useGapsConfirm } from '../hooks/useGapsConfirm'
 import type { ImportPlan } from '../hooks/useImportPlan'
 import { useImportRun } from '../hooks/useImportRun'
 import { useImportStore } from '../stores/import-store'
 import { CONTINUE_SHORTCUT } from './FilesStep'
 import { FrameFooter, FrameMessage } from './ImportFrame'
+import { JournalGaps } from './JournalGaps'
 import { ReviewCards } from './ReviewCards'
 import { IncomeSwitch, ReviewNotes } from './ReviewNotes'
 import { BOX_SIDES, ReviewTable, TableHead } from './ReviewTable'
@@ -96,6 +98,9 @@ function ReviewReady({
     scopeOwner,
 }: ReadyProps) {
     const { start } = useImportRun()
+    const gaps = plan.journal_gaps ?? []
+    const hasGaps = gaps.length > 0
+    const { control, isConfirmed, hint: gapsHint, confirmAnd } = useGapsConfirm(gaps)
     const isTable = useWindowWidth() >= TABLE_MIN_WIDTH
     // A new plan can lack the kind of the tab chosen before; the first tab is then shown.
     const selected = plan.kinds.find(kind => kind.kind === selectedKind) ?? plan.kinds[0]
@@ -103,8 +108,9 @@ function ReviewReady({
         ? selected.rows.filter(row => filter === 'all' || row.status === filter)
         : []
     const ready = plan.ready_total
-    const hint = ready === 0 ? NOTHING_TO_IMPORT : undefined
-    const onImport = () => void start()
+    const hint = ready === 0 ? NOTHING_TO_IMPORT : gapsHint
+    const canImport = ready > 0 && isConfirmed
+    const onImport = confirmAnd(() => void start())
     const header = selected ? (
         <ListHeader
             plan={plan}
@@ -126,6 +132,7 @@ function ReviewReady({
     return (
         <View className="flex-1 gap-4">
             {list}
+            <JournalGaps gaps={gaps} control={control} isVisible={hasGaps} />
             <FrameFooter hint={hint}>
                 <BackButton />
                 <ShortcutButton
@@ -135,7 +142,7 @@ function ReviewReady({
                     scopeOwner={scopeOwner}
                     serverAction
                     className="min-h-11"
-                    isDisabled={ready === 0}
+                    isDisabled={!canImport}
                     onPress={onImport}
                 />
             </FrameFooter>

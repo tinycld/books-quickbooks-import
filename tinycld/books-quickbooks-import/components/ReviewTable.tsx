@@ -6,6 +6,7 @@ import {
 } from '@tinycld/app-generated/books-quickbooks-import-api'
 import type { ReactElement } from 'react'
 import { FlatList, type ListRenderItem, Text, View } from 'react-native'
+import { rowKey, rowTestID } from '../lib/review-rows'
 
 // Keyed by the status text of a plan row.
 const STATUS_WORD: Record<string, string> = {
@@ -42,10 +43,6 @@ export function rowName(row: PlanRow): string {
 
 export function nameTone(row: PlanRow): string {
     return row.name === '' ? 'text-muted-foreground' : 'text-foreground'
-}
-
-export function rowKey(row: PlanRow): string {
-    return String(row.row)
 }
 
 // The sides of the bordered box that holds the tabs, the chips and the rows; the box
@@ -89,18 +86,31 @@ export function TableHead() {
     )
 }
 
+// The file of a row whose kind has more than one file, under its name.
+function RowFile({ file }: { file: string | undefined }) {
+    if (!file) return null
+    return (
+        <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+            {file}
+        </Text>
+    )
+}
+
 function TableRow({ row }: { row: PlanRow }) {
     return (
         <View
-            testID={`qbo-review-row-${row.row}`}
+            testID={rowTestID(row)}
             className={`flex-row items-start border-t px-4 py-2.5 ${BOX_SIDES}`}
         >
             <Text className="pr-3 text-sm text-muted-foreground" style={ROW_COL}>
                 {row.row}
             </Text>
-            <Text className={`pr-3 text-sm ${nameTone(row)}`} style={NAME_COL} numberOfLines={2}>
-                {rowName(row)}
-            </Text>
+            <View className="pr-3" style={NAME_COL}>
+                <Text className={`text-sm ${nameTone(row)}`} numberOfLines={2}>
+                    {rowName(row)}
+                </Text>
+                <RowFile file={row.file} />
+            </View>
             <Text
                 className="pr-3 text-sm text-muted-foreground"
                 style={DETAIL_COL}

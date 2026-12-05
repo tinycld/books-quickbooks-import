@@ -1,11 +1,11 @@
 import type { PlanRow } from '@tinycld/app-generated/books-quickbooks-import-api'
 import { FlatList, type ListRenderItem, Text, View } from 'react-native'
+import { rowKey, rowPlace, rowTestID } from '../lib/review-rows'
 import {
     BOX_SIDES,
     BoxEnd,
     nameTone,
     type ReviewListProps,
-    rowKey,
     rowName,
     STATUS_TEXT,
     StatusBadge,
@@ -15,12 +15,10 @@ function ReviewCard({ row }: { row: PlanRow }) {
     const hasReason = row.reason !== ''
     const second = hasReason ? row.reason : row.detail
     const tone = hasReason ? STATUS_TEXT[row.status] : 'text-muted-foreground'
-    const text = second === '' ? `Row ${row.row}` : `Row ${row.row} · ${second}`
+    const place = rowPlace(row)
+    const text = second === '' ? place : `${place} · ${second}`
     return (
-        <View
-            testID={`qbo-review-row-${row.row}`}
-            className={`gap-1 border-t px-4 py-2.5 ${BOX_SIDES}`}
-        >
+        <View testID={rowTestID(row)} className={`gap-1 border-t px-4 py-2.5 ${BOX_SIDES}`}>
             <Text className={`text-sm font-medium ${nameTone(row)}`} numberOfLines={1}>
                 {rowName(row)}
             </Text>
