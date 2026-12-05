@@ -61,6 +61,11 @@ function mimeTypeOf(name: string): string {
 // Signs in, opens Books, and opens the import from the Books sidebar link.
 export async function openImport(page: Page): Promise<void> {
     await login(page)
+    await openImportScreen(page)
+}
+
+// Opens Books and the import from the Books sidebar link, when the user is signed in.
+export async function openImportScreen(page: Page): Promise<void> {
     await navigateToPackage(page, 'books')
     const link = page.getByTestId('qbo-import-link').filter({ visible: true })
     await link.waitFor({ state: 'visible' })

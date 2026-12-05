@@ -10,6 +10,7 @@ import {
     fixturePath,
     openBooksReport,
     openImport,
+    openImportScreen,
     pickReportParty,
     reportCsvRecords,
     toReview,
@@ -27,7 +28,8 @@ import {
 // in the Books reports, so they stay right after it. Then "a second import while the
 // opening lines differ ..." stores case-guard-*.csv (every name starts with "QBO guard")
 // with the history's own opening balance entry, and voids that entry through the Books
-// screens at its end. The guard test's run 1 needs an Opening Balance Equity account at
+// screens at its end (a guard test that stops before its end leaves the entry, and the
+// cutover test voids it before it starts). The guard test's run 1 needs an Opening Balance Equity account at
 // plan time (plan_balances.go:183-191). The e2e seed's opening stock creates it (a
 // seeded item with an opening quantity posts an opening adjustment, and Books makes
 // the account then), so no test order gives it. Then "imports the
@@ -517,13 +519,26 @@ async function expectOnlyTheBooksDocument(
     expect(historyItems, `${title}: history items`).toHaveLength(0)
 }
 
+// This test needs no opening balance entry in Books. The guard test voids its own entry at
+// its end, but a guard test that fails before that step leaves the entry, and its run can
+// write the entry after the test has failed (the run goes on until the page closes). So
+// an entry that is in Books is voided here, through the Books screens.
+async function voidLeftOpeningEntry(page: Page): Promise<void> {
+    if ((await entryCount(page, LIVE_OPENING_ENTRIES)) === 0) return
+    await voidOpeningBalanceEntry(page)
+    expect(await entryCount(page, LIVE_OPENING_ENTRIES)).toBe(0)
+}
+
 test.describe('qbo-cutover-import: run', () => {
     test('imports the QuickBooks files, and a second run imports nothing', async ({ page }) => {
         const incomeName = trialBalanceRow(type => type === 'Income')
         const assetName = trialBalanceRow(type => ASSET_LIABILITY_EQUITY.has(type))
 
+        await login(page)
+        await voidLeftOpeningEntry(page)
+
         // The date comes from the trial balance.
-        await openImport(page)
+        await openImportScreen(page)
         await chooseFiles(page, REAL_FILES)
         // The two .xls lists are read into their kinds, not refused.
         await expect(page.getByTestId('qbo-kind-customers')).toContainText(
