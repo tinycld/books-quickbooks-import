@@ -46,9 +46,10 @@ const (
 )
 
 // historyStartOf is the history start of a request: "" with Include history
-// off, else the day of the field. An error refuses the request.
+// off, else the day of the field. An error refuses the request, also a
+// history request with no history start.
 func historyStartOf(req api.PlanRequest) (string, error) {
-	if !req.History || req.HistoryStart == "" {
+	if !req.History {
 		return "", nil
 	}
 	start, ok := ParseDay(req.HistoryStart, api.FormatISO)
@@ -61,18 +62,9 @@ func historyStartOf(req api.PlanRequest) (string, error) {
 	return start, nil
 }
 
-// setPeriod gives the run its history start and opening day. Until part 5
-// Task 27b the app sends no history start: a history request with none
-// starts on the first day of the Journal (the earliest transaction), so the
-// whole Journal through the Starting date is the period, as before. Task 27b
-// removes this branch and refuses "".
+// setPeriod gives the run its history start and opening day; start is ""
+// only with Include history off (historyStartOf).
 func (r *run) setPeriod(start string) {
-	if !r.req.History {
-		return
-	}
-	if start == "" && len(r.journals) > 0 {
-		start = r.journals[0].first
-	}
 	if start == "" {
 		return
 	}

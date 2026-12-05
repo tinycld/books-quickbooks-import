@@ -96,6 +96,13 @@ export async function dropFiles(page: Page, names: string[]): Promise<void> {
     await dataTransfer.dispose()
 }
 
+// Types the History start, which shows under the "Include history" switch while it is on.
+export async function fillHistoryStart(page: Page, day: string): Promise<void> {
+    const field = page.getByTestId('qbo-history-start')
+    await field.fill(day)
+    await expect(field).toHaveValue(day)
+}
+
 // The import screen's address (orgHref('books-quickbooks-import')).
 export const IMPORT_PATH = '/a/books-quickbooks-import'
 

@@ -4,6 +4,7 @@ import {
     continueToReview,
     expectFilesRead,
     expectNoSidewaysScroll,
+    fillHistoryStart,
     openImport,
 } from './qbo-helpers'
 
@@ -196,6 +197,7 @@ test.describe('qbo-full-history: the choice', () => {
         await chooseFiles(page, ['testdrive-accounts.csv'])
         await expectFilesRead(page, ['testdrive-accounts.csv'])
         await page.getByTestId('qbo-starting-date').fill('2026-12-02')
+        await fillHistoryStart(page, '2026-11-01')
         await continueToReview(page)
 
         await expect(page.getByTestId('qbo-review-notes')).toContainText(
@@ -221,6 +223,7 @@ test.describe('qbo-full-history: the choice', () => {
         // Skipped with one reason, whatever Books holds. The date is deliberately early, not
         // the file's as-of day: the aging rows then become row Errors, which this test does not assert.
         await page.getByTestId('qbo-starting-date').fill('2001-01-01')
+        await fillHistoryStart(page, '2001-01-01')
         await continueToReview(page)
         const historyTab = page.getByTestId('qbo-review-tab-history')
         await expect(historyTab).toBeVisible()

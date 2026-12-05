@@ -101,8 +101,16 @@ function KindBlocks({ columns }: { columns: number }) {
 
 export function FilesStep({ scopeOwner }: { scopeOwner: ScopeOwner }) {
     const { isPhone, isStacked } = useImportLayout()
-    const { control, setDate, setIncludeHistory, setSource, onContinue, canContinue, hint } =
-        useFilesForm()
+    const {
+        control,
+        setDate,
+        setIncludeHistory,
+        setHistoryStart,
+        setSource,
+        onContinue,
+        canContinue,
+        hint,
+    } = useFilesForm()
     const columns = isPhone ? 1 : 2
     return (
         <View className="gap-4">
@@ -111,6 +119,7 @@ export function FilesStep({ scopeOwner }: { scopeOwner: ScopeOwner }) {
             <HistoryChoice
                 control={control}
                 onStoreChange={setIncludeHistory}
+                onHistoryStartChange={setHistoryStart}
                 isStacked={isStacked}
             />
             <UploadArea />

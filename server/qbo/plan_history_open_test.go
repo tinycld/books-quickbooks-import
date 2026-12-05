@@ -686,7 +686,7 @@ func TestOpenKinds_PartyIsRequired(t *testing.T) {
 		{testUnpaidBills(t, "November 29, 2026"), "A/P Aging Detail: Vendor needs a column."},
 	} {
 		c.file.Mapping["party"] = -1
-		req := api.PlanRequest{Date: testCaseDate, History: true, Files: []api.PlanFile{
+		req := api.PlanRequest{Date: testCaseDate, History: true, HistoryStart: "2026-11-01", Files: []api.PlanFile{
 			{Kind: c.file.Kind, Part: c.file.Name, Mapping: c.file.Mapping, DateFormat: c.file.DateFormat},
 		}}
 		if _, err := (Planner{NewID: testCounter()}).Plan(req, []File{c.file}); err == nil || err.Error() != c.want {

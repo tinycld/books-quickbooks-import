@@ -30,6 +30,7 @@ func TestPlan_HistoryStartRefusals(t *testing.T) {
 		start, date, error string
 	}{
 		{"not a day", true, "2026-13-01", "2026-11-30", `The history start is not a day: "2026-13-01".`},
+		{"no history start", true, "", "2026-11-30", `The history start is not a day: "".`},
 		{"after the starting date", true, "2026-12-01", "2026-11-30", "The history start 2026-12-01 is after the starting date 2026-11-30."},
 		{"on the starting date", true, "2026-11-30", "2026-11-30", ""},
 		{"history off", false, "nonsense", "2026-11-30", ""},
@@ -46,44 +47,19 @@ func TestPlan_HistoryStartRefusals(t *testing.T) {
 	}
 }
 
-// Until Task 27b the app sends no history start: a history plan of "" starts
-// on the first day of the Journal. Task 27b turns this test into the refusal
-// of "".
+// A history request with no history start is refused, with a Journal file
+// and without one: the planner never takes the period from the Journal.
 func TestPlan_HistoryStartOldPath(t *testing.T) {
-	var r *run
-	testProbe(t, func(got *run) { r = got })
-	journal := testJournal(t, testBlocks(
-		testCheckBlock("1", "03/05/2026", "100", "10.00"), // row 7
-		testCheckBlock("2", "06/01/2026", "101", "20.00"), // row 11
-	)...)
-	resp := testPlanHistoryFrom(t, "", "2026-11-30", testBalanceSnapshot(), journal)
-	k := testKind(t, resp, api.KindHistory)
-	testStatus(t, k, 7, api.StatusReady, "")
-	testStatus(t, k, 11, api.StatusReady, "")
-	if r.historyStart != "2026-03-05" || r.openingDay != "2026-03-04" {
-		t.Errorf("history start %q, opening day %q; want 2026-03-05, 2026-03-04", r.historyStart, r.openingDay)
-	}
-	for _, gap := range resp.JournalGaps {
-		if gap.From < "2026-03-05" {
-			t.Errorf("a gap before the first transaction: %+v", gap)
-		}
-	}
-
-	// Two files, the later one first: the start is the first day of the
-	// earlier file.
-	later := testJournalNamed(t, "later.csv", testCheckBlock("2", "06/01/2026", "101", "20.00")...)
-	earlier := testJournalNamed(t, "earlier.csv", testCheckBlock("1", "03/05/2026", "100", "10.00")...)
-	testPlanHistoryFrom(t, "", "2026-11-30", testBalanceSnapshot(), later, earlier)
-	if r.historyStart != "2026-03-05" {
-		t.Errorf("history start of two files %q, want 2026-03-05", r.historyStart)
-	}
-
-	// No Journal file: no period, and the rows are msgNoJournal as before.
+	want := `The history start is not a day: "".`
+	journal := testJournal(t, testCheckBlock("1", "03/05/2026", "100", "10.00")...)
 	stock := testStockFile(t, [9]string{"QBO case Widget", "02/01/2026", "Check", "10", "", "1", "10.00", "", ""})
-	resp = testPlanHistoryFrom(t, "", "2026-11-30", testStockSnapshot(), stock)
-	testStatus(t, testKind(t, resp, api.KindInventoryHistory), 6, api.StatusError, msgNoJournal)
-	if r.historyStart != "" || r.openingDay != "" {
-		t.Errorf("no Journal: history start %q, opening day %q; want none", r.historyStart, r.openingDay)
+	for name, f := range map[string]File{"journal": journal, "no journal": stock} {
+		req := api.PlanRequest{Date: "2026-11-30", Snapshot: testStockSnapshot(), History: true}
+		req.Files = []api.PlanFile{{Kind: f.Kind, Part: f.Name, Mapping: f.Mapping, DateFormat: f.DateFormat}}
+		_, err := Planner{NewID: testCounter()}.Plan(req, []File{f})
+		if err == nil || err.Error() != want {
+			t.Errorf("%s: error %v, want %q", name, err, want)
+		}
 	}
 }
 

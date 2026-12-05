@@ -50,8 +50,8 @@ export interface PlanInput {
     incomeAndExpenses: boolean
     // The "Include history" choice (spec 3).
     includeHistory: boolean
-    // The first day of the history, YYYY-MM-DD; '' until the Files step asks for it
-    // (the server then plans from the first day of the Journal).
+    // The first day of the history, YYYY-MM-DD, from the Files step; the server refuses a
+    // history plan without it, and reads it only with Include history on.
     historyStart: string
     snapshot: Snapshot
     // Aborts the request when the answer is no longer wanted.

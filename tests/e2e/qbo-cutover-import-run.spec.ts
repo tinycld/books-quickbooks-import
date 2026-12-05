@@ -6,6 +6,7 @@ import {
     continueToReview,
     csvCents,
     expectFilesRead,
+    fillHistoryStart,
     fixturePath,
     openBooksReport,
     openImport,
@@ -194,6 +195,8 @@ async function historyToReview(page: Page): Promise<void> {
         await expect(page.getByTestId(`qbo-kind-${kind}`)).not.toContainText('No file')
     }
     await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+    // The case Journal runs from 2026-11-02 through 2026-11-11 in the period.
+    await fillHistoryStart(page, '2026-11-01')
     await continueToReview(page)
 }
 
@@ -252,6 +255,8 @@ async function guardToReview(page: Page, names: string[]): Promise<void> {
     await expectFilesRead(page, names)
     await expect(page.getByTestId('qbo-kind-history')).not.toContainText('No file')
     await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+    // The guard Journals run from 2026-11-02 through 2026-11-10.
+    await fillHistoryStart(page, '2026-11-01')
     await continueToReview(page)
 }
 
