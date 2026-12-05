@@ -27,10 +27,10 @@ import {
 // in the Books reports, so they stay right after it. Then "a second import while the
 // opening lines differ ..." stores case-guard-*.csv (every name starts with "QBO guard")
 // with the history's own opening balance entry, and voids that entry through the Books
-// screens at its end. The guard test's run 1 needs an Opening Balance Equity account
-// (plan_balances.go:183-191), which neither the e2e seed nor the guard accounts file
-// has: it exists only because the full-history test's opening Inventory Adjust made
-// Books create it, so the guard test must run after that test. Then "imports the
+// screens at its end. The guard test's run 1 needs an Opening Balance Equity account at
+// plan time (plan_balances.go:183-191). The e2e seed's opening stock creates it (a
+// seeded item with an opening quantity posts an opening adjustment, and Books makes
+// the account then), so no test order gives it. Then "imports the
 // QuickBooks files, and a second run imports nothing" stores the real QuickBooks files
 // and a permanent opening balance entry. With an opening balance entry in Books every
 // history transaction is an Error, so the full history and the guard test must be
@@ -416,9 +416,8 @@ test.describe('qbo-full-history: run', () => {
         )
 
         // Run 1 writes the history's own opening balance entry and the two transactions.
-        // Books creates the Opening Balance Equity account for the opening entry only
-        // when an earlier test made it (the full-history test's opening Inventory
-        // Adjust); neither the e2e seed nor the guard accounts file has one.
+        // The opening entry needs the Opening Balance Equity account, which the e2e
+        // seed's opening stock already created; the guard accounts file has none.
         await openImport(page)
         await guardToReview(page, GUARD_FILES)
         await expect(page.getByTestId('qbo-review-tab-accounts')).toContainText(
