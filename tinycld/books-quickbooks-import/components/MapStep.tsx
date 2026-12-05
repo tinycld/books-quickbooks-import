@@ -11,15 +11,15 @@ import { KindMapCard } from './KindMapCard'
 // The columns of each file that has no problem, one card for each kind.
 export function MapStep({ scopeOwner }: { scopeOwner: ScopeOwner }) {
     const { isStacked } = useImportLayout()
-    const { control, errors, isSubmitted, files, openKinds, toggle, onContinue, onBack } =
+    const { control, errors, isSubmitted, files, openKeys, toggle, onContinue, onBack } =
         useMapForm()
     const cards = files.map(file => (
         <KindMapCard
-            key={file.kind}
+            key={file.key}
             file={file}
             control={control}
-            isOpen={openKinds.has(file.kind)}
-            onToggle={() => toggle(file.kind)}
+            isOpen={openKeys.has(file.key)}
+            onToggle={() => toggle(file.key)}
             isStacked={isStacked}
         />
     ))
