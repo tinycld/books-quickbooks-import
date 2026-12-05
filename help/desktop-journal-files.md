@@ -51,6 +51,20 @@ A warning is not an error: nothing is held back by the plan. When a Journal file
 
 From the command line, `cutover run` stops and prints each warning. When the company had no transactions in these times, run the same command again with `--confirm-journal-gaps`.
 
+## Transactions with no number
+
+To match each row of the A/R Aging Detail and the A/P Aging Detail to its transaction, give each invoice and bill a number (Num) in QuickBooks Desktop.
+
+Only the Journal names a transaction by its id (Trans #). The other reports name a transaction by its type, date, name and number. When two or more transactions of the Journal have the same type, date, name and number (often no number), the import uses the one whose amount equals the open balance of the A/R or A/P Aging Detail row. When it cannot tell which one, the row is an error, and the plan shows one of these texts:
+
+> `<n> transactions of the Journal are <type> <num> · <name> of <date> with the amount <open balance>, so the row cannot be matched to one. Give the transactions a number (Num) in QuickBooks, then export the Journal and the report again.`
+
+> `No transaction <type> <num> · <name> of <date> in the Journal has the Accounts receivable amount <open balance>.` (or the Accounts payable amount, for a bill)
+
+The second text is also shown for an invoice or a bill that is part paid, because its open balance is less than its amount. The transactions stay in the Journal entries of the import, and Books makes no invoice or bill for the row.
+
+To correct it, give the transactions a number (Num) in QuickBooks, then export the Journal and the report again, and add the new files.
+
 ## More about the import
 
 For the other files that a QuickBooks Desktop import takes, and the steps of the import, see [Import from QuickBooks](help://books-quickbooks-import:import-from-quickbooks).

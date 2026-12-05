@@ -70,6 +70,22 @@ const (
 	testDHRowEarly    = 11
 )
 
+// testDHKeyErrors are the Error rows of the case set, by their row of the
+// A/P Aging Detail: the two Bills B-9 of Vend B have no Num of their own, and
+// their open balances (part paid) are the A/P amount of neither transaction of
+// the key (spec 7.7).
+func testDHKeyErrors() map[int]string {
+	return map[int]string{
+		testDHRowBill1: fmt.Sprintf(msgOpenKeyNoneF, "Bill B-9 · Vend B", "2026-11-10", "Accounts payable", "60.00"),
+		testDHRowBill2: fmt.Sprintf(msgOpenKeyNoneF, "Bill B-9 · Vend B", "2026-11-10", "Accounts payable", "70.00"),
+	}
+}
+
+// testDHKeyError is true for a row of testDHKeyErrors with its Error.
+func testDHKeyError(kind string, row api.PlanRow) bool {
+	return kind == api.KindUnpaidBills && row.Status == api.StatusError && testDHKeyErrors()[row.Row] == row.Reason
+}
+
 // testDHCase is the four case files of a Desktop history.
 func testDHCase(t *testing.T) []File {
 	t.Helper()
@@ -144,11 +160,12 @@ func TestDesktopHistory_LineParty(t *testing.T) {
 	roof := testWriteID(t, resp, api.KindCustomers, testDHLineAcmeRoof)
 	bolt := testWriteID(t, resp, api.KindCustomers, testDHLineBolt)
 	entries := testEntriesByTail(t, resp)
-	// The case set has no Error row: Task 22 builds on it.
+	// The case set has no Error row but the two Bills B-9 (testDHKeyErrors):
+	// Task 22 builds on it.
 	for _, kind := range historyKinds {
 		for _, k := range resp.Kinds {
 			for _, row := range k.Rows {
-				if k.Kind == kind && row.Status == api.StatusError {
+				if k.Kind == kind && row.Status == api.StatusError && !testDHKeyError(kind, row) {
 					t.Errorf("%s row %d (%s): Error %q", kind, row.Row, row.Name, row.Reason)
 				}
 			}
@@ -291,17 +308,17 @@ func TestDesktopHistory_OpenItems(t *testing.T) {
 	if want := testWriteID(t, resp, api.KindVendors, testDHLineVendA); receipt["vendor"] != want || receipt["memo"] != "QuickBooks Item Receipt IR-7 [QB 207]" {
 		t.Errorf("bill of the Item Receipt: %v", receipt)
 	}
-	// No Amount column: the two Bills of one key take the Journal
-	// transactions of the key in order (spec 7.7).
-	vendB := testWriteID(t, resp, api.KindVendors, testDHLineVendB)
-	for _, c := range []struct {
-		row  int
-		memo string
-	}{{testDHRowBill1, "QuickBooks Bill B-9 [QB 208]"}, {testDHRowBill2, "QuickBooks Bill B-9 [QB 209]"}} {
-		testStatus(t, bills, c.row, api.StatusReady, "")
-		bill := testDocCreate(t, resp, api.KindUnpaidBills, "books_bills", c.row)
-		if bill["vendor"] != vendB || bill["memo"] != c.memo {
-			t.Errorf("bill of row %d: %v, want the memo %q", c.row, bill, c.memo)
+	// No Amount column: a Bill of a key with two Journal transactions takes
+	// the one whose A/P amount is its open balance. Neither fits a part-paid
+	// Bill B-9, so each row is an Error and both transactions stay Journal
+	// transactions (spec 7.7).
+	for row, reason := range testDHKeyErrors() {
+		testStatus(t, bills, row, api.StatusError, reason)
+	}
+	entries := testEntriesByTail(t, resp)
+	for _, tail := range []string{"208", "209"} {
+		if _, open, _, _ := historyTail(testText(testEntryOf(t, entries, tail, 2).entry["memo"])); open {
+			t.Errorf("entry %s has the open flag", tail)
 		}
 	}
 	testStatus(t, bills, testDHRowCredit, api.StatusSkipped, reasonNotDocument)
@@ -541,8 +558,12 @@ func testCreatesOf(t *testing.T, resp api.PlanResponse, collection string) []map
 func TestDesktopHistory_CaseGolden(t *testing.T) {
 	resp := testPlanDH(t, api.Snapshot{FiscalYearStartMonth: 1}, testDesktopHistoryCase(t)...)
 	for _, k := range resp.Kinds {
-		if k.Errors != 0 {
-			t.Errorf("%s has %d Error rows: %v", k.Kind, k.Errors, testCounts(k))
+		want := 0
+		if k.Kind == api.KindUnpaidBills {
+			want = len(testDHKeyErrors())
+		}
+		if k.Errors != want {
+			t.Errorf("%s has %d Error rows, want %d: %v", k.Kind, k.Errors, want, testCounts(k))
 		}
 	}
 	opening := testDHEntries(t, resp, api.KindBalances)
@@ -753,9 +774,10 @@ func TestDesktopHistory_SecondRunImportsNothing(t *testing.T) {
 	snap.IncomeExpensesID, snap.IncomeExpensesStatus, snap.IncomeExpensesEntry = "snapincome00001", "posted", true
 	snap.FiscalYearStartMonth = 1
 	resp := testPlanDH(t, snap, files...)
+	// The Bills B-9 stay the Errors of the first plan (testDHKeyErrors).
 	for _, k := range resp.Kinds {
 		for _, row := range k.Rows {
-			if row.Status != api.StatusSkipped {
+			if row.Status != api.StatusSkipped && !testDHKeyError(k.Kind, row) {
 				t.Errorf("%s row %d (%s): status %q, reason %q; want skipped", k.Kind, row.Row, row.Name, row.Status, row.Reason)
 			}
 		}

@@ -23,6 +23,16 @@ const GAP_WARNING = goConstText('server/qbo/history_files.go', 'msgJournalGapF')
     '<date>'
 )
 const MAX_JOURNAL_FILES = goIntConst('server/api/api.go', 'MaxJournalFiles')
+const KEY_MANY = goConstText('server/qbo/plan_history_open.go', 'msgOpenKeyManyF')
+// The words of the Error between its count and the transaction: "transactions of the Journal are".
+const KEY_MANY_WORDS = KEY_MANY.slice(
+    KEY_MANY.indexOf('%d ') + 3,
+    KEY_MANY.indexOf('%', KEY_MANY.indexOf('%d ') + 3)
+).trim()
+const KEY_MANY_CORRECTION =
+    'Give the transactions a number (Num) in QuickBooks, then export the Journal and the report again.'
+// The section on transactions with no number, up to the next section.
+const noNumber = said.split('## Transactions with no number')[1]?.split('\n## ')[0] ?? ''
 // The screen's text.
 const CONFIRM_BOX = 'The company had no transactions in these times.'
 
@@ -96,6 +106,18 @@ describe('help/desktop-journal-files.md', () => {
     it('says the import reads at most the most Journal files that the server takes', () => {
         expect(said).toContain(`at most ${MAX_JOURNAL_FILES} Journal files`)
         expect(said).toMatch(/longer ranges/)
+    })
+
+    it('the section on transactions with no number quotes the texts', () => {
+        expect(body).toContain('## Transactions with no number')
+        expect(body.indexOf('## Transactions with no number')).toBeLessThan(
+            body.indexOf('## More about the import')
+        )
+        expect(KEY_MANY_WORDS).toBe('transactions of the Journal are')
+        expect(KEY_MANY).toContain(KEY_MANY_CORRECTION)
+        expect(noNumber).toMatch(/whose amount equals the open balance/)
+        expect(noNumber).toContain(KEY_MANY_WORDS)
+        expect(noNumber).toContain(KEY_MANY_CORRECTION)
     })
 
     it('links the import topic', () => {

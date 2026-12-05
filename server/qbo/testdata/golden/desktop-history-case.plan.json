@@ -648,23 +648,23 @@
     },
     {
       "kind": "unpaid-bills",
-      "ready": 4,
+      "ready": 2,
       "skipped": 2,
-      "errors": 0,
+      "errors": 2,
       "rows": [
         {
           "row": 3,
           "name": "Bill B-9 · Vend B",
-          "detail": "2026-11-10, open 60.00. Part paid in QuickBooks: 60.00 of 100.00 is open.",
-          "status": "ready",
-          "reason": ""
+          "detail": "",
+          "status": "error",
+          "reason": "No transaction Bill B-9 · Vend B of 2026-11-10 in the Journal has the Accounts payable amount 60.00."
         },
         {
           "row": 4,
           "name": "Bill B-9 · Vend B",
-          "detail": "2026-11-10, open 70.00. Part paid in QuickBooks: 70.00 of 150.00 is open.",
-          "status": "ready",
-          "reason": ""
+          "detail": "",
+          "status": "error",
+          "reason": "No transaction Bill B-9 · Vend B of 2026-11-10 in the Journal has the Accounts payable amount 70.00."
         },
         {
           "row": 7,
@@ -698,10 +698,11 @@
     }
   ],
   "notes": [
-    "Importing inventory locks the costing method (FIFO)."
+    "Importing inventory locks the costing method (FIFO).",
+    "The A/P Aging Detail file has rows with an Error. Until they come in, the account QuickBooks unpaid bills clearing can have a balance that is not 0."
   ],
   "has_income_expenses": true,
-  "ready_total": 71,
+  "ready_total": 69,
   "run_totals": [
     {
       "kind": "accounts",
@@ -745,7 +746,7 @@
     },
     {
       "kind": "unpaid-bills",
-      "rows": 4
+      "rows": 2
     }
   ],
   "writes": [
@@ -1071,8 +1072,8 @@
         {
           "op": "create",
           "collection": "books_products",
-          "id": "id0000000000131",
-          "body": "{\"id\":\"id0000000000131\",\"income_account\":\"id0000000000027\",\"name\":\"QuickBooks open balance\",\"type\":\"service\"}",
+          "id": "id0000000000129",
+          "body": "{\"id\":\"id0000000000129\",\"income_account\":\"id0000000000027\",\"name\":\"QuickBooks open balance\",\"type\":\"service\"}",
           "row": 0,
           "name": "QuickBooks open balance",
           "kind": "products"
@@ -1086,8 +1087,8 @@
         {
           "op": "create",
           "collection": "books_invoices",
-          "id": "id0000000000136",
-          "body": "{\"customer\":\"id0000000000017\",\"date\":\"2025-12-15\",\"due_date\":\"2026-01-14\",\"id\":\"id0000000000136\",\"memo\":\"QuickBooks Invoice 4001 [QB ar-id0000000000017/1]\",\"status\":\"draft\",\"terms\":\"net_30\"}",
+          "id": "id0000000000134",
+          "body": "{\"customer\":\"id0000000000017\",\"date\":\"2025-12-15\",\"due_date\":\"2026-01-14\",\"id\":\"id0000000000134\",\"memo\":\"QuickBooks Invoice 4001 [QB ar-id0000000000017/1]\",\"status\":\"draft\",\"terms\":\"net_30\"}",
           "row": 12,
           "name": "Invoice 4001 · Acme:Deck",
           "kind": "open-invoices"
@@ -1095,8 +1096,8 @@
         {
           "op": "create",
           "collection": "books_invoice_lines",
-          "id": "id0000000000137",
-          "body": "{\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000137\",\"invoice\":\"id0000000000136\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000131\",\"quantity\":1,\"rate\":12000}",
+          "id": "id0000000000135",
+          "body": "{\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000135\",\"invoice\":\"id0000000000134\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000129\",\"quantity\":1,\"rate\":12000}",
           "row": 12,
           "name": "Invoice 4001 · Acme:Deck",
           "kind": "open-invoices"
@@ -1115,7 +1116,7 @@
         {
           "op": "update",
           "collection": "books_invoices",
-          "id": "id0000000000136",
+          "id": "id0000000000134",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 12,
           "name": "Invoice 4001 · Acme:Deck",
@@ -1130,8 +1131,8 @@
         {
           "op": "create",
           "collection": "books_bills",
-          "id": "id0000000000144",
-          "body": "{\"date\":\"2026-02-10\",\"due_date\":\"2026-02-10\",\"id\":\"id0000000000144\",\"memo\":\"QuickBooks Item Receipt IR-3 [QB ap-id0000000000021/1]\",\"ref_no\":\"IR-3\",\"status\":\"draft\",\"vendor\":\"id0000000000021\"}",
+          "id": "id0000000000138",
+          "body": "{\"date\":\"2026-02-10\",\"due_date\":\"2026-02-10\",\"id\":\"id0000000000138\",\"memo\":\"QuickBooks Item Receipt IR-3 [QB ap-id0000000000021/1]\",\"ref_no\":\"IR-3\",\"status\":\"draft\",\"vendor\":\"id0000000000021\"}",
           "row": 11,
           "name": "Item Receipt IR-3 · Vend A",
           "kind": "unpaid-bills"
@@ -1139,8 +1140,8 @@
         {
           "op": "create",
           "collection": "books_bill_lines",
-          "id": "id0000000000145",
-          "body": "{\"account\":\"id0000000000028\",\"amount\":8000,\"bill\":\"id0000000000144\",\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000145\",\"kind\":\"account\",\"position\":1}",
+          "id": "id0000000000139",
+          "body": "{\"account\":\"id0000000000028\",\"amount\":8000,\"bill\":\"id0000000000138\",\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000139\",\"kind\":\"account\",\"position\":1}",
           "row": 11,
           "name": "Item Receipt IR-3 · Vend A",
           "kind": "unpaid-bills"
@@ -1159,7 +1160,7 @@
         {
           "op": "update",
           "collection": "books_bills",
-          "id": "id0000000000144",
+          "id": "id0000000000138",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 11,
           "name": "Item Receipt IR-3 · Vend A",
@@ -1174,8 +1175,8 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
-          "id": "id0000000000115",
-          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000115\",\"memo\":\"QuickBooks open balance at history start · Acme:Deck [QB ar-id0000000000017 open]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "id": "id0000000000113",
+          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000113\",\"memo\":\"QuickBooks open balance at history start · Acme:Deck [QB ar-id0000000000017 open]\",\"origin\":\"manual\",\"status\":\"draft\"}",
           "row": 0,
           "name": "Open balance at history start · Acme:Deck",
           "kind": "history"
@@ -1183,44 +1184,44 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000116",
-          "body": "{\"account\":\"id0000000000027\",\"credit\":0,\"debit\":12000,\"entry\":\"id0000000000115\",\"id\":\"id0000000000116\",\"position\":1}",
+          "id": "id0000000000114",
+          "body": "{\"account\":\"id0000000000027\",\"credit\":0,\"debit\":12000,\"entry\":\"id0000000000113\",\"id\":\"id0000000000114\",\"position\":1}",
           "row": 0,
           "name": "Open balance at history start · Acme:Deck",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000115",
+          "body": "{\"account\":\"id0000000000009\",\"credit\":12000,\"debit\":0,\"entry\":\"id0000000000113\",\"id\":\"id0000000000115\",\"position\":2}",
+          "row": 0,
+          "name": "Open balance at history start · Acme:Deck",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_entries",
+          "id": "id0000000000116",
+          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000116\",\"memo\":\"QuickBooks open balance at history start · Vend A [QB ap-id0000000000021 open]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "row": 0,
+          "name": "Open balance at history start · Vend A",
           "kind": "history"
         },
         {
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000117",
-          "body": "{\"account\":\"id0000000000009\",\"credit\":12000,\"debit\":0,\"entry\":\"id0000000000115\",\"id\":\"id0000000000117\",\"position\":2}",
+          "body": "{\"account\":\"id0000000000028\",\"credit\":8000,\"debit\":0,\"entry\":\"id0000000000116\",\"id\":\"id0000000000117\",\"position\":1}",
           "row": 0,
-          "name": "Open balance at history start · Acme:Deck",
+          "name": "Open balance at history start · Vend A",
           "kind": "history"
         },
         {
           "op": "create",
-          "collection": "books_journal_entries",
+          "collection": "books_journal_lines",
           "id": "id0000000000118",
-          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000118\",\"memo\":\"QuickBooks open balance at history start · Vend A [QB ap-id0000000000021 open]\",\"origin\":\"manual\",\"status\":\"draft\"}",
-          "row": 0,
-          "name": "Open balance at history start · Vend A",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000119",
-          "body": "{\"account\":\"id0000000000028\",\"credit\":8000,\"debit\":0,\"entry\":\"id0000000000118\",\"id\":\"id0000000000119\",\"position\":1}",
-          "row": 0,
-          "name": "Open balance at history start · Vend A",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000120",
-          "body": "{\"account\":\"id0000000000009\",\"credit\":0,\"debit\":8000,\"entry\":\"id0000000000118\",\"id\":\"id0000000000120\",\"position\":2}",
+          "body": "{\"account\":\"id0000000000009\",\"credit\":0,\"debit\":8000,\"entry\":\"id0000000000116\",\"id\":\"id0000000000118\",\"position\":2}",
           "row": 0,
           "name": "Open balance at history start · Vend A",
           "kind": "history"
@@ -1228,8 +1229,8 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
-          "id": "id0000000000121",
-          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000121\",\"memo\":\"QuickBooks open balance at history start · Open Vend [QB ap-id0000000000024]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "id": "id0000000000119",
+          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000119\",\"memo\":\"QuickBooks open balance at history start · Open Vend [QB ap-id0000000000024]\",\"origin\":\"manual\",\"status\":\"draft\"}",
           "row": 0,
           "name": "Open balance at history start · Open Vend",
           "kind": "history"
@@ -1238,7 +1239,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000045",
-          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":1500,\"entry\":\"id0000000000121\",\"id\":\"id0000000000045\",\"position\":1,\"vendor\":\"id0000000000024\"}",
+          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":1500,\"entry\":\"id0000000000119\",\"id\":\"id0000000000045\",\"position\":1,\"vendor\":\"id0000000000024\"}",
           "row": 0,
           "name": "Open balance at history start · Open Vend",
           "kind": "history"
@@ -1246,8 +1247,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000122",
-          "body": "{\"account\":\"id0000000000009\",\"credit\":1500,\"debit\":0,\"entry\":\"id0000000000121\",\"id\":\"id0000000000122\",\"position\":2}",
+          "id": "id0000000000120",
+          "body": "{\"account\":\"id0000000000009\",\"credit\":1500,\"debit\":0,\"entry\":\"id0000000000119\",\"id\":\"id0000000000120\",\"position\":2}",
           "row": 0,
           "name": "Open balance at history start · Open Vend",
           "kind": "history"
@@ -1320,7 +1321,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000115",
+          "id": "id0000000000113",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 0,
           "name": "Open balance at history start · Acme:Deck",
@@ -1329,7 +1330,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000118",
+          "id": "id0000000000116",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 0,
           "name": "Open balance at history start · Vend A",
@@ -1338,7 +1339,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000121",
+          "id": "id0000000000119",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 0,
           "name": "Open balance at history start · Open Vend",
@@ -1371,8 +1372,8 @@
         {
           "op": "create",
           "collection": "books_inventory_adjustments",
-          "id": "id0000000000125",
-          "body": "{\"account\":\"id0000000000029\",\"date\":\"2026-04-15\",\"id\":\"id0000000000125\",\"kind\":\"manual\",\"memo\":\"QuickBooks Check 1110 [QB 221]\",\"status\":\"draft\"}",
+          "id": "id0000000000123",
+          "body": "{\"account\":\"id0000000000029\",\"date\":\"2026-04-15\",\"id\":\"id0000000000123\",\"kind\":\"manual\",\"memo\":\"QuickBooks Check 1110 [QB 221]\",\"status\":\"draft\"}",
           "row": 8,
           "name": "Check 1110",
           "kind": "inventory-history"
@@ -1380,8 +1381,8 @@
         {
           "op": "create",
           "collection": "books_inventory_adjustment_lines",
-          "id": "id0000000000126",
-          "body": "{\"adjustment\":\"id0000000000125\",\"id\":\"id0000000000126\",\"position\":1,\"product\":\"id0000000000026\",\"quantity\":4,\"value\":5000,\"value_given\":true}",
+          "id": "id0000000000124",
+          "body": "{\"adjustment\":\"id0000000000123\",\"id\":\"id0000000000124\",\"position\":1,\"product\":\"id0000000000026\",\"quantity\":4,\"value\":5000,\"value_given\":true}",
           "row": 8,
           "name": "Check 1110 · Poly (6 MIL CLR)",
           "kind": "inventory-history"
@@ -1400,7 +1401,7 @@
         {
           "op": "update",
           "collection": "books_inventory_adjustments",
-          "id": "id0000000000125",
+          "id": "id0000000000123",
           "body": "{\"status\":\"posted\"}",
           "row": 8,
           "name": "Check 1110",
@@ -1504,8 +1505,8 @@
         {
           "op": "create",
           "collection": "books_inventory_adjustments",
-          "id": "id0000000000123",
-          "body": "{\"account\":\"id0000000000029\",\"date\":\"2026-05-01\",\"id\":\"id0000000000123\",\"kind\":\"manual\",\"memo\":\"QuickBooks Check 1111 [QB 222]\",\"status\":\"draft\"}",
+          "id": "id0000000000121",
+          "body": "{\"account\":\"id0000000000029\",\"date\":\"2026-05-01\",\"id\":\"id0000000000121\",\"kind\":\"manual\",\"memo\":\"QuickBooks Check 1111 [QB 222]\",\"status\":\"draft\"}",
           "row": 4,
           "name": "Check 1111",
           "kind": "inventory-history"
@@ -1513,8 +1514,8 @@
         {
           "op": "create",
           "collection": "books_inventory_adjustment_lines",
-          "id": "id0000000000124",
-          "body": "{\"adjustment\":\"id0000000000123\",\"id\":\"id0000000000124\",\"position\":1,\"product\":\"id0000000000025\",\"quantity\":3,\"value\":3000,\"value_given\":true}",
+          "id": "id0000000000122",
+          "body": "{\"adjustment\":\"id0000000000121\",\"id\":\"id0000000000122\",\"position\":1,\"product\":\"id0000000000025\",\"quantity\":3,\"value\":3000,\"value_given\":true}",
           "row": 4,
           "name": "Check 1111 · Old Part",
           "kind": "inventory-history"
@@ -1533,7 +1534,7 @@
         {
           "op": "update",
           "collection": "books_inventory_adjustments",
-          "id": "id0000000000123",
+          "id": "id0000000000121",
           "body": "{\"status\":\"posted\"}",
           "row": 4,
           "name": "Check 1111",
@@ -1691,8 +1692,8 @@
         {
           "op": "create",
           "collection": "books_inventory_adjustments",
-          "id": "id0000000000127",
-          "body": "{\"account\":\"id0000000000029\",\"date\":\"2026-06-10\",\"id\":\"id0000000000127\",\"kind\":\"manual\",\"memo\":\"QuickBooks Sales Receipt 3001 [QB 223]\",\"status\":\"draft\"}",
+          "id": "id0000000000125",
+          "body": "{\"account\":\"id0000000000029\",\"date\":\"2026-06-10\",\"id\":\"id0000000000125\",\"kind\":\"manual\",\"memo\":\"QuickBooks Sales Receipt 3001 [QB 223]\",\"status\":\"draft\"}",
           "row": 9,
           "name": "Sales Receipt 3001",
           "kind": "inventory-history"
@@ -1700,8 +1701,8 @@
         {
           "op": "create",
           "collection": "books_inventory_adjustment_lines",
-          "id": "id0000000000128",
-          "body": "{\"adjustment\":\"id0000000000127\",\"id\":\"id0000000000128\",\"position\":1,\"product\":\"id0000000000026\",\"quantity\":-2,\"value\":-2500,\"value_given\":true}",
+          "id": "id0000000000126",
+          "body": "{\"adjustment\":\"id0000000000125\",\"id\":\"id0000000000126\",\"position\":1,\"product\":\"id0000000000026\",\"quantity\":-2,\"value\":-2500,\"value_given\":true}",
           "row": 9,
           "name": "Sales Receipt 3001 · Poly (6 MIL CLR)",
           "kind": "inventory-history"
@@ -1720,7 +1721,7 @@
         {
           "op": "update",
           "collection": "books_inventory_adjustments",
-          "id": "id0000000000127",
+          "id": "id0000000000125",
           "body": "{\"status\":\"posted\"}",
           "row": 9,
           "name": "Sales Receipt 3001",
@@ -1905,8 +1906,8 @@
         {
           "op": "create",
           "collection": "books_invoices",
-          "id": "id0000000000132",
-          "body": "{\"customer\":\"id0000000000019\",\"date\":\"2026-11-02\",\"due_date\":\"2026-12-02\",\"id\":\"id0000000000132\",\"memo\":\"QuickBooks Invoice 5003 [QB 210]\",\"status\":\"draft\",\"terms\":\"net_30\"}",
+          "id": "id0000000000130",
+          "body": "{\"customer\":\"id0000000000019\",\"date\":\"2026-11-02\",\"due_date\":\"2026-12-02\",\"id\":\"id0000000000130\",\"memo\":\"QuickBooks Invoice 5003 [QB 210]\",\"status\":\"draft\",\"terms\":\"net_30\"}",
           "row": 4,
           "name": "Invoice 5003 · Bob's 4\" Co",
           "kind": "open-invoices"
@@ -1914,8 +1915,8 @@
         {
           "op": "create",
           "collection": "books_invoice_lines",
-          "id": "id0000000000133",
-          "body": "{\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000133\",\"invoice\":\"id0000000000132\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000131\",\"quantity\":1,\"rate\":6000}",
+          "id": "id0000000000131",
+          "body": "{\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000131\",\"invoice\":\"id0000000000130\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000129\",\"quantity\":1,\"rate\":6000}",
           "row": 4,
           "name": "Invoice 5003 · Bob's 4\" Co",
           "kind": "open-invoices"
@@ -1934,7 +1935,7 @@
         {
           "op": "update",
           "collection": "books_invoices",
-          "id": "id0000000000132",
+          "id": "id0000000000130",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 4,
           "name": "Invoice 5003 · Bob's 4\" Co",
@@ -2002,8 +2003,8 @@
         {
           "op": "create",
           "collection": "books_bills",
-          "id": "id0000000000142",
-          "body": "{\"date\":\"2026-11-03\",\"due_date\":\"2026-11-03\",\"id\":\"id0000000000142\",\"memo\":\"QuickBooks Item Receipt IR-7 [QB 207]\",\"ref_no\":\"IR-7\",\"status\":\"draft\",\"vendor\":\"id0000000000021\"}",
+          "id": "id0000000000136",
+          "body": "{\"date\":\"2026-11-03\",\"due_date\":\"2026-11-03\",\"id\":\"id0000000000136\",\"memo\":\"QuickBooks Item Receipt IR-7 [QB 207]\",\"ref_no\":\"IR-7\",\"status\":\"draft\",\"vendor\":\"id0000000000021\"}",
           "row": 7,
           "name": "Item Receipt IR-7 · Vend A",
           "kind": "unpaid-bills"
@@ -2011,8 +2012,8 @@
         {
           "op": "create",
           "collection": "books_bill_lines",
-          "id": "id0000000000143",
-          "body": "{\"account\":\"id0000000000028\",\"amount\":12000,\"bill\":\"id0000000000142\",\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000143\",\"kind\":\"account\",\"position\":1}",
+          "id": "id0000000000137",
+          "body": "{\"account\":\"id0000000000028\",\"amount\":12000,\"bill\":\"id0000000000136\",\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000137\",\"kind\":\"account\",\"position\":1}",
           "row": 7,
           "name": "Item Receipt IR-7 · Vend A",
           "kind": "unpaid-bills"
@@ -2031,7 +2032,7 @@
         {
           "op": "update",
           "collection": "books_bills",
-          "id": "id0000000000142",
+          "id": "id0000000000136",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 7,
           "name": "Item Receipt IR-7 · Vend A",
@@ -2108,8 +2109,8 @@
         {
           "op": "create",
           "collection": "books_invoices",
-          "id": "id0000000000129",
-          "body": "{\"customer\":\"id0000000000016\",\"date\":\"2026-11-05\",\"due_date\":\"2026-12-05\",\"id\":\"id0000000000129\",\"memo\":\"QuickBooks Invoice 5001 [QB 201]\",\"status\":\"draft\",\"terms\":\"net_30\"}",
+          "id": "id0000000000127",
+          "body": "{\"customer\":\"id0000000000016\",\"date\":\"2026-11-05\",\"due_date\":\"2026-12-05\",\"id\":\"id0000000000127\",\"memo\":\"QuickBooks Invoice 5001 [QB 201]\",\"status\":\"draft\",\"terms\":\"net_30\"}",
           "row": 3,
           "name": "Invoice 5001 · Acme:Roof",
           "kind": "open-invoices"
@@ -2117,8 +2118,8 @@
         {
           "op": "create",
           "collection": "books_invoice_lines",
-          "id": "id0000000000130",
-          "body": "{\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000130\",\"invoice\":\"id0000000000129\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000131\",\"quantity\":1,\"rate\":40000}",
+          "id": "id0000000000128",
+          "body": "{\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000128\",\"invoice\":\"id0000000000127\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000129\",\"quantity\":1,\"rate\":40000}",
           "row": 3,
           "name": "Invoice 5001 · Acme:Roof",
           "kind": "open-invoices"
@@ -2137,7 +2138,7 @@
         {
           "op": "update",
           "collection": "books_invoices",
-          "id": "id0000000000129",
+          "id": "id0000000000127",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 3,
           "name": "Invoice 5001 · Acme:Roof",
@@ -2180,7 +2181,7 @@
           "op": "create",
           "collection": "books_journal_entries",
           "id": "id0000000000088",
-          "body": "{\"date\":\"2026-11-10\",\"doc_type\":\"journal\",\"id\":\"id0000000000088\",\"memo\":\"QuickBooks Bill B-9 · Vend B · First [QB 208 open]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "body": "{\"date\":\"2026-11-10\",\"doc_type\":\"journal\",\"id\":\"id0000000000088\",\"memo\":\"QuickBooks Bill B-9 · Vend B · First [QB 208]\",\"origin\":\"manual\",\"status\":\"draft\"}",
           "row": 64,
           "name": "Bill B-9 · Vend B",
           "kind": "history"
@@ -2189,7 +2190,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000035",
-          "body": "{\"account\":\"id0000000000008\",\"credit\":4000,\"debit\":0,\"entry\":\"id0000000000088\",\"id\":\"id0000000000035\",\"memo\":\"First\",\"position\":1,\"vendor\":\"id0000000000022\"}",
+          "body": "{\"account\":\"id0000000000008\",\"credit\":10000,\"debit\":0,\"entry\":\"id0000000000088\",\"id\":\"id0000000000035\",\"memo\":\"First\",\"position\":1,\"vendor\":\"id0000000000022\"}",
           "row": 64,
           "name": "Bill B-9 · Vend B",
           "kind": "history"
@@ -2198,16 +2199,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000089",
-          "body": "{\"account\":\"id0000000000028\",\"credit\":6000,\"debit\":0,\"entry\":\"id0000000000088\",\"id\":\"id0000000000089\",\"memo\":\"First\",\"position\":2}",
-          "row": 64,
-          "name": "Bill B-9 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000090",
-          "body": "{\"account\":\"id0000000000014\",\"credit\":0,\"debit\":10000,\"entry\":\"id0000000000088\",\"id\":\"id0000000000090\",\"memo\":\"First\",\"position\":3}",
+          "body": "{\"account\":\"id0000000000014\",\"credit\":0,\"debit\":10000,\"entry\":\"id0000000000088\",\"id\":\"id0000000000089\",\"memo\":\"First\",\"position\":2}",
           "row": 65,
           "name": "Bill B-9 · Vend B",
           "kind": "history"
@@ -2215,8 +2207,8 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
-          "id": "id0000000000091",
-          "body": "{\"date\":\"2026-11-10\",\"doc_type\":\"journal\",\"id\":\"id0000000000091\",\"memo\":\"QuickBooks Bill B-9 · Vend B · Second [QB 209 open]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "id": "id0000000000090",
+          "body": "{\"date\":\"2026-11-10\",\"doc_type\":\"journal\",\"id\":\"id0000000000090\",\"memo\":\"QuickBooks Bill B-9 · Vend B · Second [QB 209]\",\"origin\":\"manual\",\"status\":\"draft\"}",
           "row": 67,
           "name": "Bill B-9 · Vend B",
           "kind": "history"
@@ -2225,7 +2217,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000036",
-          "body": "{\"account\":\"id0000000000008\",\"credit\":8000,\"debit\":0,\"entry\":\"id0000000000091\",\"id\":\"id0000000000036\",\"memo\":\"Second\",\"position\":1,\"vendor\":\"id0000000000022\"}",
+          "body": "{\"account\":\"id0000000000008\",\"credit\":15000,\"debit\":0,\"entry\":\"id0000000000090\",\"id\":\"id0000000000036\",\"memo\":\"Second\",\"position\":1,\"vendor\":\"id0000000000022\"}",
           "row": 67,
           "name": "Bill B-9 · Vend B",
           "kind": "history"
@@ -2233,17 +2225,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000092",
-          "body": "{\"account\":\"id0000000000028\",\"credit\":7000,\"debit\":0,\"entry\":\"id0000000000091\",\"id\":\"id0000000000092\",\"memo\":\"Second\",\"position\":2}",
-          "row": 67,
-          "name": "Bill B-9 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000093",
-          "body": "{\"account\":\"id0000000000014\",\"credit\":0,\"debit\":15000,\"entry\":\"id0000000000091\",\"id\":\"id0000000000093\",\"memo\":\"Second\",\"position\":3}",
+          "id": "id0000000000091",
+          "body": "{\"account\":\"id0000000000014\",\"credit\":0,\"debit\":15000,\"entry\":\"id0000000000090\",\"id\":\"id0000000000091\",\"memo\":\"Second\",\"position\":2}",
           "row": 68,
           "name": "Bill B-9 · Vend B",
           "kind": "history"
@@ -2280,7 +2263,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000091",
+          "id": "id0000000000090",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 67,
           "name": "Bill B-9 · Vend B",
@@ -2295,8 +2278,8 @@
         {
           "op": "create",
           "collection": "books_invoices",
-          "id": "id0000000000134",
-          "body": "{\"customer\":\"id0000000000015\",\"date\":\"2026-11-10\",\"due_date\":\"2026-11-10\",\"id\":\"id0000000000134\",\"memo\":\"QuickBooks Invoice 5002 [QB 202]\",\"status\":\"draft\",\"terms\":\"due_on_receipt\"}",
+          "id": "id0000000000132",
+          "body": "{\"customer\":\"id0000000000015\",\"date\":\"2026-11-10\",\"due_date\":\"2026-11-10\",\"id\":\"id0000000000132\",\"memo\":\"QuickBooks Invoice 5002 [QB 202]\",\"status\":\"draft\",\"terms\":\"due_on_receipt\"}",
           "row": 7,
           "name": "Invoice 5002 · Acme",
           "kind": "open-invoices"
@@ -2304,8 +2287,8 @@
         {
           "op": "create",
           "collection": "books_invoice_lines",
-          "id": "id0000000000135",
-          "body": "{\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000135\",\"invoice\":\"id0000000000134\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000131\",\"quantity\":1,\"rate\":30000}",
+          "id": "id0000000000133",
+          "body": "{\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000133\",\"invoice\":\"id0000000000132\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000129\",\"quantity\":1,\"rate\":30000}",
           "row": 7,
           "name": "Invoice 5002 · Acme",
           "kind": "open-invoices"
@@ -2324,82 +2307,11 @@
         {
           "op": "update",
           "collection": "books_invoices",
-          "id": "id0000000000134",
+          "id": "id0000000000132",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 7,
           "name": "Invoice 5002 · Acme",
           "kind": "open-invoices"
-        }
-      ]
-    },
-    {
-      "kind": "unpaid-bills",
-      "done": [],
-      "writes": [
-        {
-          "op": "create",
-          "collection": "books_bills",
-          "id": "id0000000000138",
-          "body": "{\"date\":\"2026-11-10\",\"due_date\":\"2026-12-10\",\"id\":\"id0000000000138\",\"memo\":\"QuickBooks Bill B-9 [QB 208]\",\"ref_no\":\"B-9\",\"status\":\"draft\",\"vendor\":\"id0000000000022\"}",
-          "row": 3,
-          "name": "Bill B-9 · Vend B",
-          "kind": "unpaid-bills"
-        },
-        {
-          "op": "create",
-          "collection": "books_bill_lines",
-          "id": "id0000000000139",
-          "body": "{\"account\":\"id0000000000028\",\"amount\":6000,\"bill\":\"id0000000000138\",\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000139\",\"kind\":\"account\",\"position\":1}",
-          "row": 3,
-          "name": "Bill B-9 · Vend B",
-          "kind": "unpaid-bills"
-        },
-        {
-          "op": "create",
-          "collection": "books_bills",
-          "id": "id0000000000140",
-          "body": "{\"date\":\"2026-11-10\",\"due_date\":\"2026-12-10\",\"id\":\"id0000000000140\",\"memo\":\"QuickBooks Bill B-9 [QB 209]\",\"ref_no\":\"B-9\",\"status\":\"draft\",\"vendor\":\"id0000000000022\"}",
-          "row": 4,
-          "name": "Bill B-9 · Vend B",
-          "kind": "unpaid-bills"
-        },
-        {
-          "op": "create",
-          "collection": "books_bill_lines",
-          "id": "id0000000000141",
-          "body": "{\"account\":\"id0000000000028\",\"amount\":7000,\"bill\":\"id0000000000140\",\"description\":\"Open balance in QuickBooks\",\"id\":\"id0000000000141\",\"kind\":\"account\",\"position\":1}",
-          "row": 4,
-          "name": "Bill B-9 · Vend B",
-          "kind": "unpaid-bills"
-        }
-      ]
-    },
-    {
-      "kind": "unpaid-bills",
-      "done": [
-        {
-          "kind": "unpaid-bills",
-          "rows": 2
-        }
-      ],
-      "writes": [
-        {
-          "op": "update",
-          "collection": "books_bills",
-          "id": "id0000000000138",
-          "body": "{\"revision\":2,\"status\":\"posted\"}",
-          "row": 3,
-          "name": "Bill B-9 · Vend B",
-          "kind": "unpaid-bills"
-        },
-        {
-          "op": "update",
-          "collection": "books_bills",
-          "id": "id0000000000140",
-          "body": "{\"revision\":2,\"status\":\"posted\"}",
-          "row": 4,
-          "name": "Bill B-9 · Vend B",
-          "kind": "unpaid-bills"
         }
       ]
     },
@@ -2410,26 +2322,26 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
+          "id": "id0000000000092",
+          "body": "{\"date\":\"2026-11-12\",\"doc_type\":\"journal\",\"id\":\"id0000000000092\",\"memo\":\"QuickBooks Credit VC-1 · Vend B · Returned parts [QB 212]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "row": 70,
+          "name": "Credit VC-1 · Vend B",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000093",
+          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":2000,\"entry\":\"id0000000000092\",\"id\":\"id0000000000093\",\"memo\":\"Returned parts\",\"position\":1,\"settles\":\"id0000000000035\",\"vendor\":\"id0000000000022\"}",
+          "row": 70,
+          "name": "Credit VC-1 · Vend B",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
           "id": "id0000000000094",
-          "body": "{\"date\":\"2026-11-12\",\"doc_type\":\"journal\",\"id\":\"id0000000000094\",\"memo\":\"QuickBooks Credit VC-1 · Vend B · Returned parts [QB 212]\",\"origin\":\"manual\",\"status\":\"draft\"}",
-          "row": 70,
-          "name": "Credit VC-1 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000095",
-          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":2000,\"entry\":\"id0000000000094\",\"id\":\"id0000000000095\",\"memo\":\"Returned parts\",\"position\":1,\"settles\":\"id0000000000035\",\"vendor\":\"id0000000000022\"}",
-          "row": 70,
-          "name": "Credit VC-1 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000096",
-          "body": "{\"account\":\"id0000000000014\",\"credit\":2000,\"debit\":0,\"entry\":\"id0000000000094\",\"id\":\"id0000000000096\",\"memo\":\"Returned parts\",\"position\":2}",
+          "body": "{\"account\":\"id0000000000014\",\"credit\":2000,\"debit\":0,\"entry\":\"id0000000000092\",\"id\":\"id0000000000094\",\"memo\":\"Returned parts\",\"position\":2}",
           "row": 71,
           "name": "Credit VC-1 · Vend B",
           "kind": "history"
@@ -2437,26 +2349,26 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
+          "id": "id0000000000095",
+          "body": "{\"date\":\"2026-11-15\",\"doc_type\":\"journal\",\"id\":\"id0000000000095\",\"memo\":\"QuickBooks Payment 1190 · Bob's 4\\\" Co · Part payment [QB 213]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "row": 73,
+          "name": "Payment 1190 · Bob's 4\" Co",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000096",
+          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":3000,\"entry\":\"id0000000000095\",\"id\":\"id0000000000096\",\"memo\":\"Part payment\",\"position\":1}",
+          "row": 73,
+          "name": "Payment 1190 · Bob's 4\" Co",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
           "id": "id0000000000097",
-          "body": "{\"date\":\"2026-11-15\",\"doc_type\":\"journal\",\"id\":\"id0000000000097\",\"memo\":\"QuickBooks Payment 1190 · Bob's 4\\\" Co · Part payment [QB 213]\",\"origin\":\"manual\",\"status\":\"draft\"}",
-          "row": 73,
-          "name": "Payment 1190 · Bob's 4\" Co",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000098",
-          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":3000,\"entry\":\"id0000000000097\",\"id\":\"id0000000000098\",\"memo\":\"Part payment\",\"position\":1}",
-          "row": 73,
-          "name": "Payment 1190 · Bob's 4\" Co",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000099",
-          "body": "{\"account\":\"id0000000000006\",\"credit\":3000,\"customer\":\"id0000000000019\",\"debit\":0,\"entry\":\"id0000000000097\",\"id\":\"id0000000000099\",\"memo\":\"Part payment\",\"position\":2,\"settles\":\"id0000000000033\"}",
+          "body": "{\"account\":\"id0000000000006\",\"credit\":3000,\"customer\":\"id0000000000019\",\"debit\":0,\"entry\":\"id0000000000095\",\"id\":\"id0000000000097\",\"memo\":\"Part payment\",\"position\":2,\"settles\":\"id0000000000033\"}",
           "row": 74,
           "name": "Payment 1190 · Bob's 4\" Co",
           "kind": "history"
@@ -2464,26 +2376,26 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
+          "id": "id0000000000098",
+          "body": "{\"date\":\"2026-11-20\",\"doc_type\":\"journal\",\"id\":\"id0000000000098\",\"memo\":\"QuickBooks Deposit D-1 · Acme:Roof · Deposit batch [QB 203]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "row": 76,
+          "name": "Deposit D-1 · Acme:Roof",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000099",
+          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":30000,\"entry\":\"id0000000000098\",\"id\":\"id0000000000099\",\"memo\":\"Deposit batch\",\"position\":1}",
+          "row": 76,
+          "name": "Deposit D-1 · Acme:Roof",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
           "id": "id0000000000100",
-          "body": "{\"date\":\"2026-11-20\",\"doc_type\":\"journal\",\"id\":\"id0000000000100\",\"memo\":\"QuickBooks Deposit D-1 · Acme:Roof · Deposit batch [QB 203]\",\"origin\":\"manual\",\"status\":\"draft\"}",
-          "row": 76,
-          "name": "Deposit D-1 · Acme:Roof",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000101",
-          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":30000,\"entry\":\"id0000000000100\",\"id\":\"id0000000000101\",\"memo\":\"Deposit batch\",\"position\":1}",
-          "row": 76,
-          "name": "Deposit D-1 · Acme:Roof",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000102",
-          "body": "{\"account\":\"id0000000000006\",\"credit\":10000,\"customer\":\"id0000000000016\",\"debit\":0,\"entry\":\"id0000000000100\",\"id\":\"id0000000000102\",\"memo\":\"Roof pay\",\"position\":2,\"settles\":\"id0000000000034\"}",
+          "body": "{\"account\":\"id0000000000006\",\"credit\":10000,\"customer\":\"id0000000000016\",\"debit\":0,\"entry\":\"id0000000000098\",\"id\":\"id0000000000100\",\"memo\":\"Roof pay\",\"position\":2,\"settles\":\"id0000000000034\"}",
           "row": 77,
           "name": "Deposit D-1 · Acme:Roof",
           "kind": "history"
@@ -2491,8 +2403,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000103",
-          "body": "{\"account\":\"id0000000000006\",\"credit\":20000,\"customer\":\"id0000000000018\",\"debit\":0,\"entry\":\"id0000000000100\",\"id\":\"id0000000000103\",\"memo\":\"Bolt pay\",\"position\":3,\"settles\":\"id0000000000030\"}",
+          "id": "id0000000000101",
+          "body": "{\"account\":\"id0000000000006\",\"credit\":20000,\"customer\":\"id0000000000018\",\"debit\":0,\"entry\":\"id0000000000098\",\"id\":\"id0000000000101\",\"memo\":\"Bolt pay\",\"position\":3,\"settles\":\"id0000000000030\"}",
           "row": 78,
           "name": "Deposit D-1 · Acme:Roof",
           "kind": "history"
@@ -2500,8 +2412,8 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
-          "id": "id0000000000104",
-          "body": "{\"date\":\"2026-11-20\",\"doc_type\":\"journal\",\"id\":\"id0000000000104\",\"memo\":\"QuickBooks Payment 1201 · Acme · Unapplied payment [QB 214]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "id": "id0000000000102",
+          "body": "{\"date\":\"2026-11-20\",\"doc_type\":\"journal\",\"id\":\"id0000000000102\",\"memo\":\"QuickBooks Payment 1201 · Acme · Unapplied payment [QB 214]\",\"origin\":\"manual\",\"status\":\"draft\"}",
           "row": 80,
           "name": "Payment 1201 · Acme",
           "kind": "history"
@@ -2509,8 +2421,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000105",
-          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":2500,\"entry\":\"id0000000000104\",\"id\":\"id0000000000105\",\"memo\":\"Unapplied payment\",\"position\":1}",
+          "id": "id0000000000103",
+          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":2500,\"entry\":\"id0000000000102\",\"id\":\"id0000000000103\",\"memo\":\"Unapplied payment\",\"position\":1}",
           "row": 80,
           "name": "Payment 1201 · Acme",
           "kind": "history"
@@ -2519,7 +2431,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000041",
-          "body": "{\"account\":\"id0000000000006\",\"credit\":2500,\"customer\":\"id0000000000015\",\"debit\":0,\"entry\":\"id0000000000104\",\"id\":\"id0000000000041\",\"memo\":\"Unapplied payment\",\"position\":2}",
+          "body": "{\"account\":\"id0000000000006\",\"credit\":2500,\"customer\":\"id0000000000015\",\"debit\":0,\"entry\":\"id0000000000102\",\"id\":\"id0000000000041\",\"memo\":\"Unapplied payment\",\"position\":2}",
           "row": 81,
           "name": "Payment 1201 · Acme",
           "kind": "history"
@@ -2527,35 +2439,26 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
+          "id": "id0000000000104",
+          "body": "{\"date\":\"2026-11-20\",\"doc_type\":\"journal\",\"id\":\"id0000000000104\",\"memo\":\"QuickBooks Bill Pmt -Check 1001 · Vend B · Pay B-9 [QB 215]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "row": 83,
+          "name": "Bill Pmt -Check 1001 · Vend B",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000105",
+          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":4000,\"entry\":\"id0000000000104\",\"id\":\"id0000000000105\",\"memo\":\"Pay B-9\",\"position\":1,\"settles\":\"id0000000000035\",\"vendor\":\"id0000000000022\"}",
+          "row": 83,
+          "name": "Bill Pmt -Check 1001 · Vend B",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
           "id": "id0000000000106",
-          "body": "{\"date\":\"2026-11-20\",\"doc_type\":\"journal\",\"id\":\"id0000000000106\",\"memo\":\"QuickBooks Bill Pmt -Check 1001 · Vend B · Pay B-9 [QB 215]\",\"origin\":\"manual\",\"status\":\"draft\"}",
-          "row": 83,
-          "name": "Bill Pmt -Check 1001 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000107",
-          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":2000,\"entry\":\"id0000000000106\",\"id\":\"id0000000000107\",\"memo\":\"Pay B-9\",\"position\":1,\"settles\":\"id0000000000035\",\"vendor\":\"id0000000000022\"}",
-          "row": 83,
-          "name": "Bill Pmt -Check 1001 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000108",
-          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":2000,\"entry\":\"id0000000000106\",\"id\":\"id0000000000108\",\"memo\":\"Pay B-9\",\"position\":2,\"settles\":\"id0000000000036\",\"vendor\":\"id0000000000022\"}",
-          "row": 83,
-          "name": "Bill Pmt -Check 1001 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000109",
-          "body": "{\"account\":\"id0000000000001\",\"credit\":4000,\"debit\":0,\"entry\":\"id0000000000106\",\"id\":\"id0000000000109\",\"memo\":\"Pay B-9\",\"position\":3}",
+          "body": "{\"account\":\"id0000000000001\",\"credit\":4000,\"debit\":0,\"entry\":\"id0000000000104\",\"id\":\"id0000000000106\",\"memo\":\"Pay B-9\",\"position\":2}",
           "row": 84,
           "name": "Bill Pmt -Check 1001 · Vend B",
           "kind": "history"
@@ -2563,35 +2466,35 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
+          "id": "id0000000000107",
+          "body": "{\"date\":\"2026-11-25\",\"doc_type\":\"journal\",\"id\":\"id0000000000107\",\"memo\":\"QuickBooks Bill Pmt -Check 1002 · Vend B · Pay B-9 [QB 216]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "row": 86,
+          "name": "Bill Pmt -Check 1002 · Vend B",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000108",
+          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":4000,\"entry\":\"id0000000000107\",\"id\":\"id0000000000108\",\"memo\":\"Pay B-9\",\"position\":1,\"settles\":\"id0000000000035\",\"vendor\":\"id0000000000022\"}",
+          "row": 86,
+          "name": "Bill Pmt -Check 1002 · Vend B",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000109",
+          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":4000,\"entry\":\"id0000000000107\",\"id\":\"id0000000000109\",\"memo\":\"Pay B-9\",\"position\":2,\"settles\":\"id0000000000036\",\"vendor\":\"id0000000000022\"}",
+          "row": 86,
+          "name": "Bill Pmt -Check 1002 · Vend B",
+          "kind": "history"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
           "id": "id0000000000110",
-          "body": "{\"date\":\"2026-11-25\",\"doc_type\":\"journal\",\"id\":\"id0000000000110\",\"memo\":\"QuickBooks Bill Pmt -Check 1002 · Vend B · Pay B-9 [QB 216]\",\"origin\":\"manual\",\"status\":\"draft\"}",
-          "row": 86,
-          "name": "Bill Pmt -Check 1002 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000043",
-          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":2000,\"entry\":\"id0000000000110\",\"id\":\"id0000000000043\",\"memo\":\"Pay B-9\",\"position\":1,\"vendor\":\"id0000000000022\"}",
-          "row": 86,
-          "name": "Bill Pmt -Check 1002 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000111",
-          "body": "{\"account\":\"id0000000000008\",\"credit\":0,\"debit\":6000,\"entry\":\"id0000000000110\",\"id\":\"id0000000000111\",\"memo\":\"Pay B-9\",\"position\":2,\"settles\":\"id0000000000036\",\"vendor\":\"id0000000000022\"}",
-          "row": 86,
-          "name": "Bill Pmt -Check 1002 · Vend B",
-          "kind": "history"
-        },
-        {
-          "op": "create",
-          "collection": "books_journal_lines",
-          "id": "id0000000000112",
-          "body": "{\"account\":\"id0000000000001\",\"credit\":8000,\"debit\":0,\"entry\":\"id0000000000110\",\"id\":\"id0000000000112\",\"memo\":\"Pay B-9\",\"position\":3}",
+          "body": "{\"account\":\"id0000000000001\",\"credit\":8000,\"debit\":0,\"entry\":\"id0000000000107\",\"id\":\"id0000000000110\",\"memo\":\"Pay B-9\",\"position\":3}",
           "row": 87,
           "name": "Bill Pmt -Check 1002 · Vend B",
           "kind": "history"
@@ -2599,8 +2502,8 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
-          "id": "id0000000000113",
-          "body": "{\"date\":\"2026-11-25\",\"doc_type\":\"journal\",\"id\":\"id0000000000113\",\"memo\":\"QuickBooks Check 1105 · Bolt Co · Refund of overpay [QB 217]\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "id": "id0000000000111",
+          "body": "{\"date\":\"2026-11-25\",\"doc_type\":\"journal\",\"id\":\"id0000000000111\",\"memo\":\"QuickBooks Check 1105 · Bolt Co · Refund of overpay [QB 217]\",\"origin\":\"manual\",\"status\":\"draft\"}",
           "row": 89,
           "name": "Check 1105 · Bolt Co",
           "kind": "history"
@@ -2609,7 +2512,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000044",
-          "body": "{\"account\":\"id0000000000006\",\"credit\":0,\"customer\":\"id0000000000018\",\"debit\":1000,\"entry\":\"id0000000000113\",\"id\":\"id0000000000044\",\"memo\":\"Refund of overpay\",\"position\":1}",
+          "body": "{\"account\":\"id0000000000006\",\"credit\":0,\"customer\":\"id0000000000018\",\"debit\":1000,\"entry\":\"id0000000000111\",\"id\":\"id0000000000044\",\"memo\":\"Refund of overpay\",\"position\":1}",
           "row": 89,
           "name": "Check 1105 · Bolt Co",
           "kind": "history"
@@ -2617,8 +2520,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000114",
-          "body": "{\"account\":\"id0000000000001\",\"credit\":1000,\"debit\":0,\"entry\":\"id0000000000113\",\"id\":\"id0000000000114\",\"memo\":\"Refund of overpay\",\"position\":2}",
+          "id": "id0000000000112",
+          "body": "{\"account\":\"id0000000000001\",\"credit\":1000,\"debit\":0,\"entry\":\"id0000000000111\",\"id\":\"id0000000000112\",\"memo\":\"Refund of overpay\",\"position\":2}",
           "row": 90,
           "name": "Check 1105 · Bolt Co",
           "kind": "history"
@@ -2637,7 +2540,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000094",
+          "id": "id0000000000092",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 70,
           "name": "Credit VC-1 · Vend B",
@@ -2646,7 +2549,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000097",
+          "id": "id0000000000095",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 73,
           "name": "Payment 1190 · Bob's 4\" Co",
@@ -2655,7 +2558,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000100",
+          "id": "id0000000000098",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 76,
           "name": "Deposit D-1 · Acme:Roof",
@@ -2664,7 +2567,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000104",
+          "id": "id0000000000102",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 80,
           "name": "Payment 1201 · Acme",
@@ -2673,7 +2576,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000106",
+          "id": "id0000000000104",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 83,
           "name": "Bill Pmt -Check 1001 · Vend B",
@@ -2682,7 +2585,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000110",
+          "id": "id0000000000107",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 86,
           "name": "Bill Pmt -Check 1002 · Vend B",
@@ -2691,7 +2594,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000113",
+          "id": "id0000000000111",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 89,
           "name": "Check 1105 · Bolt Co",
@@ -2706,8 +2609,8 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
-          "id": "id0000000000146",
-          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000146\",\"memo\":\"QuickBooks import: opening balances\",\"origin\":\"opening_balance\",\"status\":\"draft\"}",
+          "id": "id0000000000140",
+          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000140\",\"memo\":\"QuickBooks import: opening balances\",\"origin\":\"opening_balance\",\"status\":\"draft\"}",
           "row": 3,
           "name": "QuickBooks import: opening balances",
           "kind": "balances"
@@ -2715,8 +2618,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000147",
-          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":5000,\"entry\":\"id0000000000146\",\"id\":\"id0000000000147\",\"position\":1}",
+          "id": "id0000000000141",
+          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":5000,\"entry\":\"id0000000000140\",\"id\":\"id0000000000141\",\"position\":1}",
           "row": 3,
           "name": "1000 · Checking",
           "kind": "balances"
@@ -2724,8 +2627,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000148",
-          "body": "{\"account\":\"id0000000000009\",\"credit\":5000,\"debit\":0,\"entry\":\"id0000000000146\",\"id\":\"id0000000000148\",\"position\":2}",
+          "id": "id0000000000142",
+          "body": "{\"account\":\"id0000000000009\",\"credit\":5000,\"debit\":0,\"entry\":\"id0000000000140\",\"id\":\"id0000000000142\",\"position\":2}",
           "row": 8,
           "name": "Opening Balance Equity",
           "kind": "balances"
@@ -2744,7 +2647,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000146",
+          "id": "id0000000000140",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 3,
           "name": "QuickBooks import: opening balances",
@@ -2759,8 +2662,8 @@
         {
           "op": "create",
           "collection": "books_journal_entries",
-          "id": "id0000000000149",
-          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000149\",\"memo\":\"QuickBooks import: income and expenses through 2026-02-28\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "id": "id0000000000143",
+          "body": "{\"date\":\"2026-02-28\",\"doc_type\":\"journal\",\"id\":\"id0000000000143\",\"memo\":\"QuickBooks import: income and expenses through 2026-02-28\",\"origin\":\"manual\",\"status\":\"draft\"}",
           "row": 10,
           "name": "QuickBooks import: income and expenses through 2026-02-28",
           "kind": "balances"
@@ -2768,8 +2671,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000150",
-          "body": "{\"account\":\"id0000000000011\",\"credit\":5000,\"debit\":0,\"entry\":\"id0000000000149\",\"id\":\"id0000000000150\",\"position\":1}",
+          "id": "id0000000000144",
+          "body": "{\"account\":\"id0000000000011\",\"credit\":5000,\"debit\":0,\"entry\":\"id0000000000143\",\"id\":\"id0000000000144\",\"position\":1}",
           "row": 10,
           "name": "4000 · Sales",
           "kind": "balances"
@@ -2777,8 +2680,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000151",
-          "body": "{\"account\":\"id0000000000014\",\"credit\":0,\"debit\":6500,\"entry\":\"id0000000000149\",\"id\":\"id0000000000151\",\"position\":2}",
+          "id": "id0000000000145",
+          "body": "{\"account\":\"id0000000000014\",\"credit\":0,\"debit\":6500,\"entry\":\"id0000000000143\",\"id\":\"id0000000000145\",\"position\":2}",
           "row": 13,
           "name": "6000 · Supplies",
           "kind": "balances"
@@ -2786,8 +2689,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000152",
-          "body": "{\"account\":\"id0000000000027\",\"credit\":12000,\"debit\":0,\"entry\":\"id0000000000149\",\"id\":\"id0000000000152\",\"position\":3}",
+          "id": "id0000000000146",
+          "body": "{\"account\":\"id0000000000027\",\"credit\":12000,\"debit\":0,\"entry\":\"id0000000000143\",\"id\":\"id0000000000146\",\"position\":3}",
           "row": 0,
           "name": "QuickBooks open invoices clearing",
           "kind": "balances"
@@ -2795,8 +2698,8 @@
         {
           "op": "create",
           "collection": "books_journal_lines",
-          "id": "id0000000000153",
-          "body": "{\"account\":\"id0000000000009\",\"credit\":0,\"debit\":10500,\"entry\":\"id0000000000149\",\"id\":\"id0000000000153\",\"position\":4}",
+          "id": "id0000000000147",
+          "body": "{\"account\":\"id0000000000009\",\"credit\":0,\"debit\":10500,\"entry\":\"id0000000000143\",\"id\":\"id0000000000147\",\"position\":4}",
           "row": 0,
           "name": "Opening Balance Equity",
           "kind": "balances"
@@ -2815,7 +2718,7 @@
         {
           "op": "update",
           "collection": "books_journal_entries",
-          "id": "id0000000000149",
+          "id": "id0000000000143",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 10,
           "name": "QuickBooks import: income and expenses through 2026-02-28",

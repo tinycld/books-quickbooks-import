@@ -26,7 +26,11 @@ const (
 	msgOpenDueF         = "The due date %q is not a date in the format %s."
 	msgOpenOverF        = "Open balance %s is above the %s amount of the transaction, %s."
 	msgOpenProductType  = "QuickBooks open balance is not a Service in Books."
-	msgEntryOpenF       = "Row %d of the %s file has an error."
+	// msgOpenKeyManyF and msgOpenKeyNoneF are the Errors of a row with no
+	// Amount whose key holds two or more Journal transactions (spec 7.7).
+	msgOpenKeyManyF = "%d transactions of the Journal are %s of %s with the amount %s, so the row cannot be matched to one. Give the transactions a number (Num) in QuickBooks, then export the Journal and the report again."
+	msgOpenKeyNoneF = "No transaction %s of %s in the Journal has the %s amount %s."
+	msgEntryOpenF   = "Row %d of the %s file has an error."
 	// msgNoPartyEntry is the plan's text: no path of the plan leaves a row
 	// before the history start without its party's entry.
 	msgNoPartyEntry      = "The row's customer or vendor has no open balance at history start entry."
@@ -138,6 +142,9 @@ type openRow struct {
 	// the cell is an amount.
 	open, amount int64
 	hasAmount    bool
+	// noAmountColumn is true for a row of a file with no Amount column (the
+	// Desktop aging reports): its transaction is found by its open balance.
+	noAmountColumn bool
 	// balance is the Open balance cell of a row of any type, any sign, when
 	// hasBalance; badBalance is true when the cell is not blank and is no
 	// amount.
@@ -204,7 +211,9 @@ func matchHistoryOpen(r *run) *historyOpen {
 				o.status, o.reason = api.StatusError, asOf
 			case sum != "":
 				// Spec 5.4.2 (ruling 12): every row is the side's Error, and the
-				// transaction of each row is held back (settle), not split.
+				// transaction of each row is held back (settle), not split. A
+				// key Error of takeEntry gives way to the sum Error set after
+				// it, and a transaction that the row does not take is not held.
 				if o.matchesBlock(r) {
 					o.takeEntry(byKey, used)
 				}
@@ -243,11 +252,16 @@ func (o *openRow) matchesBlock(r *run) bool {
 }
 
 // takeEntry binds the row to its Journal transaction (takeOpenEntry), whose
-// Block.ID is the tail of its document.
+// Block.ID is the tail of its document. A row that takeOpenEntry cannot bind
+// to one transaction of its key is its Error.
 func (o *openRow) takeEntry(byKey map[string][]*historyEntry, used map[*historyEntry]bool) {
-	o.entry = takeOpenEntry(byKey[historyKey(o.day, o.typ, o.number, o.party)], used, o)
-	if o.entry != nil {
-		o.tail = o.entry.Block.ID
+	e, problem := takeOpenEntry(byKey[historyKey(o.day, o.typ, o.number, o.party)], used, o)
+	o.entry = e
+	if e != nil {
+		o.tail = e.Block.ID
+	}
+	if problem != "" {
+		o.fail(problem)
 	}
 }
 
@@ -343,6 +357,7 @@ func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 	default:
 		o.open = open
 	}
+	o.noAmountColumn = !s.mapped("amount")
 	if text := strings.TrimSpace(s.cell(row, "amount")); text != "" {
 		o.amount, o.hasAmount = ParseCents(text)
 	}
@@ -378,10 +393,16 @@ func readOpenRow(r *run, side *openSide, s sheet, row Row) *openRow {
 	return o
 }
 
-// takeOpenEntry answers the Journal transaction of a row and marks it used:
-// the first unused one of the key whose A/R (A/P) amount is the Amount of the
-// row, else the first unused one. It answers nil when the key has none left.
-func takeOpenEntry(entries []*historyEntry, used map[*historyEntry]bool, o *openRow) *historyEntry {
+// takeOpenEntry answers the Journal transaction of a row and marks it used,
+// and the Error of the row or "". A row of a file with no Amount column takes
+// the one unused transaction of its key; among two or more, the one whose A/R
+// (A/P) amount is the open balance, else none (spec 7.7). Another row takes
+// the first unused one whose A/R (A/P) amount is the Amount of the row, else
+// the first unused one. It answers nil when the key has none left.
+func takeOpenEntry(entries []*historyEntry, used map[*historyEntry]bool, o *openRow) (*historyEntry, string) {
+	if o.noAmountColumn {
+		return takeByOpenBalance(entries, used, o)
+	}
 	var first *historyEntry
 	for _, e := range entries {
 		if used[e] {
@@ -389,7 +410,7 @@ func takeOpenEntry(entries []*historyEntry, used map[*historyEntry]bool, o *open
 		}
 		if !o.hasAmount || o.side.amountOf(e.Lines) == o.amount {
 			used[e] = true
-			return e
+			return e, ""
 		}
 		if first == nil {
 			first = e
@@ -398,7 +419,37 @@ func takeOpenEntry(entries []*historyEntry, used map[*historyEntry]bool, o *open
 	if first != nil {
 		used[first] = true
 	}
-	return first
+	return first, ""
+}
+
+// takeByOpenBalance is takeOpenEntry for a row with no Amount column. One
+// unused transaction of the key is the row's, whatever its amount: match
+// gives the part-paid detail or the Error of an open balance above it. The
+// transactions that no row takes stay Journal transactions.
+func takeByOpenBalance(entries []*historyEntry, used map[*historyEntry]bool, o *openRow) (*historyEntry, string) {
+	var unused, fit []*historyEntry
+	for _, e := range entries {
+		if used[e] {
+			continue
+		}
+		unused = append(unused, e)
+		if o.side.amountOf(e.Lines) == o.open {
+			fit = append(fit, e)
+		}
+	}
+	key := o.title + " · " + o.party
+	switch {
+	case len(unused) == 0:
+		return nil, ""
+	case len(unused) == 1:
+		fit = unused
+	case len(fit) == 0:
+		return nil, fmt.Sprintf(msgOpenKeyNoneF, key, o.day, o.side.accountLabel, centsText(o.open))
+	case len(fit) > 1:
+		return nil, fmt.Sprintf(msgOpenKeyManyF, len(fit), key, o.day, centsText(o.open))
+	}
+	used[fit[0]] = true
+	return fit[0], ""
 }
 
 // match applies the rules that need the Journal transaction of a row, and

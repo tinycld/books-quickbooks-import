@@ -24,6 +24,9 @@ func TestDetectDesktop_History(t *testing.T) {
 		{testDesktopDir, fileOpenInvoices, "open-invoices"},
 		{testDesktopDir, fileUnpaidBills, "unpaid-bills"},
 		{testDesktopCasesDir, testCaseJournal, "history"},
+		{testDesktopCasesDir, testKeyJournal, "history"},
+		{testDesktopCasesDir, testKeyBills, "unpaid-bills"},
+		{testDesktopCasesDir, testKeyInvoices, "open-invoices"},
 	} {
 		grid, err := readGrid(fileBytes(t, c.dir, c.name))
 		if err != nil {

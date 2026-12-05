@@ -405,16 +405,17 @@ func TestPlanHistoryOpen_TwoBillsWithOneKey(t *testing.T) {
 	if _, open, _, _ := historyTail(byID["1"].entry["memo"].(string)); open {
 		t.Errorf("the entry of transaction 1 has the open flag: %v", byID["1"].entry)
 	}
-	// Without the Amount column the row takes the first transaction of the key.
+	// Without the Amount column the row takes the transaction of the key whose
+	// A/P amount is the open balance (spec 7.7 of the Desktop design).
 	bills := testUnpaidBills(t, "November 29, 2026", rows...)
 	bills.Mapping["amount"] = -1
 	resp = testPlanHistory(t, testOpenSnapshot(), journal, bills)
 	docs = testBills(t, resp)
-	if len(docs) != 1 || docs[0].body["memo"] != "QuickBooks Bill [QB 1]" {
-		t.Fatalf("bills without the Amount column: %+v, want the one of transaction 1", docs)
+	if len(docs) != 1 || docs[0].body["memo"] != "QuickBooks Bill [QB 2]" {
+		t.Fatalf("bills without the Amount column: %+v, want the one of transaction 2", docs)
 	}
-	if got := testRow(t, testKind(t, resp, api.KindUnpaidBills), 7).Detail; !strings.Contains(got, "Part paid in QuickBooks: 40.00 of 2,000.00 is open.") {
-		t.Errorf("row 7: detail %q", got)
+	if got := testRow(t, testKind(t, resp, api.KindUnpaidBills), 7).Detail; strings.Contains(got, "Part paid") {
+		t.Errorf("row 7: detail %q, want no part-paid detail", got)
 	}
 }
 
@@ -755,5 +756,152 @@ func TestOpenRows_PartyFromNameColumn(t *testing.T) {
 	bills := testOpenParties(t, api.KindUnpaidBills, "case-history-unpaid-bills.csv", unpaidBillsSide)
 	if want := (map[string]testOpenParty{"": {"QBO hist Vendor", 8000}}); !reflect.DeepEqual(bills, want) {
 		t.Errorf("bills = %v, want %v", bills, want)
+	}
+}
+
+// The case files of a Desktop key that is not one transaction (spec 7.7):
+// each aging row has no Num, so its key holds two Journal transactions.
+const (
+	testKeyLists    = "case-key-lists.iif"
+	testKeyJournal  = "case-key-journal.csv"
+	testKeyBills    = "case-key-ap-aging.csv"
+	testKeyInvoices = "case-key-ar-aging.csv"
+	testKeyStart    = "2026-11-01"
+	// The first row of Trans # 901 in the Journal, and the rows of the aging
+	// files.
+	testKeyRowFirstReceipt = 2
+	testKeyRowReceipt      = 3
+	testKeyRowBill1        = 4
+	testKeyRowBill2        = 5
+	testKeyRowInvoice      = 3
+)
+
+// testPlanKeyCase plans the four case files of a Desktop key, with no
+// balances file.
+func testPlanKeyCase(t *testing.T) api.PlanResponse {
+	t.Helper()
+	return testPlanHistoryFrom(t, testKeyStart, testDesktopDate, api.Snapshot{},
+		testListsFile(testKeyLists, fileBytes(t, testDesktopCasesDir, testKeyLists)),
+		testDHReport(t, api.KindHistory, testKeyJournal),
+		testDHReport(t, api.KindOpenInvoices, testKeyInvoices),
+		testDHReport(t, api.KindUnpaidBills, testKeyBills))
+}
+
+// testKeyOpen is true for an entry whose memo tail has the open flag.
+func testKeyOpen(t *testing.T, e testEntry) bool {
+	t.Helper()
+	_, open, _, _ := historyTail(testText(e.entry["memo"]))
+	return open
+}
+
+// testKeyClearing is the clearing account of the bills: the account of the
+// line of the Item Receipt's bill.
+func testKeyClearing(t *testing.T, resp api.PlanResponse) string {
+	t.Helper()
+	line := testDocCreate(t, resp, api.KindUnpaidBills, "books_bill_lines", testKeyRowReceipt)
+	return testText(line["account"])
+}
+
+// testKeyNoClearing fails the test when an entry has a line on the account.
+func testKeyNoClearing(t *testing.T, e testEntry, tail, clearing string) {
+	t.Helper()
+	if testKeyOpen(t, e) {
+		t.Errorf("entry %s has the open flag: %v", tail, e.entry)
+	}
+	for _, l := range e.lines {
+		if l["account"] == clearing {
+			t.Errorf("entry %s: line %v is on the clearing account", tail, l)
+		}
+	}
+}
+
+func TestOpenKey_TakesTheTransactionOfTheOpenBalance(t *testing.T) {
+	resp := testPlanKeyCase(t)
+	testStatus(t, testKind(t, resp, api.KindUnpaidBills), testKeyRowReceipt, api.StatusReady, "")
+	bill := testDocCreate(t, resp, api.KindUnpaidBills, "books_bills", testKeyRowReceipt)
+	if want := "QuickBooks Item Receipt [QB 902]"; bill["memo"] != want {
+		t.Errorf("bill of the Item Receipt: memo %v, want %q", bill["memo"], want)
+	}
+	clearing := testKeyClearing(t, resp)
+	entries := testEntriesByTail(t, resp)
+	taken := testEntryOf(t, entries, "902", 2)
+	if !testKeyOpen(t, taken) {
+		t.Errorf("entry 902 has no open flag: %v", taken.entry)
+	}
+	moved := false
+	for _, l := range taken.lines {
+		if l["account"] == clearing && testCents(t, l, "credit") == 27120 && testCents(t, l, "debit") == 0 {
+			moved = true
+		}
+	}
+	if !moved {
+		t.Errorf("entry 902: lines %v, want the A/P 271.20 on the clearing account %s", taken.lines, clearing)
+	}
+	// Trans # 901 has only 0.00 lines: it stays the Journal row that writes
+	// nothing, not the row's transaction.
+	testStatus(t, testKind(t, resp, api.KindHistory), testKeyRowFirstReceipt, api.StatusSkipped, reasonNoAmounts)
+	if e, ok := entries["901"]; ok {
+		t.Errorf("entry 901 is written: %v", e.entry)
+	}
+}
+
+func TestOpenKey_TwoFitIsAnError(t *testing.T) {
+	resp := testPlanKeyCase(t)
+	bills := testKind(t, resp, api.KindUnpaidBills)
+	want := fmt.Sprintf(msgOpenKeyManyF, 2, "Bill · Key case Vendor B", "2026-11-03", "50.00")
+	for _, row := range []int{testKeyRowBill1, testKeyRowBill2} {
+		testStatus(t, bills, row, api.StatusError, want)
+	}
+	clearing := testKeyClearing(t, resp)
+	entries := testEntriesByTail(t, resp)
+	for _, tail := range []string{"903", "904"} {
+		testKeyNoClearing(t, testEntryOf(t, entries, tail, 2), tail, clearing)
+	}
+}
+
+func TestOpenKey_NoneFitIsAnError(t *testing.T) {
+	resp := testPlanKeyCase(t)
+	want := fmt.Sprintf(msgOpenKeyNoneF, "Invoice · Key case Customer", "2026-11-04", "Accounts receivable", "100.00")
+	testStatus(t, testKind(t, resp, api.KindOpenInvoices), testKeyRowInvoice, api.StatusError, want)
+	entries := testEntriesByTail(t, resp)
+	for _, tail := range []string{"905", "906"} {
+		if e := testEntryOf(t, entries, tail, 2); testKeyOpen(t, e) || len(e.lines) != 2 {
+			t.Errorf("entry %s: %v with lines %v, want its two lines and no open flag", tail, e.entry, e.lines)
+		}
+	}
+}
+
+// A row with an Amount keeps the rule of the full history design 7.1: the
+// first transaction of the key whose amount is the row's Amount, even when a
+// second one has the same amount (the Online case set, with a second invoice
+// 9101 ahead of the first).
+func TestOpenKey_RowWithAmountKeepsTheOldRule(t *testing.T) {
+	files := testCaseHistorySet(t)
+	for i, f := range files {
+		if f.Kind != api.KindHistory {
+			continue
+		}
+		text := string(f.Data)
+		block := "9010,,,,,,,,\n" +
+			",11/04/2026,Invoice,9101,QBO hist Customer,,QBO hist Receivable,120.00,\n" +
+			",11/04/2026,Invoice,9101,QBO hist Customer,QBO hist service,QBO hist Sales,,120.00\n" +
+			"Total for 9010,,,,,,,$120.00,$120.00\n"
+		if !strings.Contains(text, "9003,,,,,,,,\n") {
+			t.Fatal("the case Journal has no transaction 9003")
+		}
+		text = strings.Replace(text, "9003,,,,,,,,\n", block+"9003,,,,,,,,\n", 1)
+		text = strings.Replace(text, `"$1,730.00","$1,730.00"`, `"$1,850.00","$1,850.00"`, 1)
+		files[i] = testFile(t, f.Kind, f.Name, []byte(text), nil)
+	}
+	resp := testPlanHistory(t, api.Snapshot{}, files...)
+	invoices := testKind(t, resp, api.KindOpenInvoices)
+	testStatus(t, invoices, 7, api.StatusReady, "")
+	docs := testInvoices(t, resp)
+	if len(docs) != 1 || docs[0].body["memo"] != "QuickBooks Invoice 9101 [QB 9010]" {
+		t.Fatalf("invoices: %+v, want the one of transaction 9010", docs)
+	}
+	byID := testEntriesByID(t, resp)
+	if _, open, _, _ := historyTail(testText(byID["9003"].entry["memo"])); open {
+		t.Errorf("the entry of transaction 9003 has the open flag: %v", byID["9003"].entry)
 	}
 }
