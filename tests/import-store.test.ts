@@ -104,4 +104,19 @@ describe('import store files', () => {
         expect(state().refused).toEqual([])
         expect(state().unrecognised).toEqual([])
     })
+
+    it('a placed file of another kind leaves the lists of its own name only', () => {
+        state().addRefused({ name: 'a.csv', reason: 'no' })
+        state().addRefused({ name: 'other.csv', reason: 'no' })
+        state().addUnrecognised({ picked: pickedOf('b.csv'), inspect: inspectOf('b.csv', '', 1) })
+        state().addUnrecognised({
+            picked: pickedOf('another.csv'),
+            inspect: inspectOf('another.csv', '', 1),
+        })
+        state().putFile(fileOf('a.csv', 'accounts'))
+        state().putFile(fileOf('b.csv', 'balances'))
+        expect(state().files.map(f => f.key)).toEqual(['accounts', 'balances'])
+        expect(state().refused.map(item => item.name)).toEqual(['other.csv'])
+        expect(state().unrecognised.map(item => item.picked.name)).toEqual(['another.csv'])
+    })
 })

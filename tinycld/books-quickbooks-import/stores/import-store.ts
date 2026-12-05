@@ -1,6 +1,7 @@
 import {
     type InspectResponse,
     type KindCount,
+    KindHistory,
     type PlanResponse,
     SourceOnline,
 } from '@tinycld/app-generated/books-quickbooks-import-api'
@@ -149,9 +150,9 @@ export const useImportStore = create<ImportState>()(set => ({
                 unrecognised: state.unrecognised.filter(item => item.picked.name !== name),
                 refused: state.refused.filter(item => item.name !== name),
             }
-            if (file.kind === 'history') {
+            if (file.kind === KindHistory) {
                 const same = state.files.find(
-                    entry => entry.kind === 'history' && entry.picked.name === name
+                    entry => entry.kind === KindHistory && entry.picked.name === name
                 )
                 if (same) {
                     const files = state.files.map(entry =>
