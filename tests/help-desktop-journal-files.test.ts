@@ -31,6 +31,10 @@ const KEY_MANY_WORDS = KEY_MANY.slice(
 ).trim()
 const KEY_MANY_CORRECTION =
     'Give the transactions a number (Num) in QuickBooks, then export the Journal and the report again.'
+// The fixed pieces of the no-fit Error around its %s values.
+const KEY_NONE_PIECES = goConstText('server/qbo/plan_history_open.go', 'msgOpenKeyNoneF').split(
+    '%s'
+)
 // The section on transactions with no number, up to the next section.
 const noNumber = said.split('## Transactions with no number')[1]?.split('\n## ')[0] ?? ''
 // The screen's text.
@@ -118,6 +122,13 @@ describe('help/desktop-journal-files.md', () => {
         expect(noNumber).toMatch(/whose amount equals the open balance/)
         expect(noNumber).toContain(KEY_MANY_WORDS)
         expect(noNumber).toContain(KEY_MANY_CORRECTION)
+    })
+
+    it('the section on transactions with no number quotes the no-fit text of the Go source', () => {
+        expect(KEY_NONE_PIECES.length).toBeGreaterThan(1)
+        for (const piece of KEY_NONE_PIECES) {
+            expect(noNumber, piece).toContain(piece)
+        }
     })
 
     it('links the import topic', () => {
