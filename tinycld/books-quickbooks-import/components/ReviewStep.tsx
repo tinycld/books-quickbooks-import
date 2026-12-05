@@ -9,6 +9,7 @@ import { Text, View } from 'react-native'
 import { useGapsConfirm } from '../hooks/useGapsConfirm'
 import type { ImportPlan } from '../hooks/useImportPlan'
 import { useImportRun } from '../hooks/useImportRun'
+import { reviewRows } from '../lib/review-rows'
 import { useImportStore } from '../stores/import-store'
 import { CONTINUE_SHORTCUT } from './FilesStep'
 import { FrameFooter, FrameMessage } from './ImportFrame'
@@ -105,7 +106,7 @@ function ReviewReady({
     // A new plan can lack the kind of the tab chosen before; the first tab is then shown.
     const selected = plan.kinds.find(kind => kind.kind === selectedKind) ?? plan.kinds[0]
     const rows = selected
-        ? selected.rows.filter(row => filter === 'all' || row.status === filter)
+        ? reviewRows(selected.rows).filter(item => filter === 'all' || item.row.status === filter)
         : []
     const ready = plan.ready_total
     const hint = ready === 0 ? NOTHING_TO_IMPORT : gapsHint

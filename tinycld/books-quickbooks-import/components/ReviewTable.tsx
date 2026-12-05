@@ -6,7 +6,7 @@ import {
 } from '@tinycld/app-generated/books-quickbooks-import-api'
 import type { ReactElement } from 'react'
 import { FlatList, type ListRenderItem, Text, View } from 'react-native'
-import { rowKey, rowTestID } from '../lib/review-rows'
+import { type ReviewRow, reviewRowKey } from '../lib/review-rows'
 
 // Keyed by the status text of a plan row.
 const STATUS_WORD: Record<string, string> = {
@@ -96,12 +96,9 @@ function RowFile({ file }: { file: string | undefined }) {
     )
 }
 
-function TableRow({ row }: { row: PlanRow }) {
+function TableRow({ row, testID }: { row: PlanRow; testID: string }) {
     return (
-        <View
-            testID={rowTestID(row)}
-            className={`flex-row items-start border-t px-4 py-2.5 ${BOX_SIDES}`}
-        >
+        <View testID={testID} className={`flex-row items-start border-t px-4 py-2.5 ${BOX_SIDES}`}>
             <Text className="pr-3 text-sm text-muted-foreground" style={ROW_COL}>
                 {row.row}
             </Text>
@@ -126,10 +123,12 @@ function TableRow({ row }: { row: PlanRow }) {
     )
 }
 
-const renderTableRow: ListRenderItem<PlanRow> = ({ item }) => <TableRow row={item} />
+const renderTableRow: ListRenderItem<ReviewRow> = ({ item }) => (
+    <TableRow row={item.row} testID={item.testID} />
+)
 
 export interface ReviewListProps {
-    rows: PlanRow[]
+    rows: ReviewRow[]
     // The notes, the switch, the tabs and the chips scroll with the rows.
     header: ReactElement
     // Shown when the filter leaves no row.
@@ -144,7 +143,7 @@ export function ReviewTable({ rows, header, empty }: ReviewListProps) {
             testID="qbo-review-table"
             style={{ flex: 1 }}
             data={rows}
-            keyExtractor={rowKey}
+            keyExtractor={reviewRowKey}
             renderItem={renderTableRow}
             ListHeaderComponent={header}
             ListEmptyComponent={empty}

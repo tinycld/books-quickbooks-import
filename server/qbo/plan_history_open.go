@@ -192,10 +192,10 @@ type historyOpen struct {
 	productWrite *api.RecordWrite
 }
 
-// matchHistoryOpen reads the A/R Aging Detail and the A/P Aging Detail, matches each
-// row to its Journal transaction, and splits the A/R (A/P) line of the
-// transaction. It runs before settleHistory, which reads the open flag of an
-// entry.
+// matchHistoryOpen reads the A/R Aging Detail and the A/P Aging Detail,
+// matches each row to its Journal transaction, and splits the A/R (A/P) line
+// of the transaction. It runs before settleHistory, which reads the open flag
+// of an entry.
 func matchHistoryOpen(r *run) *historyOpen {
 	h := &historyOpen{}
 	byKey := historyByKey(r)

@@ -28,9 +28,14 @@ export function useGapsConfirm(gaps: readonly JournalGap[]) {
     const hint = result.success ? undefined : result.error.issues[0]?.message
     // The rule runs again on the press, also for the keyboard shortcut.
     const confirmAnd = (action: () => void) => () => void form.handleSubmit(action)()
+    // Read on every render so the form keeps its isValid subscription. isValid stays
+    // false until the resolver has run once; with no warnings there is nothing to
+    // confirm, so Import must not wait for it.
+    const { isValid } = form.formState
+    const isConfirmed = gaps.length === 0 || isValid
     return {
         control: form.control,
-        isConfirmed: form.formState.isValid,
+        isConfirmed,
         hint,
         confirmAnd,
     }

@@ -101,7 +101,7 @@ To bring every transaction from the history start through the starting date, set
 }
 ```
 
-The four reports are Journal, Inventory Valuation Detail, A/R Aging Detail and A/P Aging Detail. For A/R Aging Detail and A/P Aging Detail: Set the report date to the starting date. Run the other two reports with All Dates. This holds for the Journal of QuickBooks Online. The other reports are as of the starting date. A Desktop Journal runs from the history start through the starting date, in one file or more. The commands are the same: `cutover plan` shows the plan, and `cutover run` imports.
+The four reports are Journal, Inventory Valuation Detail, A/R Aging Detail and A/P Aging Detail. For A/R Aging Detail and A/P Aging Detail: Set the report date to the starting date. For QuickBooks Online, run the Journal and the Inventory Valuation Detail with All Dates. For QuickBooks Desktop, run the Inventory Valuation Detail with All Dates. A Desktop Journal runs from the history start through the starting date, in one file or more. The commands are the same: `cutover plan` shows the plan, and `cutover run` imports.
 
 For QuickBooks Desktop, give the Lists file as `files.lists` and a list of Journal files as `files.history`:
 
