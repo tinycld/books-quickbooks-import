@@ -524,7 +524,12 @@ async function expectOnlyTheBooksDocument(
 // write the entry after the test has failed (the run goes on until the page closes). So
 // an entry that is in Books is voided here, through the Books screens.
 async function voidLeftOpeningEntry(page: Page): Promise<void> {
-    if ((await entryCount(page, LIVE_OPENING_ENTRIES)) === 0) return
+    const leftover = await entryCount(page, LIVE_OPENING_ENTRIES)
+    if (leftover === 0) return
+    test.info().annotations.push({
+        type: 'leftover-opening-entry',
+        description: `${leftover} live opening balance entries were in Books at the start of this test; voiding them`,
+    })
     await voidOpeningBalanceEntry(page)
     expect(await entryCount(page, LIVE_OPENING_ENTRIES)).toBe(0)
 }
