@@ -1308,6 +1308,89 @@ func TestHistoryOpening_EarlyDocErrorHoldsOpening(t *testing.T) {
 	}
 }
 
+// An invoice or bill dated before FY1 whose only Error is a stock follow-on
+// (its Journal transaction has msgEntryStockF) does not hold the opening
+// balance entry: the Trial Balance's opening stock already holds the item's
+// stock (ruling D, 2026-12-04, spec 10.4.9). The row keeps its Error. An
+// early row with an Error of its own still holds both entries.
+//
+// RED, measured before the change: each balances row was the Error
+// msgEarlyDocsOpeningHeldF ("An invoice or bill dated before 2026-03-01 has an
+// error, so the opening balance entry is not written. …") and the plan wrote
+// no balances group.
+func TestHistoryOpening_EarlyDocStockErrorDoesNotHold(t *testing.T) {
+	// From 2025-12-01, Invoice 4001 (12/15/2025) and Item Receipt IR-3
+	// (02/10/2026) are in the period; fiscal month 3 makes FY1 2026-03-01, after
+	// both.
+	const start, month, fy1 = "2025-12-01", 3, "2026-03-01"
+	// An item that is not in the lists, with one row: IR-3 (row 12 of the
+	// Detail). Its key fails, and so the Journal transaction of IR-3.
+	lost := "\"Lost Item\",,,,,,,\"\",,,\"\"\n" +
+		",\"Item Receipt\",\"02/10/2026\",\"Vend A\",\"IR-3\",1,80.00,1,\"ea\",80.00,80.00\n" +
+		"\"Total Lost Item\",,,,,,,1.00,\"ea\",,80.00\n" +
+		"\"Total Inventory\",,,,,,,16.00,\"-MIXED-\",,260.00\n" +
+		"\"TOTAL\",,,,,,,16.00,\"-MIXED-\",,260.00\n"
+	const irRow = 12
+	plan := func(partyOf4001 string) api.PlanResponse {
+		t.Helper()
+		var files []File
+		for _, f := range testDesktopHistoryCase(t) {
+			switch f.Kind {
+			case api.KindInventoryHistory:
+				text := string(f.Data)
+				cut := strings.Index(text, "\"Total Inventory\"")
+				if cut < 0 {
+					t.Fatalf("the Detail has no Total Inventory line")
+				}
+				f.Data = []byte(text[:cut] + lost)
+			case api.KindOpenInvoices:
+				f.Data = []byte(strings.Replace(string(f.Data), "\"4001\",,\"Acme:Deck\"", "\"4001\",,\""+partyOf4001+"\"", 1))
+			}
+			files = append(files, f)
+		}
+		return testPlanHistoryFrom(t, start, testDesktopDate, api.Snapshot{FiscalYearStartMonth: month}, files...)
+	}
+	stockError := fmt.Sprintf(msgStockBlockF, "Item Receipt IR-3 · Vend A", fmt.Sprintf(msgEntryStockF, irRow))
+	held := fmt.Sprintf(msgEarlyDocsOpeningHeldF, fy1)
+
+	// The only early Error is the stock follow-on of IR-3.
+	resp := plan("Acme:Deck")
+	testStatus(t, testKind(t, resp, api.KindUnpaidBills), testDHRowEarly, api.StatusError, stockError)
+	for _, row := range testKind(t, resp, api.KindBalances).Rows {
+		if row.Reason == held {
+			t.Errorf("balances row %d (%s): %q %q, want no %q", row.Row, row.Name, row.Status, row.Reason, held)
+		}
+	}
+	if got := testGroupsOf(resp, api.KindBalances); got == 0 {
+		t.Errorf("no opening balance entry")
+	}
+	// The Error rows are those of the stock Error and the two Bills B-9 of the
+	// case set.
+	stockErrors := map[string]map[int]string{
+		api.KindInventoryHistory: {irRow: fmt.Sprintf(msgNoInventoryItemF, "Lost Item")},
+		api.KindHistory:          {14: fmt.Sprintf(msgEntryStockF, irRow)},
+		api.KindUnpaidBills:      {testDHRowEarly: stockError},
+	}
+	for _, k := range resp.Kinds {
+		for _, row := range k.Rows {
+			if row.Status == api.StatusError && !testDHKeyError(k.Kind, row) && stockErrors[k.Kind][row.Row] != row.Reason {
+				t.Errorf("%s row %d (%s): the Error %q", k.Kind, row.Row, row.Name, row.Reason)
+			}
+		}
+	}
+
+	// Invoice 4001 with a party that is not in the lists has an Error of its
+	// own: both entries wait for the correction. Its text names FY1.
+	resp = plan("Nobody Co")
+	testStatus(t, testKind(t, resp, api.KindUnpaidBills), testDHRowEarly, api.StatusError, stockError)
+	for _, row := range testKind(t, resp, api.KindBalances).Rows {
+		if row.Status != api.StatusError || (row.Reason != held && row.Reason != fmt.Sprintf(msgEarlyDocsHeldF, fy1)) {
+			t.Errorf("the party Error: balances row %d (%s): %q %q, want the Error %q", row.Row, row.Name, row.Status, row.Reason, held)
+		}
+	}
+	testNoOpeningEntry(t, resp)
+}
+
 // A Retained earnings row that is an Error for a reason of its own blocks the
 // entry itself: the plan does not say that the Trial Balance has no such
 // account.

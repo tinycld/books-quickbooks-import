@@ -152,6 +152,22 @@ describe('help/include-history.md', () => {
         expect(section).toMatch(/or whose date is not read/)
     })
 
+    // Ruling D (2026-12-04): a stock follow-on Error of an early document (stockFollow)
+    // does not hold the entries.
+    it('says that a stock error of an early invoice or bill does not hold the entries', () => {
+        const section =
+            said.match(
+                /^## When an invoice or bill from before the fiscal year has an error$([\s\S]*?)(?:^## |$(?![\s\S]))/m
+            )?.[1] ?? ''
+        const stock = goConstText('server/qbo/plan_history_stock.go', 'msgEntryStockF').replace(
+            '%d',
+            '…'
+        )
+        expect(section).toContain(
+            `An exception: when the only error of the invoice or bill is that its transaction has an error in the Inventory history file (${stock}), the two entries are written when nothing else holds them. The row keeps its error until you correct the Inventory history file, because the Trial Balance already holds the item's stock.`
+        )
+    })
+
     // planHistoryOpening writes the history's own opening balance entry, dated the opening
     // day: the Trial Balance less the period (deriveRow); only case a of the fiscal cases
     // checks the income and expense rows (judgeIncome).

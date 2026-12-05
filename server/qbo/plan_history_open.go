@@ -166,6 +166,9 @@ type openRow struct {
 	details        []string
 	// draft is the id of the draft an earlier run wrote.
 	draft string
+	// stockFollow is true when the row's only Error is msgStockBlockF from an
+	// entry with stockHeld: earlyDocsFailed does not count it (spec 10.4.9).
+	stockFollow bool
 }
 
 // fail makes a row that is still open an Error. It answers whether the row
@@ -617,8 +620,8 @@ func (h *historyOpen) spread() bool {
 		if o.status == api.StatusError {
 			changed = e.failPending(fmt.Sprintf(msgEntryOpenF, o.row.Number, o.side.fileName)) || changed
 		}
-		if e.status == api.StatusError {
-			changed = o.fail(fmt.Sprintf(msgStockBlockF, e.name(), e.reason)) || changed
+		if e.status == api.StatusError && o.fail(fmt.Sprintf(msgStockBlockF, e.name(), e.reason)) {
+			o.stockFollow, changed = e.stockHeld, true
 		}
 	}
 	return changed

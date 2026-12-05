@@ -455,11 +455,13 @@ func (r *run) retainedLess(fiscal int) (before, early int64) {
 // corrected row's party entry would be refused (msgPartyAfterOpening), and
 // in case b its Retained earnings line would hold the document's income,
 // which Books counts again from the document. So both entries wait for the
-// correction.
+// correction. A row whose only Error is a stock follow-on (stockFollow) does
+// not count: the Trial Balance's opening stock holds the item's stock, and the
+// row keeps its Error and its transaction stays held (spec 10.4.9).
 func (r *run) earlyDocsFailed(fy1 string) bool {
 	for _, side := range openSides {
 		for _, o := range r.openRowsOf(side) {
-			if o.document && (o.day == "" || o.day < fy1) && o.status == api.StatusError {
+			if o.document && (o.day == "" || o.day < fy1) && o.status == api.StatusError && !o.stockFollow {
 				return true
 			}
 		}

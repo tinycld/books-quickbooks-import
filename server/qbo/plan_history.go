@@ -87,6 +87,10 @@ type historyEntry struct {
 	// with the Error msgPartyAfterOpening: it is no settle target, and its
 	// Error does not spread to a payment (spec 10.4).
 	party, afterOpening bool
+	// stockHeld is true when the stock spread made the entry an Error with
+	// msgEntryStockF: a row of its key in the Inventory history file has an
+	// error (spec 10.4.9). An entry that was an Error before stays false.
+	stockHeld bool
 }
 
 // name is the name of the entry's transaction in the review.

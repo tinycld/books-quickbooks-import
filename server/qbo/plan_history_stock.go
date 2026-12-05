@@ -902,14 +902,16 @@ func (h *historyStock) spread() bool {
 		}
 		// The entry names the first row with the Error. A key whose rows the
 		// plan all skips has none: the entry gets the problem of the key.
-		reason := fmt.Sprintf(msgEntryStockKeyF, k.problem)
+		reason, rowError := fmt.Sprintf(msgEntryStockKeyF, k.problem), false
 		for i := len(k.rows) - 1; i >= 0; i-- {
 			if k.rows[i].status == api.StatusError {
-				reason = fmt.Sprintf(msgEntryStockF, k.rows[i].row.Number)
+				reason, rowError = fmt.Sprintf(msgEntryStockF, k.rows[i].row.Number), true
 			}
 		}
 		for _, e := range k.entries {
-			changed = e.failPending(reason) || changed
+			if e.failPending(reason) {
+				e.stockHeld, changed = rowError, true
+			}
 		}
 	}
 	for _, rows := range h.items {

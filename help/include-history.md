@@ -86,6 +86,8 @@ Only in this case does the line take this less. When the history starts on the f
 
 While an invoice or bill that is dated before the fiscal year, or whose date is not read, has an error in the A/R Aging Detail or A/P Aging Detail file, the opening balance entry and the income and expenses entry are not written. Thus no entry holds an amount that the correction of the document would change.
 
+An exception: when the only error of the invoice or bill is that its transaction has an error in the Inventory history file (Row … of the Inventory history file has an error.), the two entries are written when nothing else holds them. The row keeps its error until you correct the Inventory history file, because the Trial Balance already holds the item's stock.
+
 The Review step shows this error on the balance rows:
 
 An invoice or bill dated before … has an error, so the opening balance entry is not written. Correct the rows of the A/R Aging Detail and A/P Aging Detail files that have errors, then import again.
