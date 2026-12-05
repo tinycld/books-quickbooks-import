@@ -10,6 +10,7 @@ import { HistoryChoice } from './HistoryChoice'
 import { FrameFooter, useImportLayout } from './ImportFrame'
 import { KindBlock } from './KindBlock'
 import { RefusedList } from './RefusedList'
+import { SourceChoice } from './SourceChoice'
 import { UnrecognisedList } from './UnrecognisedList'
 import { UploadArea } from './UploadArea'
 
@@ -69,22 +70,24 @@ function BlockSpacer({ isVisible }: { isVisible: boolean }) {
     return <View className="flex-1 border border-transparent p-3" />
 }
 
-function fileOf(files: ImportFile[], kind: KindDef) {
-    return files.find(file => file.kind === kind.id)
+function filesOf(files: ImportFile[], kind: KindDef) {
+    return files.filter(file => file.kind === kind.id)
 }
 
-// The seven kinds in the order of the spec's Terms table, then the history kinds that
-// show (lib/kinds.ts shownKinds); 2 columns at 768 and wider.
+// The kinds of the source in its fixed order, then the history kinds and the kinds with a
+// file that show (lib/kinds.ts shownKinds); 2 columns at 768 and wider.
 function KindBlocks({ columns }: { columns: number }) {
     const files = useImportStore(s => s.files)
     const includeHistory = useImportStore(s => s.includeHistory)
+    const source = useImportStore(s => s.source)
     const kinds = shownKinds(
+        source,
         includeHistory,
         files.map(file => file.kind)
     )
     const rows = inRows(kinds, columns).map(row => {
         const blocks = row.map(kind => (
-            <KindBlock key={kind.id} kind={kind} file={fileOf(files, kind)} />
+            <KindBlock key={kind.id} kind={kind} files={filesOf(files, kind)} />
         ))
         return (
             <View key={row[0].id} className="flex-row gap-3">
@@ -98,14 +101,25 @@ function KindBlocks({ columns }: { columns: number }) {
 
 export function FilesStep({ scopeOwner }: { scopeOwner: ScopeOwner }) {
     const { isPhone, isStacked } = useImportLayout()
-    const { control, setDate, setIncludeHistory, onContinue, canContinue, hint } = useFilesForm()
+    const {
+        control,
+        setDate,
+        setIncludeHistory,
+        setHistoryStart,
+        setSource,
+        onContinue,
+        canContinue,
+        hint,
+    } = useFilesForm()
     const columns = isPhone ? 1 : 2
     return (
         <View className="gap-4">
+            <SourceChoice control={control} onStoreChange={setSource} />
             <StartingDate control={control} onStoreChange={setDate} isStacked={isStacked} />
             <HistoryChoice
                 control={control}
                 onStoreChange={setIncludeHistory}
+                onHistoryStartChange={setHistoryStart}
                 isStacked={isStacked}
             />
             <UploadArea />

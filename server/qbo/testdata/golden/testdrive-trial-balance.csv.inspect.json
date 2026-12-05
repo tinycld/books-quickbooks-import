@@ -1,5 +1,6 @@
 {
   "name": "testdrive-trial-balance.csv",
+  "source": "quickbooks-online",
   "kind": "balances",
   "fields": [
     {
@@ -33,7 +34,10 @@
   },
   "date_format": "",
   "row_count": 46,
-  "as_of": "2026-11-29",
+  "as_of": "2026-12-02",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

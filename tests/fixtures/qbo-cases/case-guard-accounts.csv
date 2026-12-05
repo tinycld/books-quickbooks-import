@@ -1,0 +1,9 @@
+QBO case Guard Company,,,,
+Account List,,,,
+
+Account Name,Type,Detail type,Description,Total balance
+QBO guard Checking,Bank,Checking,,
+QBO guard Loan,Long Term Liabilities,Notes Payable,,
+QBO guard Owner Equity,Equity,Owner's Equity,,
+QBO guard Sales,Income,Service/Fee Income,,
+TOTAL,,,,

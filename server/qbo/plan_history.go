@@ -25,7 +25,6 @@ const (
 	reasonNoAmounts    = "the transaction has no amounts"
 	noteNoJournal      = "Include history is on and there is no Journal file. Add the Journal report (All Dates), or turn Include history off."
 	msgNoJournal       = "The Journal file is missing."
-	msgHistoryOpening  = "Books has opening balances already: the history cannot come in on top of them."
 	msgHistoryLinesF   = "Books takes at most 1,000 lines in one entry; the transaction has %d."
 	msgHistoryIDF      = "The transaction id %q has a space or a bracket."
 	msgVoidEntryF      = "Void the entry %s in Books, then import again."
@@ -61,7 +60,7 @@ type historyEntryLine struct {
 // with it.
 type historyEntry struct {
 	Block historyBlock
-	// order is the place of the block in the file.
+	// order is the place of the block in the joined Journal files.
 	order int
 	// Lines are the lines of the block with their Books accounts. Out are the
 	// lines the entry is written with: the inventory history moves a line to a
@@ -80,6 +79,26 @@ type historyEntry struct {
 	// transaction, ref (spec 13.3.1), whatever the status of the transaction.
 	held bool
 	ref  api.HistoryEntryRef
+	// memo, when set, is the memo of the entry before its tail, in place of
+	// historyMemo; rowName, when set, is its name in the review and in the
+	// writes. A party entry (spec 10.4) has both: it is no Journal block.
+	memo, rowName string
+	// party is true for a party entry. afterOpening is true for a party entry
+	// with the Error msgPartyAfterOpening: it is no settle target, and its
+	// Error does not spread to a payment (spec 10.4).
+	party, afterOpening bool
+	// stockHeld is true when the stock spread made the entry an Error with
+	// msgEntryStockF: a row of its key in the Inventory history file has an
+	// error (spec 10.4.9). An entry that was an Error before stays false.
+	stockHeld bool
+}
+
+// name is the name of the entry's transaction in the review.
+func (e *historyEntry) name() string {
+	if e.rowName != "" {
+		return e.rowName
+	}
+	return historyName(e.Block)
 }
 
 func (e *historyEntry) fail(reason string) {
@@ -137,8 +156,14 @@ func historyMemo(b historyBlock, flags ...string) string {
 	if len(b.Lines) > 0 && b.Lines[0].Description != "" {
 		parts = append(parts, b.Lines[0].Description)
 	}
-	tail := historyTailText(b.ID, flags...)
-	text, _ := cut(strings.Join(parts, " · "), maxMemoLength-utf8.RuneCountInString(tail)-1)
+	return historyMemoWith(strings.Join(parts, " · "), b.ID, flags...)
+}
+
+// historyMemoWith is the text with the tail of the id and the flags, the text
+// cut so the memo fits the Books bound.
+func historyMemoWith(text, id string, flags ...string) string {
+	tail := historyTailText(id, flags...)
+	text, _ = cut(text, maxMemoLength-utf8.RuneCountInString(tail)-1)
 	return strings.TrimSpace(text) + " " + tail
 }
 
@@ -164,8 +189,7 @@ func planFullHistory(r *run) {
 		r.skipHistoryKinds()
 		return
 	}
-	journal, ok := r.sheets[api.KindHistory]
-	if !ok {
+	if _, ok := r.sheets[api.KindHistory]; !ok {
 		r.note(noteNoJournal)
 		for _, kind := range historyKinds {
 			if s, has := r.sheets[kind]; has {
@@ -181,9 +205,15 @@ func planFullHistory(r *run) {
 		}
 		return
 	}
-	planHistory(r, journal)
+	planHistory(r)
+	checkReportSums(r)
+	r.checkUnread()
+	planPartyOpenings(r)
 	stock := matchHistoryStock(r)
 	open := matchHistoryOpen(r)
+	// Before settleHistory, which holds the new transactions on it.
+	r.openingLinesDiffer = openingLinesDiffer(r)
+	useHistory(r)
 	settleHistory(r)
 	stock.settle(r)
 	open.settle(r)
@@ -201,7 +231,8 @@ func planFullHistory(r *run) {
 	r.emitSetup()
 	open.emitProduct(r)
 	r.emitDocs()
-	planHistoryBalances(r)
+	partyOpeningLess(r)
+	planHistoryOpening(r)
 }
 
 // skipHistoryKinds makes each row of a history file Skipped: the user gave the
@@ -213,8 +244,8 @@ func (r *run) skipHistoryKinds() {
 			continue
 		}
 		if kind == api.KindHistory {
-			for _, b := range readHistory(s) {
-				r.addRow(kind, api.PlanRow{Row: b.Row, Name: historyName(b), Status: api.StatusSkipped, Reason: reasonHistoryOff})
+			for _, b := range r.journalBlocks() {
+				r.addRow(kind, api.PlanRow{Row: b.Row, Name: historyName(b), Status: api.StatusSkipped, Reason: reasonHistoryOff, File: r.rowFile(b)})
 			}
 			continue
 		}
@@ -233,11 +264,11 @@ func historyRowName(s sheet, row Row) string {
 	return fmt.Sprintf("Row %d", row.Number)
 }
 
-// planHistory reads the transactions of the Journal file and applies the
-// rules that need no other file and no Books record: the date, the problems
-// of the block, the accounts and the names.
-func planHistory(r *run, s sheet) {
-	for i, b := range readHistory(s) {
+// planHistory reads the transactions of the Journal files, joined, and
+// applies the rules that need no other file and no Books record: the date,
+// the problems of the block, the accounts and the names.
+func planHistory(r *run) {
+	for i, b := range r.journalBlocks() {
 		e := &historyEntry{Block: b, order: i}
 		r.history = append(r.history, e)
 		readHistoryEntry(r, e)
@@ -249,6 +280,8 @@ func readHistoryEntry(r *run, e *historyEntry) {
 	switch {
 	case b.Day != "" && b.Day > r.req.Date:
 		e.status, e.reason = api.StatusSkipped, reasonAfterStart
+	case b.Day != "" && b.Day < r.historyStart:
+		e.status, e.reason = api.StatusSkipped, reasonBeforeStart
 	case b.Problem != "":
 		e.fail(b.Problem)
 	case b.Empty:
@@ -262,32 +295,37 @@ func readHistoryEntry(r *run, e *historyEntry) {
 		return
 	}
 	for _, line := range b.Lines {
-		account, problem := usableAccount(r, line.Account)
+		account, problem := r.historyAccount(line.Account)
 		if problem != "" {
 			e.fail(problem)
 			return
 		}
 		out := historyEntryLine{historyLine: line, account: account}
+		// Spec 7.2: a Desktop line names its own party; an Online block names
+		// the party of all its lines.
+		name := b.Name
+		if r.source == api.SourceDesktop {
+			name = line.Name
+		}
 		switch account.typ {
 		case "accounts_receivable":
-			out.customer = r.historyParty(e, r.customers, r.inactiveCustomers, detailNoCustomerF)
+			out.customer = r.historyParty(e, name, r.customers, r.inactiveCustomers, detailNoCustomerF)
 		case "accounts_payable":
-			out.vendor = r.historyParty(e, r.vendors, r.inactiveVendors, detailNoVendorF)
+			out.vendor = r.historyParty(e, name, r.vendors, r.inactiveVendors, detailNoVendorF)
 		}
 		e.Lines = append(e.Lines, out)
 	}
 	e.Out = append([]historyEntryLine{}, e.Lines...)
 }
 
-// historyParty answers the id of the customer or vendor that the block's Name
-// is, or "" with a detail on the entry: Books refuses an inactive name on a
-// line, and a name it does not have cannot be on one.
-func (r *run) historyParty(e *historyEntry, byName map[string]string, inactive map[string]bool, noneF string) string {
-	name := e.Block.Name
+// historyParty answers the id of the customer or vendor that name is, or ""
+// with a detail on the entry: Books refuses an inactive name on a line, and a
+// name it does not have cannot be on one.
+func (r *run) historyParty(e *historyEntry, name string, byName map[string]string, inactive map[string]bool, noneF string) string {
 	if name == "" {
 		return ""
 	}
-	id, ok := byName[Fold(name)]
+	id, ok := byName[r.foldName(name)]
 	detail := ""
 	switch {
 	case !ok:
@@ -309,16 +347,7 @@ func (r *run) historyParty(e *historyEntry, byName map[string]string, inactive m
 // settleHistory applies the rules that need the Books records: an entry that
 // an earlier run wrote, the close date, and an opening balance entry.
 func settleHistory(r *run) {
-	stored := map[string]api.HistoryEntryRef{}
-	for _, ref := range r.req.Snapshot.HistoryEntries {
-		if id, _, _, ok := historyTail(ref.Memo); ok {
-			// The snapshot has no order: a posted entry wins over a draft of
-			// the same id, or the plan would post a second copy.
-			if prev, taken := stored[id]; !taken || (prev.Status == "draft" && ref.Status != "draft") {
-				stored[id] = ref
-			}
-		}
-	}
+	stored := storedHistoryEntries(r)
 	closeDate := r.req.Snapshot.CloseDate
 	for _, e := range r.history {
 		e.ref, e.held = stored[e.Block.ID]
@@ -336,18 +365,54 @@ func settleHistory(r *run) {
 			}
 		case exists && ref.Status != "draft":
 			e.status, e.reason = api.StatusSkipped, reasonExists
+		// Spec 10.2.7: while the opening lines in Books differ from the
+		// files', each transaction of the period that Books does not hold
+		// would put the difference in Books a second way; it waits for the
+		// void, a draft of an earlier run too. A party entry is no period
+		// transaction: its rules are those of spec 10.4.
+		case r.openingLinesDiffer && !e.party:
+			e.fail(msgOpeningLinesDiffer)
 		// A draft keeps the split of its flags: posted with a flag the file no
 		// longer asks for, it leaves a clearing account unbalanced.
 		case exists && ((open && !e.open) || (stock && !e.stock)):
 			e.fail(msgDeleteDraft)
-		case closeDate != "" && e.Block.Day <= closeDate:
+		// Spec 10.1.4: a close date on or after the opening day closes the
+		// whole period.
+		case closeDate != "" && r.openingDay != "" && r.openingDay <= closeDate:
 			e.fail(fmt.Sprintf(msgClosedF, closeDate))
+		// Spec 10.2.7: on top of opening balances that are not the history's
+		// own, the period would bring their amounts a second time. The
+		// history's own entry holds only the balances before the period.
+		case r.foreignOpening():
+			e.fail(msgHistoryForeignOpening)
+		// Spec 10.4: the opening balance entry is written after the party
+		// entries and is less only those that Books got (partyOpeningLess).
+		// In Books without the party's entry, it holds the party's balance in
+		// the account's total: the entry, or its documents, would count it
+		// two times.
+		case e.party && !exists && r.isOwnOpening(r.openingDay):
+			e.fail(msgPartyAfterOpening)
+			e.afterOpening = true
 		case exists:
 			e.draft = ref.ID
-		case r.booksHasOpeningEntry():
-			e.fail(msgHistoryOpening)
 		}
 	}
+}
+
+// storedHistoryEntries is the entries of earlier runs that Books holds, by the
+// id of their tail.
+func storedHistoryEntries(r *run) map[string]api.HistoryEntryRef {
+	stored := map[string]api.HistoryEntryRef{}
+	for _, ref := range r.req.Snapshot.HistoryEntries {
+		if id, _, _, ok := historyTail(ref.Memo); ok {
+			// The snapshot has no order: a posted entry wins over a draft of
+			// the same id, or the plan would post a second copy.
+			if prev, taken := stored[id]; !taken || (prev.Status == "draft" && ref.Status != "draft") {
+				stored[id] = ref
+			}
+		}
+	}
+	return stored
 }
 
 // finishHistory makes each entry that is still open Ready, adds its record to
@@ -367,7 +432,8 @@ func finishHistory(r *run) {
 			details = append([]string{b.Day + ", " + centsText(historyTotal(e.Out)) + "."}, details...)
 		}
 		r.addRow(api.KindHistory, api.PlanRow{
-			Row: b.Row, Name: historyName(b), Detail: strings.Join(details, " "), Status: e.status, Reason: e.reason,
+			Row: b.Row, Name: e.name(), Detail: strings.Join(details, " "), Status: e.status, Reason: e.reason,
+			File: r.rowFile(b),
 		})
 	}
 }
@@ -385,7 +451,11 @@ func historyTotal(lines []historyEntryLine) int64 {
 // the post. An entry that an earlier run left as a draft is only posted.
 func (r *run) entryDoc(e *historyEntry) plannedDoc {
 	b := e.Block
-	name := historyName(b)
+	name := e.name()
+	memo := historyMemo(b, e.flags()...)
+	if e.memo != "" {
+		memo = historyMemoWith(e.memo, b.ID, e.flags()...)
+	}
 	doc := plannedDoc{
 		day: b.Day, rank: docRankEntry, order: e.order, kind: api.KindHistory,
 		done: []api.KindCount{{Kind: api.KindHistory, Rows: 1}},
@@ -399,7 +469,7 @@ func (r *run) entryDoc(e *historyEntry) plannedDoc {
 			Op: api.OpCreate, Collection: "books_journal_entries", ID: id,
 			Body: body(map[string]any{
 				"id": id, "date": b.Day, "status": "draft", "origin": "manual", "doc_type": "journal",
-				"memo": historyMemo(b, e.flags()...),
+				"memo": memo,
 			}),
 			Row: b.Row, Name: name, Kind: api.KindHistory,
 		})

@@ -1,0 +1,6 @@
+,"On Hand","U/M","Avg Cost","Asset Value","% of Tot Asset","Sales Price","Retail Value","% of Tot Retail"
+"Inventory",,,,,,,,
+"Inactive case Other (Inactive case Hidden)",1,"ea",10.00,10.00,12.5%,12.00,12.00,12.5%
+"Inactive case Shown",7,"ea",10.00,70.00,87.5%,12.00,84.00,87.5%
+"Total Inventory",8,"ea",,80.00,100.0%,,96.00,100.0%
+"TOTAL",8,"ea",,80.00,100.0%,,96.00,100.0%

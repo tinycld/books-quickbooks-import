@@ -15,7 +15,7 @@ import (
 const (
 	testPostedBody     = `{"revision":2,"status":"posted"}`
 	testOpeningMemo    = "QuickBooks import: opening balances"
-	testIncomeMemo     = "QuickBooks import: income and expenses through 2026-11-29"
+	testIncomeMemo     = "QuickBooks import: income and expenses through " + testDate
 	testOBE            = "snapobe00000001"
 	testExistsReason   = "Books has opening balances already"
 	testIncomeExists   = "the income and expenses entry exists already"
@@ -252,11 +252,48 @@ func testReadyCount(t *testing.T, k api.PlanKind, rows []testRealRow, balanceShe
 	return n
 }
 
+// entryLines applies the limits of an entry itself, so a later planner that
+// builds a part's lines again gets them too.
+func TestPlanBalances_EntryLinesLimits(t *testing.T) {
+	r := newRun(api.PlanRequest{}, testCounter(), nil)
+	obe := accountRef{id: "snapobe00000001", fullName: "Opening Balance Equity"}
+	part := func(amounts ...int64) *entryPart {
+		p := &entryPart{kind: api.KindBalances}
+		for i, amount := range amounts {
+			id := fmt.Sprintf("snaplimit%06d", i)
+			p.rows = append(p.rows, &balanceRow{row: Row{Number: i + 1}, name: id, amount: amount, account: accountRef{id: id}, found: true, status: api.StatusReady})
+		}
+		return p
+	}
+
+	// A Ready row with no amount gives no line: the entry has too few.
+	few := part(0)
+	if _, lines, _ := r.entryLines(few, obe); lines != nil || few.rows[0].status != api.StatusSkipped || few.rows[0].reason != reasonNoBalance {
+		t.Errorf("too few lines: lines %v, row %+v; want none and the row Skipped %q", lines, few.rows[0], reasonNoBalance)
+	}
+
+	// 1,000 rows and the Opening Balance Equity line: one line too many.
+	many := part(make([]int64, maxEntryLines)...)
+	for _, b := range many.rows {
+		b.amount = 1
+	}
+	_, lines, notes := r.entryLines(many, obe)
+	if lines != nil || notes != nil {
+		t.Errorf("too many lines: lines %d, notes %v; want none", len(lines), notes)
+	}
+	want := fmt.Sprintf(msgTooManyLinesF, maxEntryLines+1)
+	for _, b := range many.rows {
+		if b.status != api.StatusError || b.reason != want {
+			t.Fatalf("too many lines: row %+v; want the Error %q", b, want)
+		}
+	}
+}
+
 func TestPlanBalances_OpeningEntry(t *testing.T) {
-	resp := testPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
+	resp := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
 	rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
 	e := testOneEntry(t, resp, "balances")
-	want := map[string]any{"date": "2026-11-29", "status": "draft", "origin": "opening_balance", "doc_type": "journal"}
+	want := map[string]any{"date": testDate, "status": "draft", "origin": "opening_balance", "doc_type": "journal"}
 	for key, w := range want {
 		if e.entry[key] != w {
 			t.Errorf("entry %s = %v, want %v", key, e.entry[key], w)
@@ -296,7 +333,7 @@ func TestPlanBalances_OpeningEntry(t *testing.T) {
 }
 
 func TestPlanBalances_OpeningBalanceEquityLine(t *testing.T) {
-	resp := testPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
+	resp := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
 	rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
 	obe := testAccountID(t, rows, "Opening Balance Equity")
 	// The opening values of the real items on Inventory Asset (596.25;
@@ -335,7 +372,7 @@ func TestPlanBalances_OpeningBalanceEquityLine(t *testing.T) {
 func TestPlanBalances_InventoryAsset(t *testing.T) {
 	const notePrefix = "Inventory Asset: the trial balance has"
 	t.Run("the real set", func(t *testing.T) {
-		resp := testPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
+		resp := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
 		rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
 		lines := testCheckEntry(t, testOneEntry(t, resp, "balances"))
 		if line, has := lines[testAccountID(t, rows, "Inventory Asset")]; has {
@@ -354,8 +391,8 @@ func TestPlanBalances_InventoryAsset(t *testing.T) {
 	})
 	t.Run("a difference", func(t *testing.T) {
 		files := testRealSet(t, "testdrive-trial-balance.csv")[:3]
-		files = append(files, testBalancesFile(t, "Nov 29, 2026", [3]string{"Inventory Asset", "700.00", ""}))
-		resp := testPlan(t, api.Snapshot{}, files...)
+		files = append(files, testBalancesFile(t, "Dec 2, 2026", [3]string{"Inventory Asset", "700.00", ""}))
+		resp := testRealPlan(t, api.Snapshot{}, files...)
 		testStatus(t, testKind(t, resp, "balances"), 6, api.StatusReady, "")
 		var assetID string
 		for _, a := range testSnapshotFrom(t, resp).Accounts {
@@ -379,7 +416,7 @@ func TestPlanBalances_InventoryAsset(t *testing.T) {
 	t.Run("the items are in Books from an earlier run", func(t *testing.T) {
 		// Run 1 brought the accounts, the products and the inventory; Books
 		// posted the opening stock of the items. Run 2 adds the trial balance.
-		first := testPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")[:3]...)
+		first := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")[:3]...)
 		snap := testSnapshotFrom(t, first)
 		bodies := map[string]map[string]any{}
 		for _, w := range testWrites(first, "products") {
@@ -405,7 +442,7 @@ func TestPlanBalances_InventoryAsset(t *testing.T) {
 		if onAsset != 59625 {
 			t.Fatalf("the items in Books on Inventory Asset have %d, want 59625", onAsset)
 		}
-		resp := testPlan(t, snap, testRealSet(t, "testdrive-trial-balance.csv")...)
+		resp := testRealPlan(t, snap, testRealSet(t, "testdrive-trial-balance.csv")...)
 		products := testKind(t, resp, "products")
 		for _, r := range products.Rows {
 			if r.Status != api.StatusSkipped || r.Reason != "already exists" {
@@ -433,8 +470,8 @@ func TestPlanBalances_InventoryAsset(t *testing.T) {
 			rows = append(rows, [3]string{name, "1.00", ""})
 		}
 		files := testRealSet(t, "testdrive-trial-balance.csv")[:3]
-		files = append(files, testBalancesFile(t, "Nov 29, 2026", rows...))
-		resp := testPlan(t, snap, files...)
+		files = append(files, testBalancesFile(t, "Dec 2, 2026", rows...))
+		resp := testRealPlan(t, snap, files...)
 		testStatus(t, testKind(t, resp, "balances"), 6, api.StatusError, "Books takes at most 1,000 lines in one entry; the file has 1001.")
 		if n := len(testEntries(t, resp, "balances")); n != 0 {
 			t.Fatalf("%d opening entries, want none", n)
@@ -448,13 +485,13 @@ func TestPlanBalances_InventoryAsset(t *testing.T) {
 }
 
 func TestPlanBalances_IncomeExpensesEntry(t *testing.T) {
-	resp := testPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
+	resp := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
 	rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
 	if !resp.HasIncomeExpenses {
 		t.Error("HasIncomeExpenses = false, want true: the file has income and expense rows")
 	}
 	e := testOneEntry(t, resp, api.KindIncomeExpenses)
-	want := map[string]any{"origin": "manual", "memo": testIncomeMemo, "date": "2026-11-29", "status": "draft", "doc_type": "journal"}
+	want := map[string]any{"origin": "manual", "memo": testIncomeMemo, "date": testDate, "status": "draft", "doc_type": "journal"}
 	for key, w := range want {
 		if e.entry[key] != w {
 			t.Errorf("entry %s = %v, want %v", key, e.entry[key], w)
@@ -497,7 +534,7 @@ func TestPlanBalances_IncomeExpensesEntry(t *testing.T) {
 }
 
 func TestPlanBalances_IncomeExpensesOff(t *testing.T) {
-	on := testPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
+	on := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
 	off := testPlanFull(t, testDate, false, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
 	rows := testRealBalances(t, off, "testdrive-trial-balance.csv")
 	if n := len(testEntries(t, off, api.KindIncomeExpenses)); n != 0 {
@@ -535,7 +572,7 @@ func TestPlanBalances_IncomeExpensesOff(t *testing.T) {
 }
 
 func TestPlanBalances_GroupOrder(t *testing.T) {
-	resp := testPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
+	resp := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
 	entries := 0
 	lastBalances, firstIncome := -1, len(resp.Writes)
 	for i, g := range resp.Writes {
@@ -574,8 +611,8 @@ func TestPlanBalances_GroupOrder(t *testing.T) {
 }
 
 func TestPlanBalances_XLSXEqualsCSV(t *testing.T) {
-	fromCSV := testPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
-	fromXLSX := testPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.xlsx")...)
+	fromCSV := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
+	fromXLSX := testRealPlan(t, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.xlsx")...)
 	if n := len(testEntries(t, fromCSV, "balances")); n != 1 {
 		t.Fatalf("%d opening entries from the csv, want 1", n)
 	}
@@ -589,7 +626,7 @@ func TestPlanBalances_XLSXEqualsCSV(t *testing.T) {
 
 func TestPlanBalances_ExistingEntries(t *testing.T) {
 	t.Run("an opening balance entry", func(t *testing.T) {
-		resp := testPlan(t, api.Snapshot{OpeningBalanceDate: "2026-01-01"}, testRealSet(t, "testdrive-trial-balance.csv")...)
+		resp := testRealPlan(t, api.Snapshot{OpeningBalanceDate: "2026-01-01"}, testRealSet(t, "testdrive-trial-balance.csv")...)
 		k := testKind(t, resp, "balances")
 		if len(k.Rows) == 0 {
 			t.Fatal("no balances rows")
@@ -607,8 +644,21 @@ func TestPlanBalances_ExistingEntries(t *testing.T) {
 			}
 		}
 	})
+	// A row that is Skipped for itself keeps its own reason when Books has
+	// opening balances: row 6 is an inactive account with no amount.
+	t.Run("an opening balance entry and a row with no balance", func(t *testing.T) {
+		snap := testBalanceSnapshot()
+		snap.OpeningBalanceDate = "2026-01-01"
+		resp := testPlan(t, snap, testBalancesFile(t, "Nov 29, 2026",
+			[3]string{"QBO case Checking", "100.00", ""},
+			[3]string{"QBO case Old", "", ""},
+		))
+		k := testKind(t, resp, "balances")
+		testStatus(t, k, 6, api.StatusSkipped, testExistsReason)
+		testStatus(t, k, 7, api.StatusSkipped, reasonNoBalance)
+	})
 	t.Run("an income and expenses entry", func(t *testing.T) {
-		resp := testPlan(t, api.Snapshot{IncomeExpensesEntry: true}, testRealSet(t, "testdrive-trial-balance.csv")...)
+		resp := testRealPlan(t, api.Snapshot{IncomeExpensesEntry: true}, testRealSet(t, "testdrive-trial-balance.csv")...)
 		rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
 		k := testKind(t, resp, "balances")
 		for _, r := range rows {
@@ -671,11 +721,47 @@ func TestPlanBalances_NoOpeningBalanceEquity(t *testing.T) {
 	}
 }
 
+// testWithoutOBE is accounts without the Opening Balance Equity account.
+func testWithoutOBE(accounts []api.SnapshotAccount) []api.SnapshotAccount {
+	var out []api.SnapshotAccount
+	for _, a := range accounts {
+		if a.DetailType != "opening_balance_equity" {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// An entry with no line needs no Opening Balance Equity account (spec
+// 10.2.2); the opening stock of an item makes a line of a 0 row.
+func TestPlanBalances_NoOpeningBalanceEquityNeeded(t *testing.T) {
+	zero := testBalancesFile(t, "Nov 29, 2026",
+		[3]string{"QBO case Checking", "0.00", ""},
+		[3]string{"QBO case Inventory", "", "0.00"},
+	)
+	snap := testBalanceSnapshot()
+	snap.Accounts = append(testWithoutOBE(snap.Accounts),
+		api.SnapshotAccount{ID: "snapinvent00001", FullName: "QBO case Inventory", Type: "other_current_asset", DetailType: "inventory"})
+	resp := testPlan(t, snap, zero)
+	k := testKind(t, resp, "balances")
+	testStatus(t, k, 6, api.StatusSkipped, reasonNoBalance)
+	testStatus(t, k, 7, api.StatusSkipped, reasonNoBalance)
+	if len(resp.Writes) != 0 {
+		t.Errorf("%d groups, want none", len(resp.Writes))
+	}
+
+	snap.Products = []api.SnapshotProduct{{ID: "snapprod0000001", Name: "QBO case Widget", Type: "inventory", OpeningValue: 5000, AssetAccount: "snapinvent00001"}}
+	resp = testPlan(t, snap, zero)
+	k = testKind(t, resp, "balances")
+	testStatus(t, k, 6, api.StatusError, msgNoOBE)
+	testStatus(t, k, 7, api.StatusError, msgNoOBE)
+}
+
 func TestPlanBalances_EarlierDraft(t *testing.T) {
 	files := func() []File { return testRealSet(t, "testdrive-trial-balance.csv") }
 	t.Run("the opening entry", func(t *testing.T) {
 		snap := api.Snapshot{OpeningBalanceID: "abc", OpeningBalanceStatus: "draft", OpeningBalanceMemo: testOpeningMemo, OpeningBalanceDate: testDate}
-		resp := testPlan(t, snap, files()...)
+		resp := testRealPlan(t, snap, files()...)
 		rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
 		var groups []api.WriteGroup
 		for _, g := range resp.Writes {
@@ -717,7 +803,7 @@ func TestPlanBalances_EarlierDraft(t *testing.T) {
 	})
 	t.Run("the income and expenses entry", func(t *testing.T) {
 		snap := api.Snapshot{IncomeExpensesID: "def", IncomeExpensesStatus: "draft", IncomeExpensesEntry: true}
-		resp := testPlan(t, snap, files()...)
+		resp := testRealPlan(t, snap, files()...)
 		rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
 		var groups []api.WriteGroup
 		for _, g := range resp.Writes {
@@ -757,7 +843,7 @@ func TestPlanBalances_EarlierDraft(t *testing.T) {
 			OpeningBalanceID: "abc", OpeningBalanceStatus: "posted", OpeningBalanceMemo: testOpeningMemo, OpeningBalanceDate: testDate,
 			IncomeExpensesID: "def", IncomeExpensesStatus: "draft", IncomeExpensesEntry: true,
 		}
-		resp := testPlan(t, snap, files()...)
+		resp := testRealPlan(t, snap, files()...)
 		rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
 		k := testKind(t, resp, "balances")
 		pl := 0
@@ -772,7 +858,7 @@ func TestPlanBalances_EarlierDraft(t *testing.T) {
 				t.Errorf("row %d (%s): status %q, detail %q; want ready, %q", r.row, r.name, got.Status, got.Detail, testEarlierRunText)
 			}
 		}
-		const note = "Opening balances exist in Books (as of 2026-11-29). The import leaves them."
+		const note = "Opening balances exist in Books (as of " + testDate + "). The import leaves them."
 		if n := testHasNote(resp, note); n != 1 {
 			t.Errorf("note %q %d times, want once; notes %q", note, n, resp.Notes)
 		}
@@ -803,7 +889,7 @@ func TestPlanBalances_EarlierDraft(t *testing.T) {
 	})
 	t.Run("a draft of the import for another date", func(t *testing.T) {
 		snap := api.Snapshot{OpeningBalanceID: "abc", OpeningBalanceStatus: "draft", OpeningBalanceMemo: testOpeningMemo, OpeningBalanceDate: "2026-11-28"}
-		resp := testPlan(t, snap, files()...)
+		resp := testRealPlan(t, snap, files()...)
 		k := testKind(t, resp, "balances")
 		if len(k.Rows) == 0 {
 			t.Fatal("no balances rows")
@@ -841,7 +927,7 @@ func TestPlanBalances_EarlierDraft(t *testing.T) {
 	})
 	t.Run("rows that are not Ready", func(t *testing.T) {
 		snap := testBalanceSnapshot()
-		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "draft", testOpeningMemo, testDate
+		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "draft", testOpeningMemo, testCaseDate
 		snap.IncomeExpensesID, snap.IncomeExpensesStatus, snap.IncomeExpensesEntry = "def", "draft", true
 		resp := testPlan(t, snap, testBalancesFile(t, "Nov 29, 2026",
 			[3]string{"QBO case Checking", "100.00", ""},
@@ -885,7 +971,7 @@ func TestPlanBalances_EarlierDraft(t *testing.T) {
 		{"a draft with another memo", api.Snapshot{OpeningBalanceID: "abc", OpeningBalanceStatus: "draft", OpeningBalanceMemo: "Typed in Books", OpeningBalanceDate: testDate}},
 	} {
 		t.Run(c.what, func(t *testing.T) {
-			resp := testPlan(t, c.snap, files()...)
+			resp := testRealPlan(t, c.snap, files()...)
 			k := testKind(t, resp, "balances")
 			for _, r := range k.Rows {
 				testStatus(t, k, r.Row, api.StatusSkipped, testExistsReason)
@@ -970,7 +1056,7 @@ func TestPlanBalances_IncomeExpensesByOwnState(t *testing.T) {
 	files := func() []File { return testRealSet(t, "testdrive-trial-balance.csv") }
 	ownPosted := api.Snapshot{OpeningBalanceID: "abc", OpeningBalanceStatus: "posted", OpeningBalanceMemo: testOpeningMemo, OpeningBalanceDate: testDate}
 	t.Run("the import's posted opening entry and no income and expenses entry", func(t *testing.T) {
-		resp := testPlan(t, ownPosted, files()...)
+		resp := testRealPlan(t, ownPosted, files()...)
 		rows := testRealBalances(t, resp, "testdrive-trial-balance.csv")
 		k := testKind(t, resp, "balances")
 		for _, r := range rows {
@@ -980,7 +1066,7 @@ func TestPlanBalances_IncomeExpensesByOwnState(t *testing.T) {
 		}
 		testPlannedIncome(t, resp, rows)
 		testNoGroup(t, resp, "balances")
-		const note = "Opening balances exist in Books (as of 2026-11-29). The import leaves them."
+		const note = "Opening balances exist in Books (as of " + testDate + "). The import leaves them."
 		if n := testHasNote(resp, note); n != 1 {
 			t.Errorf("note %q %d times, want once; notes %q", note, n, resp.Notes)
 		}
@@ -988,7 +1074,7 @@ func TestPlanBalances_IncomeExpensesByOwnState(t *testing.T) {
 	t.Run("the import's draft of the Starting date and no income and expenses entry", func(t *testing.T) {
 		snap := ownPosted
 		snap.OpeningBalanceStatus = "draft"
-		resp := testPlan(t, snap, files()...)
+		resp := testRealPlan(t, snap, files()...)
 		testPlannedIncome(t, resp, testRealBalances(t, resp, "testdrive-trial-balance.csv"))
 	})
 	t.Run("the import's posted opening entry with the switch off", func(t *testing.T) {
@@ -1023,7 +1109,7 @@ func TestPlanBalances_IncomeExpensesByOwnState(t *testing.T) {
 		}, testExistsReason},
 	} {
 		t.Run(c.what, func(t *testing.T) {
-			resp := testPlan(t, c.snap, files()...)
+			resp := testRealPlan(t, c.snap, files()...)
 			k := testKind(t, resp, "balances")
 			pl := 0
 			for _, r := range testRealBalances(t, resp, "testdrive-trial-balance.csv") {
@@ -1043,7 +1129,7 @@ func TestPlanBalances_IncomeExpensesByOwnState(t *testing.T) {
 	}
 	t.Run("rows of the built case", func(t *testing.T) {
 		snap := testBalanceSnapshot()
-		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "posted", testOpeningMemo, testDate
+		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "posted", testOpeningMemo, testCaseDate
 		resp := testPlan(t, snap, testBalancesFile(t, "Nov 29, 2026",
 			[3]string{"QBO case Checking", "100.00", ""},
 			[3]string{"QBO case Sales", "", "100.00"},
@@ -1073,7 +1159,7 @@ func TestPlanBalances_IncomeExpensesByOwnState(t *testing.T) {
 			}
 		}
 		snap := api.Snapshot{Accounts: accounts}
-		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "posted", testOpeningMemo, testDate
+		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "posted", testOpeningMemo, testCaseDate
 		resp := testPlan(t, snap, testBalancesFile(t, "Nov 29, 2026",
 			[3]string{"QBO case Checking", "100.00", ""},
 			[3]string{"QBO case Sales", "", "100.00"},
@@ -1115,6 +1201,16 @@ func TestPlanBalances_PostRules(t *testing.T) {
 		if _, has := testCheckEntry(t, testOneEntry(t, resp, "balances"))["snapold00000001"]; has {
 			t.Error("a line for the inactive account, want none")
 		}
+	})
+	t.Run("a second row of an inactive account", func(t *testing.T) {
+		resp := testPlan(t, testBalanceSnapshot(), testBalancesFile(t, "Nov 29, 2026",
+			[3]string{"QBO case Checking", "100.00", ""},
+			[3]string{"QBO case Old", "5.00", ""},
+			[3]string{"QBO case Old", "3.00", ""},
+		))
+		k := testKind(t, resp, "balances")
+		testStatus(t, k, 7, api.StatusError, "QBO case Old is inactive in Books.")
+		testStatus(t, k, 8, api.StatusError, fmt.Sprintf(msgSameNameF, 7))
 	})
 	t.Run("1,001 lines", func(t *testing.T) {
 		snap, file := testManyBanks(t, 1000)

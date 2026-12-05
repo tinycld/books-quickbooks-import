@@ -1,0 +1,12 @@
+,"Type","Date","Name","Num","Qty","Cost","On Hand","U/M","Avg Cost","Asset Value"
+"Inventory",,,,,,,"",,,""
+"Old Part",,,,,,,"",,,""
+,"Check","05/01/2026","Vend A","1111",3,30.00,3,"ea",10.00,30.00
+"Total Old Part",,,,,,,3.00,"ea",,30.00
+"Poly (6 MIL CLR)",,,,,,,"",,,""
+,"Inventory Adjust","12/31/2025",,,10,"",10,"Roll",12.50,125.00
+,"Check","04/15/2026","Vend A","1110",4,50.00,14,"Roll",12.50,175.00
+,"Sales Receipt","06/10/2026","Acme","3001",-2,"",12,"Roll",12.50,150.00
+"Total Poly (6 MIL CLR)",,,,,,,12.00,"Roll",,150.00
+"Total Inventory",,,,,,,15.00,"-MIXED-",,180.00
+"TOTAL",,,,,,,15.00,"-MIXED-",,180.00

@@ -1,0 +1,84 @@
+{
+  "name": "desktop-journal-2026.csv",
+  "source": "quickbooks-desktop",
+  "kind": "history",
+  "fields": [
+    {
+      "id": "date",
+      "label": "Date",
+      "required": true,
+      "is_date": true
+    },
+    {
+      "id": "type",
+      "label": "Transaction type",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "number",
+      "label": "Number",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "name",
+      "label": "Name",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "description",
+      "label": "Description",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "account",
+      "label": "Account",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "debit",
+      "label": "Debit",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "credit",
+      "label": "Credit",
+      "required": true,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "Trans #",
+    "Type",
+    "Date",
+    "Num",
+    "Name",
+    "Memo",
+    "Account",
+    "Debit",
+    "Credit"
+  ],
+  "mapping": {
+    "account": 6,
+    "credit": 8,
+    "date": 2,
+    "debit": 7,
+    "description": 5,
+    "name": 4,
+    "number": 3,
+    "type": 1
+  },
+  "date_format": "M/D/YYYY",
+  "row_count": 3828,
+  "as_of": "",
+  "first_date": "2026-01-02",
+  "last_date": "2026-11-30",
+  "lists": [],
+  "problem": "",
+  "refused": false
+}

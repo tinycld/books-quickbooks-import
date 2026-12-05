@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"time"
 
 	"tinycld.org/cli/client"
 	"tinycld.org/packages/books-quickbooks-import/api"
@@ -12,6 +13,9 @@ import (
 // and hooks/useBooksSnapshot.ts reads too.
 const (
 	openingEntriesFilter = "origin = 'opening_balance' && status != 'void'"
+	// The lines of the opening entry: found by the entry's origin, and Go keeps
+	// the lines of the entry the snapshot names.
+	openingLinesFilter   = "entry.origin = 'opening_balance' && entry.status != 'void'"
 	incomeEntriesFilter  = "memo ~ '" + api.MemoIncomeExpensesPrefix + "%' && status != 'void'"
 	importedOrdersFilter = "memo ~ '" + api.MemoOrderPrefix + "%'"
 	// The records of an earlier full history: not void, and the memo holds
@@ -33,6 +37,27 @@ type snapshotSettings struct {
 	CloseDate     string `json:"close_date"`
 	CostingMethod string `json:"costing_method"`
 	CostingLocked bool   `json:"costing_locked"`
+	// 0 when the row has none; the server reads 0 as January.
+	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
+}
+
+// openingDay is the day before historyStart, YYYY-MM-DD; "" for a text that
+// is not a real day. The planner dates the opening entries of a history on it.
+// A real day follows the TypeScript isRealDay (lib/days.ts): YYYY-MM-DD, the
+// month has the day, and the year is 1900 or later.
+func openingDay(historyStart string) string {
+	day, err := time.Parse("2006-01-02", historyStart)
+	if err != nil || day.Year() < 1900 {
+		return ""
+	}
+	return day.AddDate(0, 0, -1).Format("2006-01-02")
+}
+
+type snapshotOpeningLine struct {
+	Entry   string `json:"entry"`
+	Account string `json:"account"`
+	Debit   int64  `json:"debit"`
+	Credit  int64  `json:"credit"`
 }
 
 type snapshotEntry struct {
@@ -49,7 +74,7 @@ type snapshotEntry struct {
 // snapshot holds the entries, adjustments, invoices and bills of an earlier
 // full history too, with the party lines of its entries and the ids of its
 // entries that a posted entry reverses; a cutover does not read them.
-func loadSnapshot(ctx context.Context, c *client.Client, date string, history bool) (api.Snapshot, error) {
+func loadSnapshot(ctx context.Context, c *client.Client, date, historyStart string, history bool) (api.Snapshot, error) {
 	snap := api.Snapshot{}
 	var err error
 	if snap.Accounts, err = client.ListAll[api.SnapshotAccount](ctx, c, "books_accounts", "", ""); err != nil {
@@ -83,6 +108,7 @@ func loadSnapshot(ctx context.Context, c *client.Client, date string, history bo
 		snap.CloseDate = settings[0].CloseDate
 		snap.CostingMethod = settings[0].CostingMethod
 		snap.CostingLocked = settings[0].CostingLocked
+		snap.FiscalYearStartMonth = settings[0].FiscalYearStartMonth
 	}
 	if len(opening) > 0 {
 		snap.OpeningBalanceDate = opening[0].Date
@@ -90,8 +116,27 @@ func loadSnapshot(ctx context.Context, c *client.Client, date string, history bo
 		snap.OpeningBalanceStatus = opening[0].Status
 		snap.OpeningBalanceMemo = opening[0].Memo
 	}
+	// Empty, not nil, so the request holds [] and not null.
+	snap.OpeningBalanceLines = []api.OpeningLine{}
+	if snap.OpeningBalanceID != "" {
+		lines, err := client.ListAll[snapshotOpeningLine](ctx, c, "books_journal_lines", openingLinesFilter, "")
+		if err != nil {
+			return snap, err
+		}
+		for _, line := range lines {
+			if line.Entry == snap.OpeningBalanceID {
+				snap.OpeningBalanceLines = append(snap.OpeningBalanceLines, api.OpeningLine{Account: line.Account, Debit: line.Debit, Credit: line.Credit})
+			}
+		}
+	}
+	// A history dates its entry on the opening day; a start that is not a day
+	// names no entry (the plan refuses the request).
+	incomeDay := date
+	if history {
+		incomeDay = openingDay(historyStart)
+	}
 	for _, entry := range income {
-		if entry.Memo == api.MemoIncomeExpensesPrefix+date {
+		if incomeDay != "" && entry.Memo == api.MemoIncomeExpensesPrefix+incomeDay {
 			snap.IncomeExpensesID = entry.ID
 			snap.IncomeExpensesStatus = entry.Status
 			snap.IncomeExpensesEntry = true

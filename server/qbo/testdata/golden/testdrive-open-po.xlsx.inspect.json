@@ -1,5 +1,6 @@
 {
   "name": "testdrive-open-po.xlsx",
+  "source": "quickbooks-online",
   "kind": "purchase-orders",
   "fields": [
     {
@@ -78,6 +79,9 @@
   "date_format": "M/D/YYYY",
   "row_count": 1,
   "as_of": "",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

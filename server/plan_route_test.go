@@ -3,11 +3,13 @@ package booksquickbooksimport
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -68,7 +70,7 @@ func testAccountsRequest(t *testing.T) (api.PlanRequest, testPart) {
 		t.Fatalf("Inspect kind %q, want accounts", inspected.Kind)
 	}
 	req := api.PlanRequest{
-		Date:  "2026-11-29",
+		Date:  "2026-12-02",
 		Files: []api.PlanFile{{Kind: "accounts", Part: "files.0", Mapping: inspected.Mapping, DateFormat: inspected.DateFormat}},
 	}
 	return req, testPart{part: "files.0", fileName: "testdrive-accounts.csv", data: data}
@@ -169,6 +171,10 @@ func testHistoryRequest(t *testing.T, history bool) (api.PlanRequest, []testPart
 		t.Fatalf("Inspect kind %q, want %s", inspected.Kind, api.KindHistory)
 	}
 	req.History = history
+	if history {
+		// 24 days before the first transaction (2026-06-25): no warning.
+		req.HistoryStart = "2026-06-01"
+	}
 	req.Files = append(req.Files, api.PlanFile{Kind: api.KindHistory, Part: "files.1", Mapping: inspected.Mapping, DateFormat: inspected.DateFormat})
 	return req, []testPart{accounts, {part: "files.1", fileName: "testdrive-journal.csv", data: data}}
 }
@@ -200,9 +206,10 @@ func TestPlanRoute_PlansTheHistoryWhenTheRequestAsks(t *testing.T) {
 	ta := newInspectApp(t)
 	req, parts := testHistoryRequest(t, true)
 	got := testPlanAnswer(t, ta.postPlan(t, ta.signedInUser(t, false), req, parts...))
-	// 126 transactions of the real Journal have amounts.
-	if k := testHistoryKind(t, got); k.Ready != 126 {
-		t.Errorf("history: %d Ready, %d Skipped, %d Errors; want 126 Ready", k.Ready, k.Skipped, k.Errors)
+	// 126 transactions of the real Journal have amounts; one of them is after
+	// the Starting date.
+	if k := testHistoryKind(t, got); k.Ready != 125 {
+		t.Errorf("history: %d Ready, %d Skipped, %d Errors; want 125 Ready", k.Ready, k.Skipped, k.Errors)
 	}
 	groups := 0
 	for _, g := range got.Writes {
@@ -212,6 +219,171 @@ func TestPlanRoute_PlansTheHistoryWhenTheRequestAsks(t *testing.T) {
 	}
 	if groups == 0 {
 		t.Error("the plan has no history group")
+	}
+}
+
+func casesFile(t *testing.T, dir, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "tests", "fixtures", dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// testCasePlanFile is a file of the plan with the kind, the mapping and the
+// date format that Inspect gives it.
+func testCasePlanFile(t *testing.T, name, part string, data []byte) (api.PlanFile, testPart) {
+	t.Helper()
+	inspected := qbo.Inspect(name, data, "")
+	if inspected.Kind == "" || inspected.Refused {
+		t.Fatalf("%s: Inspect kind %q, problem %q", name, inspected.Kind, inspected.Problem)
+	}
+	file := api.PlanFile{Kind: inspected.Kind, Part: part, Mapping: inspected.Mapping, DateFormat: inspected.DateFormat}
+	return file, testPart{part: part, fileName: name, data: data}
+}
+
+// testJournalCaseRequest is the plan of the QBO case history: its four list
+// files, then each of the Journal parts (the file name of part n is
+// "journal-<n>.csv").
+func testJournalCaseRequest(t *testing.T, journals ...[]byte) (api.PlanRequest, []testPart) {
+	t.Helper()
+	req := api.PlanRequest{Date: "2026-11-29", History: true, HistoryStart: "2026-11-01"}
+	var parts []testPart
+	for i, name := range []string{"case-history-accounts.csv", "case-history-customers.csv", "case-history-vendors.csv", "case-history-products.csv"} {
+		file, part := testCasePlanFile(t, name, fmt.Sprintf("files.%d", i), casesFile(t, "qbo-cases", name))
+		req.Files = append(req.Files, file)
+		parts = append(parts, part)
+	}
+	for i, data := range journals {
+		file, part := testCasePlanFile(t, fmt.Sprintf("journal-%d.csv", i+1), fmt.Sprintf("file_history_%d", i+1), data)
+		req.Files = append(req.Files, file)
+		parts = append(parts, part)
+	}
+	return req, parts
+}
+
+// cutJournal cuts the case Journal after the line that starts with the text,
+// and gives both parts the heading rows.
+func cutJournal(t *testing.T, afterLine string) (first, second []byte) {
+	t.Helper()
+	whole := string(casesFile(t, "qbo-cases", "case-history-journal.csv"))
+	at := strings.Index(whole, afterLine)
+	if at < 0 {
+		t.Fatalf("no line %q in the case Journal", afterLine)
+	}
+	end := at + strings.Index(whole[at:], "\n") + 1
+	heading := strings.Join(strings.SplitAfter(whole, "\n")[:5], "")
+	return []byte(whole[:end]), []byte(heading + whole[end:])
+}
+
+func historyRowCount(t *testing.T, got api.PlanResponse) int {
+	t.Helper()
+	return len(testHistoryKind(t, got).Rows)
+}
+
+func TestPlanRoute_TakesTwoJournalFiles(t *testing.T) {
+	ta := newInspectApp(t)
+	token := ta.signedInUser(t, false)
+	whole := casesFile(t, "qbo-cases", "case-history-journal.csv")
+	oneReq, oneParts := testJournalCaseRequest(t, whole)
+	one := testPlanAnswer(t, ta.postPlan(t, token, oneReq, oneParts...))
+
+	first, second := cutJournal(t, "Total for 9002")
+	req, parts := testJournalCaseRequest(t, first, second)
+	got := testPlanAnswer(t, ta.postPlan(t, token, req, parts...))
+	if len(got.JournalFiles) != 2 || got.JournalFiles[0].File != "journal-1.csv" || got.JournalFiles[1].File != "journal-2.csv" {
+		t.Fatalf("journal_files = %+v, want the two parts in date order", got.JournalFiles)
+	}
+	if got.JournalFiles[0].Last >= got.JournalFiles[1].First {
+		t.Errorf("journal_files = %+v, want the first part before the second", got.JournalFiles)
+	}
+	for _, row := range testHistoryKind(t, got).Rows {
+		if row.File == "" {
+			t.Errorf("history row %d has no file", row.Row)
+		}
+	}
+	if two, whole := historyRowCount(t, got), historyRowCount(t, one); two != whole || two == 0 {
+		t.Errorf("two parts: %d history rows, one file: %d; want the same count", two, whole)
+	}
+}
+
+func TestPlanRoute_AnswersTheJournalWarnings(t *testing.T) {
+	ta := newInspectApp(t)
+	req, parts := testJournalCaseRequest(t, casesFile(t, "qbo-cases", "case-history-journal.csv"))
+	req.HistoryStart = "2026-06-01"
+	got := testPlanAnswer(t, ta.postPlan(t, ta.signedInUser(t, false), req, parts...))
+	want := []api.JournalGap{{
+		From: "2026-06-01",
+		To:   "2026-11-01",
+		Text: "No transactions from 2026-06-01 to 2026-11-01. If a Journal file is missing, add it. If the company had no transactions then, confirm.",
+	}}
+	if !reflect.DeepEqual(got.JournalGaps, want) {
+		t.Errorf("journal_gaps = %+v, want %+v", got.JournalGaps, want)
+	}
+	groups := 0
+	for _, g := range got.Writes {
+		if g.Kind == api.KindHistory {
+			groups++
+		}
+	}
+	if groups == 0 {
+		t.Error("the plan has no history write group")
+	}
+}
+
+func TestPlanRoute_RefusesTooManyFiles(t *testing.T) {
+	ta := newInspectApp(t)
+	token := ta.signedInUser(t, false)
+	max := len(qbo.Kinds()) - 1 + api.MaxJournalFiles
+	req := api.PlanRequest{Date: "2026-12-02"}
+	for i := 0; i <= max; i++ {
+		req.Files = append(req.Files, api.PlanFile{Kind: api.KindAccounts, Part: fmt.Sprintf("files.%d", i)})
+	}
+	msg := testRefusal(t, ta.postPlan(t, token, req))
+	if want := fmt.Sprintf("A plan reads at most %d files.", max); msg != want {
+		t.Errorf("message %q, want %q", msg, want)
+	}
+
+	// MaxJournalFiles Journal files, each one day apart so none overlaps, are
+	// planned.
+	heading := strings.Join(strings.SplitAfter(string(casesFile(t, "qbo-cases", "case-history-journal.csv")), "\n")[:5], "")
+	journals := make([][]byte, api.MaxJournalFiles)
+	for i := range journals {
+		group, day := 9001+i, 2+i
+		body := fmt.Sprintf("%d,,,,,,,,\n"+
+			",11/%02d/2026,Deposit,,,QBO hist deposit,QBO hist Checking,\"1,000.00\",\n"+
+			",11/%02d/2026,Deposit,,,,QBO hist Sales,,\"1,000.00\"\n"+
+			"Total for %d,,,,,,,\"$1,000.00\",\"$1,000.00\"\n", group, day, day, group)
+		journals[i] = []byte(heading + body)
+	}
+	jreq, parts := testJournalCaseRequest(t, journals...)
+	rec := ta.postPlan(t, token, jreq, parts...)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d Journal files: status %d: %s", api.MaxJournalFiles, rec.Code, rec.Body.String())
+	}
+	got := testPlanAnswer(t, rec)
+	if len(got.JournalFiles) != api.MaxJournalFiles {
+		t.Errorf("journal_files has %d entries, want %d", len(got.JournalFiles), api.MaxJournalFiles)
+	}
+}
+
+func TestPlanRoute_TakesAListsFile(t *testing.T) {
+	ta := newInspectApp(t)
+	data := casesFile(t, "qbd-cases", "case-lists-accounts.iif")
+	req := api.PlanRequest{Date: "2026-12-02", Files: []api.PlanFile{{Kind: api.KindLists, Part: "files.0"}}}
+	got := testPlanAnswer(t, ta.postPlan(t, ta.signedInUser(t, false), req, testPart{part: "files.0", fileName: "case-lists-accounts.iif", data: data}))
+	rows := 0
+	for _, k := range got.Kinds {
+		if k.Kind == api.KindLists {
+			t.Errorf("the plan has a kind %q", api.KindLists)
+		}
+		if k.Kind == api.KindAccounts {
+			rows = len(k.Rows)
+		}
+	}
+	if rows == 0 {
+		t.Errorf("the plan has no accounts rows: %+v", got.Kinds)
 	}
 }
 

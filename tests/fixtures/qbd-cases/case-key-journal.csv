@@ -1,0 +1,20 @@
+"Trans #","Type","Date","Num","Name","Memo","Account","Debit","Credit"
+"901","Item Receipt","11/02/2026",,"Key case Vendor A","Key case parts","2000 · Accounts Payable","",0.00
+,,,,"Key case Vendor A","Key case parts","6000 · Key case Supplies",0.00,""
+,,,,,,,0.00,0.00
+"902","Item Receipt","11/02/2026",,"Key case Vendor A","Key case parts","2000 · Accounts Payable","",271.20
+,,,,"Key case Vendor A","Key case parts","6000 · Key case Supplies",271.20,""
+,,,,,,,271.20,271.20
+"903","Bill","11/03/2026",,"Key case Vendor B","Key case first","2000 · Accounts Payable","",50.00
+,,,,"Key case Vendor B","Key case first","6000 · Key case Supplies",50.00,""
+,,,,,,,50.00,50.00
+"904","Bill","11/03/2026",,"Key case Vendor B","Key case second","2000 · Accounts Payable","",50.00
+,,,,"Key case Vendor B","Key case second","6000 · Key case Supplies",50.00,""
+,,,,,,,50.00,50.00
+"905","Invoice","11/04/2026",,"Key case Customer","Key case job","1200 · Accounts Receivable",300.00,""
+,,,,"Key case Customer","Key case job","4000 · Key case Sales","",300.00
+,,,,,,,300.00,300.00
+"906","Invoice","11/04/2026",,"Key case Customer","Key case small job","1200 · Accounts Receivable",120.00,""
+,,,,"Key case Customer","Key case small job","4000 · Key case Sales","",120.00
+,,,,,,,120.00,120.00
+"TOTAL",,,,,,,791.20,791.20

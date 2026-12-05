@@ -1,0 +1,43 @@
+{
+  "name": "desktop-trial-balance-cash.csv",
+  "source": "quickbooks-desktop",
+  "kind": "balances",
+  "fields": [
+    {
+      "id": "account",
+      "label": "Account",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "debit",
+      "label": "Debit",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "credit",
+      "label": "Credit",
+      "required": true,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "Debit",
+    "Credit"
+  ],
+  "mapping": {
+    "account": 0,
+    "credit": 2,
+    "debit": 1
+  },
+  "date_format": "",
+  "row_count": 121,
+  "as_of": "2026-11-30",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
+  "problem": "",
+  "refused": false
+}

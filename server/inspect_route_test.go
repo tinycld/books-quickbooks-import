@@ -146,6 +146,33 @@ func TestInspectRoute_AnswersTheKind(t *testing.T) {
 	}
 }
 
+func TestInspectRoute_AnswersAListsFile(t *testing.T) {
+	ta := newInspectApp(t)
+	data, err := os.ReadFile(filepath.Join("..", "tests", "fixtures", "qbd-cases", "case-lists.iif"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := ta.post(t, ta.signedInUser(t, false), "case-lists.iif", data, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
+	}
+	var got api.InspectResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode %s: %v", rec.Body.String(), err)
+	}
+	if got.Kind != api.KindLists || got.Source != api.SourceDesktop || got.Refused {
+		t.Fatalf("answer = %+v, want the lists of a Desktop file", got)
+	}
+	if len(got.Lists) != 4 {
+		t.Fatalf("lists = %+v, want four", got.Lists)
+	}
+	for i, want := range []int{3, 2, 1, 2} {
+		if got.Lists[i].Rows != want {
+			t.Errorf("lists[%d] = %+v, want %d rows", i, got.Lists[i], want)
+		}
+	}
+}
+
 func TestInspectRoute_ForcedKind(t *testing.T) {
 	ta := newInspectApp(t)
 	rec := ta.post(t, ta.signedInUser(t, false), "testdrive-accounts.csv", accountsFile(t), map[string]string{"kind": "vendors"})

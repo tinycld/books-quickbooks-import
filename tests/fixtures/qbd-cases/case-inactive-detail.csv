@@ -1,0 +1,11 @@
+,"Type","Date","Name","Num","Qty","Cost","On Hand","U/M","Avg Cost","Asset Value"
+"Inventory",,,,,,,"",,,""
+"Inactive case Other (Inactive case Hidden)",,,,,,,"",,,""
+,"Inventory Adjust","11/02/2026",,,1,"",1,"ea",10.00,10.00
+"Total Inactive case Other (Inactive case Hidden)",,,,,,,1.00,"ea",,10.00
+"Inactive case Shown",,,,,,,"",,,""
+,"Inventory Adjust","11/02/2026",,,4,"",4,"ea",10.00,40.00
+,"Bill","11/05/2026","Inactive case Vendor","B1",3,30.00,7,"ea",10.00,70.00
+"Total Inactive case Shown",,,,,,,7.00,"ea",,70.00
+"Total Inventory",,,,,,,8.00,"ea",,80.00
+"TOTAL",,,,,,,8.00,"ea",,80.00

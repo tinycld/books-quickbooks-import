@@ -1,5 +1,7 @@
 package qbo
 
+import "tinycld.org/packages/books-quickbooks-import/api"
+
 // headerScanRows is how many rows from the top the header row may be in.
 const headerScanRows = 20
 
@@ -88,14 +90,17 @@ var headingLists = map[string]map[string][]string{
 		"date":         {"Date", "Transaction date"},
 		"type":         {"Transaction type"},
 		"number":       {"Num", "No."},
+		"party":        {"Customer full name"},
 		"terms":        {"Term", "Terms"},
 		"due_date":     {"Due date"},
+		"amount":       {"Amount"},
 		"open_balance": {"Open balance"},
 	},
 	"unpaid-bills": {
 		"date":         {"Date", "Transaction date"},
 		"type":         {"Transaction type"},
 		"number":       {"Num", "No."},
+		"party":        {"Vendor display name"},
 		"due_date":     {"Due date"},
 		"amount":       {"Amount"},
 		"open_balance": {"Open balance"},
@@ -139,6 +144,9 @@ func (s headingSet) any(headings ...string) bool {
 type signature struct {
 	kind    string
 	matches func(headingSet) bool
+	// old is the problem of a layout that is refused, not read (spec 3.3.10),
+	// or "".
+	old string
 }
 
 // signatures is in the order they are tried. Open purchase orders come
@@ -148,59 +156,97 @@ type signature struct {
 // the Inventory Valuation Summary, and the Journal the Debit and Credit of the
 // Trial Balance.
 var signatures = []signature{
-	{"history", func(s headingSet) bool {
+	{kind: "history", matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Account Name", "Account", "Account full name") && s.any("Debit") && s.any("Credit")
 	}},
-	{"inventory-history", func(s headingSet) bool {
+	{kind: "inventory-history", matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Qty", "Quantity") && s.any("Inventory cost")
 	}},
-	// Past due is an optional column of Open Invoices too: Unpaid Bills also
-	// needs its Amount column and the absence of Open Invoices' Term column.
-	{"unpaid-bills", func(s headingSet) bool {
+	// The Aging Detail reports name their side by the party column; they come
+	// before the old layouts, which an A/R aging file with Past due and Amount
+	// columns would match as Unpaid Bills.
+	{kind: "unpaid-bills", matches: func(s headingSet) bool {
+		return s.any("Transaction type") && s.any("Vendor display name") && s.any("Open balance")
+	}},
+	{kind: "open-invoices", matches: func(s headingSet) bool {
+		return s.any("Transaction type") && s.any("Customer full name") && s.any("Open balance")
+	}},
+	// The old Unpaid Bills and Open Invoices reports, which are refused. Past due
+	// is an optional column of Open Invoices too: Unpaid Bills also needs its
+	// Amount column and the absence of Open Invoices' Term column.
+	{kind: "unpaid-bills", old: ProblemOldUnpaidBills, matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Open balance") && s.any("Due date") && s.any("Past due") &&
 			s.any("Amount") && !s.any("Term", "Terms")
 	}},
-	{"open-invoices", func(s headingSet) bool {
+	{kind: "open-invoices", old: ProblemOldOpenInvoices, matches: func(s headingSet) bool {
 		return s.any("Transaction type") && s.any("Open balance") && s.any("Due date")
 	}},
-	{"purchase-orders", func(s headingSet) bool {
+	{kind: "purchase-orders", matches: func(s headingSet) bool {
 		return s.any("Num") && s.any("Vendor display name", "Vendor") && s.any("Product/Service")
 	}},
-	{"accounts", func(s headingSet) bool {
+	{kind: "accounts", matches: func(s headingSet) bool {
 		// Type is not part of it: a file without its Type column is still an
 		// account list, and the Map step shows the required field unmapped.
 		return s.any("Account Name", "Account") && s.any("Detail type", "Total balance")
 	}},
-	{"customers", func(s headingSet) bool {
+	{kind: "customers", matches: func(s headingSet) bool {
 		return s.any("Name", "Customer") && s.any("Open Balance") && !s.any("1099 Tracking") && !s.any("Vendor")
 	}},
-	{"vendors", func(s headingSet) bool {
+	{kind: "vendors", matches: func(s headingSet) bool {
 		return s.any("Vendor") || (s.any("Name") && s.any("1099 Tracking"))
 	}},
-	{"products", func(s headingSet) bool {
+	{kind: "products", matches: func(s headingSet) bool {
 		return s.any("Product/Service Name") || (s.any("Item type") && s.any("Income Account"))
 	}},
-	{"inventory", func(s headingSet) bool {
+	{kind: "inventory", matches: func(s headingSet) bool {
 		return s.any("Qty") && s.any("Asset Value")
 	}},
-	{"balances", func(s headingSet) bool {
+	{kind: "balances", matches: func(s headingSet) bool {
 		return s.any("Debit") && s.any("Credit") && len(s) <= 4
 	}},
 }
 
-func signatureOf(kind string) func(headingSet) bool {
-	for _, sig := range signatures {
-		if sig.kind == kind {
-			return sig.matches
+// oldLayout answers the problem, the kind and the source of a header row of an
+// old Open Invoices or Unpaid Bills layout (spec 3.3.10), or "" when the row is
+// no such header. The first signature the row matches, Desktop first, decides:
+// an Aging Detail header matches its own signature before the old one.
+func oldLayout(row []string) (problem, kind, source string) {
+	set := newHeadingSet(row)
+	for _, list := range []struct {
+		signatures []signature
+		source     string
+	}{{desktopSignatures, api.SourceDesktop}, {signatures, api.SourceOnline}} {
+		for _, sig := range list.signatures {
+			if sig.matches(set) {
+				if sig.old == "" {
+					return "", "", ""
+				}
+				return sig.old, sig.kind, list.source
+			}
 		}
 	}
-	return func(headingSet) bool { return false }
+	return "", "", ""
+}
+
+// signatureOf matches a row that one of the kind's signatures matches.
+func signatureOf(kind string) func(headingSet) bool {
+	return func(s headingSet) bool {
+		for _, sig := range signatures {
+			if sig.kind == kind && sig.matches(s) {
+				return true
+			}
+		}
+		return false
+	}
 }
 
 // detect finds the header row of an unnamed file: the first of the first 20
 // rows that matches the signature of a kind. It answers the row index and
 // the kind, or -1 when no row matches.
 func detect(grid [][]string) (int, Kind) {
+	if header, kind := detectDesktop(grid); header >= 0 {
+		return header, kind
+	}
 	for i := 0; i < len(grid) && i < headerScanRows; i++ {
 		set := newHeadingSet(grid[i])
 		for _, sig := range signatures {
@@ -217,6 +263,9 @@ func detect(grid [][]string) (int, Kind) {
 // of the first 20 rows that matches the kind's signature, else the first of
 // them with two or more non-blank cells (a file the user set the kind of).
 func headerRowOf(grid [][]string, kind Kind) int {
+	if header := desktopHeader(grid, kind); header >= 0 {
+		return header
+	}
 	matches := signatureOf(kind.ID)
 	for i := 0; i < len(grid) && i < headerScanRows; i++ {
 		if matches(newHeadingSet(grid[i])) {

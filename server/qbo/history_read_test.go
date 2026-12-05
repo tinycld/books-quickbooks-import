@@ -51,7 +51,7 @@ func TestReadHistory_TheRealJournal(t *testing.T) {
 			}
 			first := blocks[0]
 			want := historyBlock{
-				ID: "4", Row: 7, Day: "2026-06-20", Type: "Deposit",
+				ID: "4", Row: 7, Day: "2026-06-25", Type: "Deposit",
 				Lines: []historyLine{
 					{Row: 7, Account: "Checking", Description: "Opening Balance", Debit: 500000},
 					{Row: 8, Account: "Opening Balance Equity", Credit: 500000},

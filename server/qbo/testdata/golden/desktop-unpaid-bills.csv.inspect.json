@@ -1,0 +1,16 @@
+{
+  "name": "desktop-unpaid-bills.csv",
+  "source": "quickbooks-desktop",
+  "kind": "unpaid-bills",
+  "fields": [],
+  "headings": [],
+  "mapping": {},
+  "date_format": "",
+  "row_count": 0,
+  "as_of": "",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
+  "problem": "This is the Unpaid Bills report. Export the A/P Aging Detail report as of the starting date.",
+  "refused": true
+}

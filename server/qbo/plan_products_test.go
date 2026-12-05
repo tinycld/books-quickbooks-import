@@ -87,7 +87,7 @@ func testRealProductCells(t *testing.T) map[int][]string {
 var testRealProductMapping = map[string]int{"income_account": 10, "expense_account": 11, "inventory_account": 12, "type": 3}
 
 func TestPlanProducts_RealFiles(t *testing.T) {
-	resp := testPlan(t, api.Snapshot{},
+	resp := testRealPlan(t, api.Snapshot{},
 		testRealFile(t, "accounts", "testdrive-accounts.csv"),
 		testRealFile(t, "products", "testdrive-products.csv"),
 	)
@@ -142,7 +142,7 @@ func TestPlanProducts_RealFiles(t *testing.T) {
 func TestPlanProducts_AccountsFromBooksOrMissing(t *testing.T) {
 	cells := testRealProductCells(t)
 	t.Run("no accounts", func(t *testing.T) {
-		resp := testPlan(t, api.Snapshot{}, testRealFile(t, "products", "testdrive-products.csv"))
+		resp := testRealPlan(t, api.Snapshot{}, testRealFile(t, "products", "testdrive-products.csv"))
 		k := testKind(t, resp, "products")
 		for _, r := range k.Rows {
 			row := cells[r.Row]
@@ -164,13 +164,13 @@ func TestPlanProducts_AccountsFromBooksOrMissing(t *testing.T) {
 		}
 	})
 	t.Run("accounts in Books", func(t *testing.T) {
-		accounts := testPlan(t, api.Snapshot{}, testRealFile(t, "accounts", "testdrive-accounts.csv"))
+		accounts := testRealPlan(t, api.Snapshot{}, testRealFile(t, "accounts", "testdrive-accounts.csv"))
 		snap := testSnapshotFrom(t, accounts)
 		idOf := map[string]string{}
 		for _, a := range snap.Accounts {
 			idOf[a.FullName] = a.ID
 		}
-		resp := testPlan(t, snap, testRealFile(t, "products", "testdrive-products.csv"))
+		resp := testRealPlan(t, snap, testRealFile(t, "products", "testdrive-products.csv"))
 		k := testKind(t, resp, "products")
 		bodyKey := map[string]string{"income_account": "income_account", "expense_account": "expense_account", "inventory_account": "asset_account"}
 		for _, r := range k.Rows {
@@ -333,7 +333,7 @@ func TestPlanProducts_Body(t *testing.T) {
 		"id": w.ID, "type": "inventory", "name": "QBO case Widget", "vendor_part_no": "W100-01",
 		"price": float64(2000), "cost": float64(800),
 		"income_account": "snapsales000001", "expense_account": "snapcogs0000001", "asset_account": "snapstock000001",
-		"purchases": true, "opening_quantity": float64(3), "opening_value": float64(2400), "opening_date": testDate,
+		"purchases": true, "opening_quantity": float64(3), "opening_value": float64(2400), "opening_date": testCaseDate,
 	}
 	if !reflect.DeepEqual(b, want) {
 		t.Errorf("body %v,\nwant %v", b, want)
@@ -354,7 +354,7 @@ func TestPlanProducts_InventoryValuationFile(t *testing.T) {
 			openingValues[id] = v
 		}
 	})
-	resp := testPlan(t, api.Snapshot{},
+	resp := testRealPlan(t, api.Snapshot{},
 		testRealFile(t, "accounts", "testdrive-accounts.csv"),
 		testRealFile(t, "products", "testdrive-products.csv"),
 		testRealFile(t, "inventory", "testdrive-inventory-valuation.xlsx"),
@@ -416,8 +416,8 @@ func TestPlanProducts_OpeningStockWithoutValuationFile(t *testing.T) {
 				income: "QBO case Sales", expense: "QBO case COGS", asset: "QBO case Stock asset"},
 		))
 		testStatus(t, testKind(t, resp, "products"), 2, api.StatusReady, "")
-		if _, b := testWriteOf(t, resp, "products", 2); b["opening_quantity"] != float64(4) || b["opening_value"] != float64(1000) || b["opening_date"] != testDate {
-			t.Errorf("opening %v, %v, %v; want 4, 1000, %s", b["opening_quantity"], b["opening_value"], b["opening_date"], testDate)
+		if _, b := testWriteOf(t, resp, "products", 2); b["opening_quantity"] != float64(4) || b["opening_value"] != float64(1000) || b["opening_date"] != testCaseDate {
+			t.Errorf("opening %v, %v, %v; want 4, 1000, %s", b["opening_quantity"], b["opening_value"], b["opening_date"], testCaseDate)
 		}
 		if n := testHasNote(resp, testNoValuationNote); n != 1 {
 			t.Errorf("the note %q is there %d times, want once; notes %q", testNoValuationNote, n, resp.Notes)
@@ -540,13 +540,13 @@ func TestPlanProducts_OpeningBalancesInBooks(t *testing.T) {
 	}{
 		{"an opening entry of another date", func(s *api.Snapshot) { s.OpeningBalanceDate = "2026-01-01" }},
 		{"the import's posted entry", func(s *api.Snapshot) {
-			s.OpeningBalanceID, s.OpeningBalanceStatus, s.OpeningBalanceMemo, s.OpeningBalanceDate = "abc", "posted", "QuickBooks import: opening balances", testDate
+			s.OpeningBalanceID, s.OpeningBalanceStatus, s.OpeningBalanceMemo, s.OpeningBalanceDate = "abc", "posted", "QuickBooks import: opening balances", testCaseDate
 		}},
 		{"the import's draft of the Starting date", func(s *api.Snapshot) {
-			s.OpeningBalanceID, s.OpeningBalanceStatus, s.OpeningBalanceMemo, s.OpeningBalanceDate = "abc", "draft", "QuickBooks import: opening balances", testDate
+			s.OpeningBalanceID, s.OpeningBalanceStatus, s.OpeningBalanceMemo, s.OpeningBalanceDate = "abc", "draft", "QuickBooks import: opening balances", testCaseDate
 		}},
 		{"a draft made by hand", func(s *api.Snapshot) {
-			s.OpeningBalanceID, s.OpeningBalanceStatus, s.OpeningBalanceMemo, s.OpeningBalanceDate = "abc", "draft", "Typed in Books", testDate
+			s.OpeningBalanceID, s.OpeningBalanceStatus, s.OpeningBalanceMemo, s.OpeningBalanceDate = "abc", "draft", "Typed in Books", testCaseDate
 		}},
 	}
 	item := testProduct{name: "QBO case Widget", quantity: "3", typ: "Inventory", cost: "8.00",
@@ -642,7 +642,7 @@ func TestPlanProducts_OpeningBalancesInBooks(t *testing.T) {
 			{ID: "snaplabor000001", Name: "QBO case Labor", Type: "service"},
 			{ID: "snapoldprod0001", Name: "QBO case Old", Type: "inventory", OpeningValue: 1000, AssetAccount: "snapstock000001"},
 		}
-		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "draft", testOpeningMemo, testDate
+		snap.OpeningBalanceID, snap.OpeningBalanceStatus, snap.OpeningBalanceMemo, snap.OpeningBalanceDate = "abc", "draft", testOpeningMemo, testCaseDate
 		resp := testPlan(t, snap,
 			testProductsFile(t, item, service),
 			testInventoryFile(t,
@@ -666,7 +666,7 @@ func TestPlanProducts_OpeningBalancesInBooks(t *testing.T) {
 	})
 	t.Run("a date rule comes first", func(t *testing.T) {
 		snap := testProductSnapshot()
-		snap.OpeningBalanceDate, snap.CloseDate = "2026-01-01", testDate
+		snap.OpeningBalanceDate, snap.CloseDate = "2026-01-01", testCaseDate
 		resp := testPlan(t, snap, testProductsFile(t, item), testInventoryFile(t, [3]string{"QBO case Widget", "3", "24.00"}))
 		testStatus(t, testKind(t, resp, "inventory"), 5, api.StatusError, "The books are closed through 2026-11-29.")
 		got := testRow(t, testKind(t, resp, "products"), 2)

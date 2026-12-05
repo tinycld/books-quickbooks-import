@@ -1,0 +1,93 @@
+{
+  "name": "desktop-inventory-valuation-detail.csv",
+  "source": "quickbooks-desktop",
+  "kind": "inventory-history",
+  "fields": [
+    {
+      "id": "date",
+      "label": "Date",
+      "required": true,
+      "is_date": true
+    },
+    {
+      "id": "product",
+      "label": "Product",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "type",
+      "label": "Transaction type",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "number",
+      "label": "Number",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "name",
+      "label": "Name",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "quantity",
+      "label": "Quantity",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "value",
+      "label": "Inventory cost",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "quantity_after",
+      "label": "Quantity on hand",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "value_after",
+      "label": "Asset value",
+      "required": true,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "Type",
+    "Date",
+    "Name",
+    "Num",
+    "Qty",
+    "Cost",
+    "On Hand",
+    "U/M",
+    "Avg Cost",
+    "Asset Value"
+  ],
+  "mapping": {
+    "date": 2,
+    "name": 3,
+    "number": 4,
+    "product": 0,
+    "quantity": 5,
+    "quantity_after": 7,
+    "type": 1,
+    "value": -1,
+    "value_after": 10
+  },
+  "date_format": "M/D/YYYY",
+  "row_count": 1228,
+  "as_of": "",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
+  "problem": "",
+  "refused": false
+}

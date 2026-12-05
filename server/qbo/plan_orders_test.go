@@ -151,7 +151,7 @@ func TestPlanOrders_RealFile(t *testing.T) {
 
 	t.Run("vendor in Books", func(t *testing.T) {
 		snap := api.Snapshot{Vendors: []api.SnapshotVendor{{ID: testVendorA, DisplayName: vendorName}}}
-		resp := testPlan(t, snap, files...)
+		resp := testRealPlan(t, snap, files...)
 		k := testKind(t, resp, "purchase-orders")
 		testStatus(t, k, row.Number, api.StatusReady, "")
 		productID := ""
@@ -171,7 +171,7 @@ func TestPlanOrders_RealFile(t *testing.T) {
 		if !reflect.DeepEqual(o.group.Done, []api.KindCount{{Kind: "purchase-orders", Rows: 1}}) {
 			t.Errorf("Done %+v, want [{purchase-orders 1}]", o.group.Done)
 		}
-		wantOrder := map[string]any{"id": o.id, "vendor": testVendorA, "date": "2026-11-01", "status": "open", "memo": "QuickBooks PO 1002"}
+		wantOrder := map[string]any{"id": o.id, "vendor": testVendorA, "date": "2026-11-06", "status": "open", "memo": "QuickBooks PO 1002"}
 		for key, want := range wantOrder {
 			if o.order[key] != want {
 				t.Errorf("order %s = %v, want %v", key, o.order[key], want)
@@ -192,7 +192,7 @@ func TestPlanOrders_RealFile(t *testing.T) {
 	})
 
 	t.Run("vendor not in Books", func(t *testing.T) {
-		resp := testPlan(t, api.Snapshot{}, files...)
+		resp := testRealPlan(t, api.Snapshot{}, files...)
 		testStatus(t, testKind(t, resp, "purchase-orders"), row.Number, api.StatusError, "No vendor named "+vendorName+".")
 		if n := len(testOrders(t, resp)); n != 0 {
 			t.Errorf("%d purchase-orders groups, want none", n)

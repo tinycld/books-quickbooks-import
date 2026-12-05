@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -46,6 +47,7 @@ func (f *fakeQBO) filtersOf(collection string) []string {
 func TestCutoverPlanWithHistoryReadsTheRecordsOfAnEarlierRun(t *testing.T) {
 	f, doc := planFake(t)
 	doc["history"] = true
+	doc["history_start"] = "2026-01-01"
 	f.rows["books_journal_entries"] = append(f.rows["books_journal_entries"],
 		map[string]any{"id": "entryhist000001", "number": "JE-7", "date": "2026-02-01", "status": "posted", "origin": "manual", "memo": "QuickBooks Invoice 1001 [QB 7 open]"},
 		map[string]any{"id": "entryhist000002", "number": "", "date": "2026-02-02", "status": "draft", "origin": "manual", "memo": "QuickBooks Check 12 [QB 8]"},
@@ -93,7 +95,8 @@ func TestCutoverPlanWithHistoryReadsTheRecordsOfAnEarlierRun(t *testing.T) {
 	}
 	// The cutover's fields of the snapshot stay: the history entries are not
 	// taken for the income and expenses entry.
-	if snapshot["income_expenses_id"] != "entryincome0001" || snapshot["opening_balance_id"] != "entryopen000001" {
+	// The opening day of the history start 2026-01-01 is 2025-12-31.
+	if snapshot["income_expenses_id"] != "entryincome0002" || snapshot["opening_balance_id"] != "entryopen000001" {
 		t.Errorf("snapshot income_expenses_id = %v, opening_balance_id = %v", snapshot["income_expenses_id"], snapshot["opening_balance_id"])
 	}
 }
@@ -130,6 +133,7 @@ func TestCutoverPlanWithoutHistoryDoesNotReadTheHistoryRecords(t *testing.T) {
 func TestCutoverPlanWithHistoryAndNoEarlierRunSendsEmptyLists(t *testing.T) {
 	f, doc := planFake(t)
 	doc["history"] = true
+	doc["history_start"] = "2026-01-01"
 	if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
 		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 	}
@@ -146,8 +150,9 @@ func TestCutoverPlanWithHistoryAndNoEarlierRunSendsEmptyLists(t *testing.T) {
 // The filters of the reads of the party lines of the history entries and of
 // the entries that a posted entry reverses (spec 13.4).
 const (
-	wantLinesFilter    = "(customer != '' || vendor != '') && entry.origin = 'manual' && entry.status != 'void' && entry.memo ~ '[QB '"
-	wantReversedFilter = "status = 'posted' && reverses != '' && reverses.origin = 'manual' && reverses.status != 'void' && reverses.memo ~ '[QB '"
+	wantLinesFilter        = "(customer != '' || vendor != '') && entry.origin = 'manual' && entry.status != 'void' && entry.memo ~ '[QB '"
+	wantOpeningLinesFilter = "entry.origin = 'opening_balance' && entry.status != 'void'"
+	wantReversedFilter     = "status = 'posted' && reverses != '' && reverses.origin = 'manual' && reverses.status != 'void' && reverses.memo ~ '[QB '"
 )
 
 // countOf is the number of filters equal to want.
@@ -183,6 +188,7 @@ func TestSnapshotReadsTheHistoryLines(t *testing.T) {
 	t.Run("with history", func(t *testing.T) {
 		f, doc := planFake(t)
 		doc["history"] = true
+		doc["history_start"] = "2026-01-01"
 		f.rows["books_journal_lines"] = []map[string]any{
 			{"id": "linehist0000001", "entry": "entryhist000001", "position": 1, "account": "acctar000000001", "customer": "custacme0000001", "vendor": "", "debit": 17500, "credit": 0, "settles": "linehist0000009"},
 			{"id": "linehist0000002", "entry": "entryhist000002", "position": 2, "account": "acctap000000001", "customer": "", "vendor": "vendpaper000001", "debit": 0, "credit": 4250, "settles": ""},
@@ -195,8 +201,8 @@ func TestSnapshotReadsTheHistoryLines(t *testing.T) {
 		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
 			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 		}
-		if lines := f.filtersOf("books_journal_lines"); len(lines) != 1 || lines[0] != wantLinesFilter {
-			t.Errorf("books_journal_lines: filters %q, want one %q", lines, wantLinesFilter)
+		if n := countOf(f.filtersOf("books_journal_lines"), wantLinesFilter); n != 1 {
+			t.Errorf("books_journal_lines: %d reads of %q, want 1", n, wantLinesFilter)
 		}
 		if n := countOf(f.filtersOf("books_journal_entries"), wantReversedFilter); n != 1 {
 			t.Errorf("books_journal_entries: %d reads of %q, want 1", n, wantReversedFilter)
@@ -220,8 +226,8 @@ func TestSnapshotReadsTheHistoryLines(t *testing.T) {
 		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
 			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 		}
-		if lines := f.filtersOf("books_journal_lines"); len(lines) != 0 {
-			t.Errorf("books_journal_lines was read %d times, want none", len(lines))
+		if n := countOf(f.filtersOf("books_journal_lines"), wantLinesFilter); n != 0 {
+			t.Errorf("the history lines were read %d times, want none", n)
 		}
 		if n := countOf(f.filtersOf("books_journal_entries"), wantReversedFilter); n != 0 {
 			t.Errorf("books_journal_entries: %d reads of the reversals, want none", n)
@@ -234,12 +240,175 @@ func TestSnapshotReadsTheHistoryLines(t *testing.T) {
 	t.Run("with history and no rows", func(t *testing.T) {
 		f, doc := planFake(t)
 		doc["history"] = true
+		doc["history_start"] = "2026-01-01"
 		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
 			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 		}
 		snapshot := snapshotOf(t, f)
 		requireEmptyArray(t, snapshot, "history_lines")
 		requireEmptyArray(t, snapshot, "history_reversed")
+	})
+}
+
+func TestOpeningDay(t *testing.T) {
+	for in, want := range map[string]string{
+		"2026-03-01": "2026-02-28",
+		"2024-03-01": "2024-02-29",
+		"2026-01-01": "2025-12-31",
+		"2026-11-30": "2026-11-29",
+		"":           "",
+		"2026-13-01": "",
+		"03/01/2026": "",
+		"1899-12-31": "",
+	} {
+		if got := openingDay(in); got != want {
+			t.Errorf("openingDay(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// The snapshot sends the fiscal month of the settings row, 0 when it has none.
+func TestSnapshotSendsTheFiscalMonth(t *testing.T) {
+	t.Run("a row with the field", func(t *testing.T) {
+		f, doc := planFake(t)
+		f.rows["books_settings"][0]["fiscal_year_start_month"] = 7
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		if got := snapshotOf(t, f)["fiscal_year_start_month"]; got != float64(7) {
+			t.Errorf("snapshot fiscal_year_start_month = %v, want 7", got)
+		}
+	})
+	t.Run("a row without the field", func(t *testing.T) {
+		f, doc := planFake(t)
+		delete(f.rows["books_settings"][0], "fiscal_year_start_month")
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		if got := snapshotOf(t, f)["fiscal_year_start_month"]; got != float64(0) {
+			t.Errorf("snapshot fiscal_year_start_month = %v, want 0", got)
+		}
+	})
+}
+
+// The income and expenses entry of a run is the one whose memo names the
+// opening day of a history, and the Starting date without one.
+func TestSnapshotFindsTheIncomeEntryByTheOpeningDayOfAHistory(t *testing.T) {
+	incomeOf := func(t *testing.T, memoDay string, history bool) map[string]any {
+		t.Helper()
+		f, doc := planFake(t)
+		doc["date"] = "2026-11-30"
+		f.rows["books_journal_entries"] = []map[string]any{
+			{"id": "entryincome0009", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": fakeIncomeMemoPrefix + memoDay},
+		}
+		if history {
+			doc["history"] = true
+			doc["history_start"] = "2026-03-01"
+		}
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		return snapshotOf(t, f)
+	}
+	t.Run("a history finds the entry of the opening day", func(t *testing.T) {
+		snapshot := incomeOf(t, "2026-02-28", true)
+		if snapshot["income_expenses_entry"] != true || snapshot["income_expenses_id"] != "entryincome0009" || snapshot["income_expenses_status"] != "draft" {
+			t.Errorf("snapshot income entry = %v %v %v, want true entryincome0009 draft", snapshot["income_expenses_entry"], snapshot["income_expenses_id"], snapshot["income_expenses_status"])
+		}
+	})
+	t.Run("no history does not find it", func(t *testing.T) {
+		if snapshot := incomeOf(t, "2026-02-28", false); snapshot["income_expenses_entry"] != false || snapshot["income_expenses_id"] != "" {
+			t.Errorf("snapshot income entry = %v %v, want false and no id", snapshot["income_expenses_entry"], snapshot["income_expenses_id"])
+		}
+	})
+	t.Run("a history ignores the entry of the Starting date", func(t *testing.T) {
+		if snapshot := incomeOf(t, "2026-11-30", true); snapshot["income_expenses_entry"] != false {
+			t.Errorf("income_expenses_entry = %v, want false", snapshot["income_expenses_entry"])
+		}
+	})
+	t.Run("a history matches no entry that is not of its opening day", func(t *testing.T) {
+		for _, memoDay := range []string{"", "2026-02-28"} {
+			f, doc := planFake(t)
+			doc["date"] = "2026-11-30"
+			doc["history"] = true
+			doc["history_start"] = "2026-11-30"
+			f.rows["books_journal_entries"] = []map[string]any{
+				{"id": "entryincome0008", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": fakeIncomeMemoPrefix + memoDay},
+				{"id": "entryincome0007", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": ""},
+			}
+			if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+				t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+			}
+			if snapshot := snapshotOf(t, f); snapshot["income_expenses_entry"] != false || snapshot["income_expenses_id"] != "" {
+				t.Errorf("memo day %q: snapshot income entry = %v %v, want false and no id", memoDay, snapshot["income_expenses_entry"], snapshot["income_expenses_id"])
+			}
+		}
+	})
+	t.Run("no history finds the entry of the Starting date", func(t *testing.T) {
+		if snapshot := incomeOf(t, "2026-11-30", false); snapshot["income_expenses_entry"] != true {
+			t.Errorf("income_expenses_entry = %v, want true", snapshot["income_expenses_entry"])
+		}
+	})
+}
+
+// With no history and an empty Starting date, no income entry matches: not the
+// entry whose memo is the bare prefix, and not one with a blank memo. The
+// command refuses an empty date before any read, so loadSnapshot is called
+// directly.
+func TestSnapshotMatchesNoIncomeEntryForAnEmptyStartingDate(t *testing.T) {
+	f := newFakeQBO(t)
+	f.rows = booksRows()
+	f.rows["books_journal_entries"] = []map[string]any{
+		{"id": "entryincome0008", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": fakeIncomeMemoPrefix},
+		{"id": "entryincome0007", "date": "2026-02-28", "status": "draft", "origin": "manual", "memo": ""},
+	}
+	snap, err := loadSnapshot(context.Background(), f.serve(), "", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.IncomeExpensesEntry || snap.IncomeExpensesID != "" {
+		t.Errorf("income entry = %v %q, want false and no id", snap.IncomeExpensesEntry, snap.IncomeExpensesID)
+	}
+}
+
+// The snapshot holds the lines of the opening balance entry, by account id, in
+// cents; with no opening entry it holds [].
+func TestSnapshotSendsTheOpeningEntryLines(t *testing.T) {
+	t.Run("with an opening entry", func(t *testing.T) {
+		f, doc := planFake(t)
+		f.rows["books_journal_lines"] = []map[string]any{
+			{"id": "lineopen0000001", "entry": "entryopen000001", "position": 0, "account": "acctchecking001", "debit": 70000, "credit": 0},
+			{"id": "lineopen0000002", "entry": "entryopen000001", "position": 1, "account": "acctloan0000001", "debit": 0, "credit": 40000},
+			{"id": "lineopen0000003", "entry": "entryopen000001", "position": 2, "account": "accteq000000001", "debit": 0, "credit": 30000},
+			// A line of another entry is not the opening entry's.
+			{"id": "lineother000001", "entry": "entryincome0001", "position": 0, "account": "acctsales000001", "debit": 0, "credit": 90000},
+		}
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		if n := countOf(f.filtersOf("books_journal_lines"), wantOpeningLinesFilter); n != 1 {
+			t.Errorf("books_journal_lines: %d reads of %q, want 1", n, wantOpeningLinesFilter)
+		}
+		want := []any{
+			map[string]any{"account": "acctchecking001", "debit": float64(70000), "credit": float64(0)},
+			map[string]any{"account": "acctloan0000001", "debit": float64(0), "credit": float64(40000)},
+			map[string]any{"account": "accteq000000001", "debit": float64(0), "credit": float64(30000)},
+		}
+		if got, _ := snapshotOf(t, f)["opening_balance_lines"].([]any); !reflect.DeepEqual(got, want) {
+			t.Errorf("snapshot opening_balance_lines = %v\nwant %v", got, want)
+		}
+	})
+
+	t.Run("with no opening entry", func(t *testing.T) {
+		f, doc := planFake(t)
+		f.rows["books_journal_entries"] = f.rows["books_journal_entries"][1:]
+		f.rows["books_journal_lines"] = []map[string]any{
+			{"id": "lineopen0000001", "entry": "entryopen000001", "position": 0, "account": "acctchecking001", "debit": 70000, "credit": 0},
+		}
+		if _, _, err := runCutoverPlan(t, f, doc, "--json"); err != nil {
+			t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+		}
+		requireEmptyArray(t, snapshotOf(t, f), "opening_balance_lines")
 	})
 }
 
@@ -254,8 +423,8 @@ var fullHistoryFiles = []struct{ kind, name string }{
 	{"purchase-orders", "testdrive-open-po.xlsx"},
 	{api.KindHistory, "testdrive-journal.csv"},
 	{api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"},
-	{api.KindOpenInvoices, "testdrive-open-invoices.csv"},
-	{api.KindUnpaidBills, "testdrive-unpaid-bills.csv"},
+	{api.KindOpenInvoices, "testdrive-ar-aging-detail.csv"},
+	{api.KindUnpaidBills, "testdrive-ap-aging-detail.csv"},
 }
 
 // fullHistoryFake answers the plan of the real set (the golden of the
@@ -278,7 +447,8 @@ func fullHistoryFake(t *testing.T) (*fakeQBO, map[string]any, api.PlanResponse) 
 		f.knowsKind(file.name, file.kind)
 		files[file.kind] = filepath.Join("..", "tests", "fixtures", "qbo", file.name)
 	}
-	return f, map[string]any{"date": "2026-11-29", "files": files, "history": true}, plan
+	// The golden plans from the planner tests' history start.
+	return f, map[string]any{"date": "2026-12-02", "files": files, "history": true, "history_start": "2000-01-01"}, plan
 }
 
 // The run of a full history writes each group of the planner's plan as one
@@ -286,7 +456,7 @@ func fullHistoryFake(t *testing.T) (*fakeQBO, map[string]any, api.PlanResponse) 
 // the same path as the records of a cutover.
 func TestCutoverRunOfAFullHistoryWritesThePlanOfTheRealSet(t *testing.T) {
 	f, doc, plan := fullHistoryFake(t)
-	out, _, err := runCutoverRun(t, f, doc, "--yes", "--json")
+	out, _, err := runCutoverRun(t, f, doc, "--yes", "--confirm-journal-gaps", "--json")
 	if err != nil {
 		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 	}
@@ -341,7 +511,9 @@ func TestCutoverRunOfAFullHistoryWritesThePlanOfTheRealSet(t *testing.T) {
 	for _, k := range result.Kinds {
 		imported[k.Kind] = k.Imported
 	}
-	for kind, want := range map[string]int{api.KindHistory: 126, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
+	// The served golden is the plan of the round 2 set: 125 transactions come
+	// in, one is after its Starting date.
+	for kind, want := range map[string]int{api.KindHistory: 125, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
 		if imported[kind] != want {
 			t.Errorf("%s: %d rows imported, want %d; kinds: %+v", kind, imported[kind], want, result.Kinds)
 		}
@@ -353,9 +525,9 @@ func TestCutoverRunOfAFullHistoryWritesThePlanOfTheRealSet(t *testing.T) {
 	if !reflect.DeepEqual(got, created) {
 		t.Errorf("created by collection = %v\nwant the creates of the plan: %v", got, created)
 	}
-	// 126 transactions, 6 adjustments, 20 open invoices and 5 unpaid bills;
+	// 125 transactions, 6 adjustments, 20 open invoices and 5 unpaid bills;
 	// with the history, the plan has no other journal entry (spec 5.1).
-	for collection, want := range map[string]int{"books_journal_entries": 126, "books_inventory_adjustments": 6, "books_invoices": 20, "books_bills": 5} {
+	for collection, want := range map[string]int{"books_journal_entries": 125, "books_inventory_adjustments": 6, "books_invoices": 20, "books_bills": 5} {
 		if got[collection] != want {
 			t.Errorf("%s: %d records created, want %d", collection, got[collection], want)
 		}
@@ -365,11 +537,11 @@ func TestCutoverRunOfAFullHistoryWritesThePlanOfTheRealSet(t *testing.T) {
 // The table of a run names each history kind with its rows.
 func TestCutoverRunOfAFullHistoryNamesTheHistoryKinds(t *testing.T) {
 	f, doc, _ := fullHistoryFake(t)
-	out, _, err := runCutoverRun(t, f, doc, "--yes")
+	out, _, err := runCutoverRun(t, f, doc, "--yes", "--confirm-journal-gaps")
 	if err != nil {
 		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
 	}
-	for kind, rows := range map[string]int{api.KindHistory: 126, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
+	for kind, rows := range map[string]int{api.KindHistory: 125, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5} {
 		// The name starts the cell: "History" is not in "Inventory history".
 		line := regexp.MustCompile(`(?m)^.*\b` + regexp.QuoteMeta(kindName(kind)) + `\b.*\b` + strconv.Itoa(rows) + `\b.*$`)
 		if !line.MatchString(out) {

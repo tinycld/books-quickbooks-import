@@ -1,5 +1,6 @@
 {
   "name": "testdrive-vendors.xls",
+  "source": "quickbooks-online",
   "kind": "vendors",
   "fields": [
     {
@@ -113,6 +114,9 @@
   "date_format": "",
   "row_count": 26,
   "as_of": "",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

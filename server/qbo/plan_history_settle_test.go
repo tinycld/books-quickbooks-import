@@ -341,9 +341,9 @@ func TestPlanHistorySettles_AfterTheOpenSplit(t *testing.T) {
 		testPaymentTxn("2", "04/01/2026", "", "QBO case Marina", "70.00"),
 	)...)
 	invoices := testOpenInvoices(t, "November 29, 2026",
-		[7]string{"QBO case Marina"},
-		[7]string{"", "03/04/2026", "Invoice", "1002", "", "", "50.00"},
-		[7]string{"Total for QBO case Marina"},
+		[8]string{testBucket},
+		[8]string{"", "03/04/2026", "Invoice", "1002", "QBO case Marina", "", "", "50.00"},
+		[8]string{testBucketTotal},
 	)
 	resp := testPlanHistory(t, testOpenSnapshot(), journal, invoices)
 	testAllReady(t, resp)
@@ -429,14 +429,14 @@ func testInvoicePayment(t *testing.T, invoice, payment string) File {
 	)...)
 }
 
-// testInvoiceOpen is an Open Invoices report that flags invoice 1001 of
+// testInvoiceOpen is an A/R Aging Detail report that flags invoice 1001 of
 // testInvoicePayment as open, so a stored entry with no open flag is an Error.
 func testInvoiceOpen(t *testing.T) File {
 	t.Helper()
 	return testOpenInvoices(t, "November 29, 2026",
-		[7]string{"QBO case Marina"},
-		[7]string{"", "07/19/2026", "Invoice", "1001", "", "", "50.00"},
-		[7]string{"Total for QBO case Marina"},
+		[8]string{testBucket},
+		[8]string{"", "07/19/2026", "Invoice", "1001", "QBO case Marina", "", "", "50.00"},
+		[8]string{testBucketTotal},
 	)
 }
 
@@ -449,15 +449,18 @@ func testWantRow(t *testing.T, resp api.PlanResponse, name, status, reason strin
 }
 
 func TestPlanHistorySettles_TargetError(t *testing.T) {
-	snapshot := testOpenSnapshot()
-	snapshot.CloseDate = "2026-07-31"
+	// The target's Error comes from a row of the A/R Aging Detail. (A close
+	// date cannot fail one transaction of the period alone: spec 10.1.4 closes
+	// the whole period.)
 	journal := testJournal(t, testBlocks(
 		testInvoiceTxn("1", "07/19/2026", "1001", "QBO case Marina", "100.00"),
 		testPaymentTxn("2", "08/09/2026", "", "QBO case Marina", "150.00"),
 		testInvoiceTxn("3", "08/20/2026", "1002", "QBO case Marina", "50.00"),
 	)...)
-	resp := testPlanHistory(t, snapshot, journal)
-	testWantRow(t, resp, testInvoiceName, api.StatusError, fmt.Sprintf(msgClosedF, "2026-07-31"))
+	open := testOpenInvoices(t, "November 29, 2026", [8]string{testBucket},
+		[8]string{"", "07/19/2026", "Invoice", "1001", "QBO case Marina", "", "", "thirty"})
+	resp := testPlanHistory(t, testOpenSnapshot(), journal, open)
+	testWantRow(t, resp, testInvoiceName, api.StatusError, fmt.Sprintf(msgEntryOpenF, 7, "A/R Aging Detail"))
 	testWantRow(t, resp, testPaymentName, api.StatusError, fmt.Sprintf(msgSettleTargetF, testInvoiceName))
 	testWantRow(t, resp, "Invoice 1002 · QBO case Marina", api.StatusError, fmt.Sprintf(msgSettleTargetF, testPaymentName))
 	if writes := testWrites(resp, api.KindHistory); len(writes) != 0 {
@@ -660,9 +663,15 @@ func TestPlanHistorySettles_HeldError(t *testing.T) {
 				return
 			}
 			testWantRow(t, resp, testPaymentName, api.StatusReady, "")
-			payment := testEntriesByID(t, resp)["2"].lines
-			if len(payment) != 2 || payment[1]["settles"] != nil {
-				t.Errorf("the payment's lines %v; want 2, with no settles", payment)
+			// The A/R Aging Detail holds 50.00 for Marina and the period
+			// nets to 0, so Marina's party entry (spec 10.4) opens at 50.00:
+			// the payment settles that line alone, never a line of the file's
+			// invoice.
+			byID := testEntriesByID(t, resp)
+			party := byID["ar-"+testMarina].lines
+			payment := byID["2"].lines
+			if len(party) != 2 || len(payment) != 3 || payment[1]["settles"] != nil || payment[2]["settles"] != party[0]["id"] || testNet(t, payment[2]) != -5000 {
+				t.Errorf("the payment's lines %v; want 3, the last settling the party line %v", payment, party)
 			}
 		})
 	}
@@ -721,7 +730,7 @@ type testSettleLine struct {
 
 func TestPlanFullHistory_SettlesInvariants(t *testing.T) {
 	snapshot := api.Snapshot{}
-	resp := testPlanHistory(t, snapshot, testFullHistory(t)...)
+	resp := testRealPlanHistory(t, snapshot, testFullHistory(t)...)
 	types := map[string]string{}
 	for _, a := range snapshot.Accounts {
 		types[a.ID] = a.Type

@@ -151,8 +151,10 @@ var kindDetails = map[string]kindDetail{
 			{ID: "date", Label: "Date", Required: true, IsDate: true},
 			required("type", "Transaction type"),
 			field("number", "Number"),
+			required("party", "Customer"),
 			field("terms", "Terms"),
 			field("due_date", "Due date"),
+			field("amount", "Amount"),
 			required("open_balance", "Open balance"),
 		},
 	},
@@ -162,6 +164,7 @@ var kindDetails = map[string]kindDetail{
 			{ID: "date", Label: "Date", Required: true, IsDate: true},
 			required("type", "Transaction type"),
 			field("number", "Number"),
+			required("party", "Vendor"),
 			field("due_date", "Due date"),
 			field("amount", "Amount"),
 			required("open_balance", "Open balance"),
@@ -184,6 +187,9 @@ func Kinds() []Kind {
 
 // KindByID answers the kind with the id.
 func KindByID(id string) (Kind, bool) {
+	if id == api.KindLists {
+		return Kind{ID: api.KindLists, Name: api.KindListsName, Export: api.KindListsExport, Fields: []api.FieldDef{}}, true
+	}
 	for _, k := range Kinds() {
 		if k.ID == id {
 			return k, true
@@ -192,14 +198,36 @@ func KindByID(id string) (Kind, bool) {
 	return Kind{}, false
 }
 
+// forSource answers the kind as the source reads it. Desktop gives no cost for
+// a row of the Inventory Valuation Detail (the planner takes the change of the
+// asset value), so there the value is optional and the two "after" fields are
+// required.
+func (k Kind) forSource(source string) Kind {
+	if source != api.SourceDesktop || k.ID != api.KindInventoryHistory {
+		return k
+	}
+	fields := append([]api.FieldDef(nil), k.Fields...)
+	for i, f := range fields {
+		switch f.ID {
+		case "value":
+			fields[i].Required = false
+		case "quantity_after", "value_after":
+			fields[i].Required = true
+		}
+	}
+	k.Fields = fields
+	return k
+}
+
 // nameField is the field whose column names the row: the first field of the
 // kind (name, account, or the order number).
 func (k Kind) nameField() string {
 	return k.Fields[0].ID
 }
 
-// asOfKinds are the reports whose title names the day they are as of.
-var asOfKinds = map[string]bool{api.KindInventory: true, api.KindBalances: true, api.KindOpenInvoices: true}
+// asOfKinds are the reports whose title names the day they are as of (Online;
+// a Desktop aging report names no day).
+var asOfKinds = map[string]bool{api.KindInventory: true, api.KindBalances: true, api.KindOpenInvoices: true, api.KindUnpaidBills: true}
 
 // groupKinds are the reports that put a group row above the rows of a group.
 var groupKinds = map[string]bool{
@@ -209,7 +237,8 @@ var groupKinds = map[string]bool{
 
 // pathKinds are the reports whose rows need the group rows they are under
 // (Row.Group): the transaction id of a Journal block, the item of an Inventory
-// Valuation Detail block, the customer or the vendor of an open item.
+// Valuation Detail block. An aging report is not here: its party is its own
+// column and nothing reads its bucket.
 var pathKinds = map[string]bool{
-	api.KindHistory: true, api.KindInventoryHistory: true, api.KindOpenInvoices: true, api.KindUnpaidBills: true,
+	api.KindHistory: true, api.KindInventoryHistory: true,
 }

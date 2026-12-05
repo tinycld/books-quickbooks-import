@@ -37,9 +37,9 @@ func testAllRows(t *testing.T, resp api.PlanResponse, kind, status, reason strin
 }
 
 func TestPlanDates_AsOfDiffers(t *testing.T) {
-	onDay := testPlanOn(t, "2026-11-29", api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
-	resp := testPlanOn(t, "2026-11-30", api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
-	const want = "The file is as of 2026-11-29; the starting date is 2026-11-30."
+	onDay := testPlanOn(t, testDate, api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
+	resp := testPlanOn(t, "2026-12-03", api.Snapshot{}, testRealSet(t, "testdrive-trial-balance.csv")...)
+	const want = "The file is as of " + testDate + "; the starting date is 2026-12-03."
 	testAllRows(t, resp, "balances", api.StatusError, want)
 	testAllRows(t, resp, "inventory", api.StatusError, want)
 
@@ -78,13 +78,13 @@ func TestPlanDates_AsOfDiffers(t *testing.T) {
 
 func TestPlanDates_CloseDate(t *testing.T) {
 	t.Run("on the close date", func(t *testing.T) {
-		resp := testPlan(t, api.Snapshot{CloseDate: "2026-11-29"}, testRealSet(t, "testdrive-trial-balance.csv")...)
-		const want = "The books are closed through 2026-11-29."
+		resp := testRealPlan(t, api.Snapshot{CloseDate: testDate}, testRealSet(t, "testdrive-trial-balance.csv")...)
+		const want = "The books are closed through " + testDate + "."
 		testAllRows(t, resp, "balances", api.StatusError, want)
 		testAllRows(t, resp, "inventory", api.StatusError, want)
 	})
 	t.Run("after the close date", func(t *testing.T) {
-		resp := testPlan(t, api.Snapshot{CloseDate: "2026-11-28"}, testRealSet(t, "testdrive-trial-balance.csv")...)
+		resp := testRealPlan(t, api.Snapshot{CloseDate: "2026-12-01"}, testRealSet(t, "testdrive-trial-balance.csv")...)
 		for _, kind := range []string{"balances", "inventory"} {
 			k := testKind(t, resp, kind)
 			if k.Ready == 0 {
@@ -99,7 +99,7 @@ func TestPlanDates_CloseDate(t *testing.T) {
 	})
 	t.Run("no inventory file", func(t *testing.T) {
 		products := testRealFile(t, "products", "testdrive-products.csv")
-		resp := testPlan(t, api.Snapshot{CloseDate: "2026-11-29"}, testRealFile(t, "accounts", "testdrive-accounts.csv"), products)
+		resp := testRealPlan(t, api.Snapshot{CloseDate: testDate}, testRealFile(t, "accounts", "testdrive-accounts.csv"), products)
 		cells := testRealProductCells(t)
 		writes, inventory := testInventoryProducts(t, resp)
 		k := testKind(t, resp, "products")
@@ -113,7 +113,7 @@ func TestPlanDates_CloseDate(t *testing.T) {
 			}
 			sawItem = true
 			r := testRow(t, k, row)
-			if r.Status != api.StatusReady || !strings.Contains(r.Detail, "No opening stock: the books are closed through 2026-11-29.") {
+			if r.Status != api.StatusReady || !strings.Contains(r.Detail, "No opening stock: the books are closed through "+testDate+".") {
 				t.Errorf("products row %d (%s): status %q, detail %q; want ready, no opening stock: the books are closed", r.Row, r.Name, r.Status, r.Detail)
 			}
 			testNoKeys(t, "the item "+r.Name, testBody(t, writes[row]), testOpeningKeys...)

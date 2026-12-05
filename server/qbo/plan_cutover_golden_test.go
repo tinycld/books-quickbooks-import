@@ -27,12 +27,12 @@ func testCutover(t *testing.T) ([]File, api.Snapshot) {
 
 func TestPlanCutover_Golden(t *testing.T) {
 	files, snap := testCutover(t)
-	testGolden(t, "cutover.plan.json", testPlan(t, snap, files...))
+	testGolden(t, "cutover.plan.json", testRealPlan(t, snap, files...))
 }
 
 func TestPlanCutover_GroupKinds(t *testing.T) {
 	files, snap := testCutover(t)
-	resp := testPlan(t, snap, files...)
+	resp := testRealPlan(t, snap, files...)
 	var kinds []string
 	for _, g := range resp.Writes {
 		if len(kinds) == 0 || kinds[len(kinds)-1] != g.Kind {
@@ -53,7 +53,7 @@ func TestPlanCutover_GroupKinds(t *testing.T) {
 
 func TestPlanCutover_SecondRunImportsNothing(t *testing.T) {
 	files, snap := testCutover(t)
-	first := testPlan(t, snap, files...)
+	first := testRealPlan(t, snap, files...)
 	if first.ReadyTotal == 0 {
 		t.Fatal("the first plan has nothing Ready")
 	}
@@ -69,7 +69,7 @@ func TestPlanCutover_SecondRunImportsNothing(t *testing.T) {
 	second.OpeningBalanceID, second.OpeningBalanceStatus, second.OpeningBalanceMemo, second.OpeningBalanceDate = "abc", "posted", testOpeningMemo, testDate
 	second.IncomeExpensesID, second.IncomeExpensesStatus, second.IncomeExpensesEntry = "def", "posted", true
 	second.PurchaseOrders = []api.SnapshotOrder{{Vendor: testCutoverVendor, Memo: memo}}
-	resp := testPlan(t, second, files...)
+	resp := testRealPlan(t, second, files...)
 	// Spec line 87: every row of every kind is Skipped as existing.
 	for _, k := range resp.Kinds {
 		for _, row := range k.Rows {

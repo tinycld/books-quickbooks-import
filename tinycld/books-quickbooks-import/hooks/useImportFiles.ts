@@ -9,7 +9,7 @@ import { usePickFiles } from '@tinycld/core/file-viewer/use-pick-files'
 import { log } from '@tinycld/core/lib/logger'
 import { Platform } from 'react-native'
 import { inspectFile, refusalOf } from '../lib/import-api'
-import { type KindId, kindIdOf } from '../lib/kinds'
+import { isSourceId, type KindId, kindIdOf } from '../lib/kinds'
 import { useImportStore } from '../stores/import-store'
 
 export const SEND_FAILED_TEXT = 'The file could not be sent. Try again.'
@@ -18,11 +18,15 @@ export const PICK_FAILED_TEXT = 'The file picker could not open. Try again.'
 export const PICK_FAILED_NAME = 'Choose files'
 
 // The MIME type of each extension the server may accept. The accept list itself is the
-// server's (AcceptedExtensions); a native picker filters by MIME type only.
+// server's (AcceptedExtensions); a native picker filters by MIME type only. IIF has no
+// registered MIME type, so .iif takes application/octet-stream and the native picker offers
+// the file (iOS reads it as public.data); the server reads every file by its content and
+// refuses any other.
 const EXTENSION_MIME_TYPES: Record<string, string> = {
     '.csv': 'text/csv',
     '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     '.xls': 'application/vnd.ms-excel',
+    '.iif': 'application/octet-stream',
 }
 
 const ACCEPTED = AcceptedExtensions.split(',')
@@ -66,8 +70,11 @@ export function useImportFiles() {
             inspect: answer,
             mapping: answer.mapping ?? {},
             dateFormat: answer.date_format,
-            replaced: null,
         })
+        // A file of the other product turns the Source choice, so its block and exports show.
+        if (isSourceId(answer.source) && answer.source !== store.source) {
+            store.setSource(answer.source)
+        }
         // The trial balance names its as-of day; it fills an empty Starting date only.
         if (kind === 'balances' && store.date === '' && answer.as_of !== '') {
             store.setDate(answer.as_of)

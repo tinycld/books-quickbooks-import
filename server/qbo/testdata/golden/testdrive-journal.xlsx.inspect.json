@@ -1,5 +1,6 @@
 {
   "name": "testdrive-journal.xlsx",
+  "source": "quickbooks-online",
   "kind": "history",
   "fields": [
     {
@@ -75,6 +76,9 @@
   "date_format": "M/D/YYYY",
   "row_count": 335,
   "as_of": "",
+  "first_date": "2026-06-25",
+  "last_date": "2026-12-03",
+  "lists": [],
   "problem": "",
   "refused": false
 }

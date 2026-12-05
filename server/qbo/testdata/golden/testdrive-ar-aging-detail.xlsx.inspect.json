@@ -1,5 +1,6 @@
 {
-  "name": "testdrive-open-invoices.xlsx",
+  "name": "testdrive-ar-aging-detail.xlsx",
+  "source": "quickbooks-online",
   "kind": "open-invoices",
   "fields": [
     {
@@ -21,6 +22,12 @@
       "is_date": false
     },
     {
+      "id": "party",
+      "label": "Customer",
+      "required": true,
+      "is_date": false
+    },
+    {
       "id": "terms",
       "label": "Terms",
       "required": false,
@@ -29,6 +36,12 @@
     {
       "id": "due_date",
       "label": "Due date",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "amount",
+      "label": "Amount",
       "required": false,
       "is_date": false
     },
@@ -44,21 +57,27 @@
     "Date",
     "Transaction type",
     "Num",
-    "Term",
+    "Customer full name",
     "Due date",
+    "Amount",
     "Open balance"
   ],
   "mapping": {
+    "amount": 6,
     "date": 1,
     "due_date": 5,
     "number": 3,
-    "open_balance": 6,
-    "terms": 4,
+    "open_balance": 7,
+    "party": 4,
+    "terms": -1,
     "type": 2
   },
   "date_format": "M/D/YYYY",
   "row_count": 20,
-  "as_of": "2026-11-29",
+  "as_of": "2026-12-02",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

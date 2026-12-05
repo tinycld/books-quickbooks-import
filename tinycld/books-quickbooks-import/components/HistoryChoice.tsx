@@ -9,6 +9,7 @@ import {
     HISTORY_ON,
     type HistoryColumn,
 } from '../lib/history-compare'
+import { HistoryStartField } from './HistoryStartField'
 
 const LABEL = 'Include history'
 // The full text of the comparison (help/include-history.md).
@@ -57,12 +58,19 @@ function HistoryCompare({ isStacked }: { isStacked: boolean }) {
 interface HistoryChoiceProps {
     control: FilesControl
     onStoreChange: (on: boolean) => void
+    onHistoryStartChange: (day: string) => void
     isStacked: boolean
 }
 
-// The "Include history" switch with the comparison of its two choices. The switch writes
-// to the form and to the store, so the blocks of the history kinds follow it at once.
-export function HistoryChoice({ control, onStoreChange, isStacked }: HistoryChoiceProps) {
+// The "Include history" switch, the History start under it while it is on (spec 9.5), and
+// the comparison of its two choices. The switch writes to the form and to the store, so
+// the blocks of the history kinds follow it at once.
+export function HistoryChoice({
+    control,
+    onStoreChange,
+    onHistoryStartChange,
+    isStacked,
+}: HistoryChoiceProps) {
     const { field } = useController({ control, name: 'includeHistory' })
     const onChange = (on: boolean) => {
         field.onChange(on)
@@ -82,6 +90,12 @@ export function HistoryChoice({ control, onStoreChange, isStacked }: HistoryChoi
                     <HelpIcon topic={HELP_TOPIC} />
                 </View>
             </View>
+            <HistoryStartField
+                control={control}
+                onStoreChange={onHistoryStartChange}
+                isStacked={isStacked}
+                isVisible={field.value}
+            />
             <HistoryCompare isStacked={isStacked} />
         </View>
     )

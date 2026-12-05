@@ -47,6 +47,7 @@ const (
 	detailInvRowErrorF  = "No opening stock: row %d of the Inventory value file has an error."
 	detailQuantityOver  = "No opening stock: the quantity is over 1,000,000."
 	detailValueOver     = "No opening stock: the value is over the Books limit."
+	detailListsValueF   = "No opening stock: the VALUE of the item in the lists file is not an amount: %q."
 	detailInvFileErrors = "No opening stock: the inventory file has errors."
 	detailClosedF       = "No opening stock: the books are closed through %s."
 	// msgOpeningStockRefused is the reason of each Inventory value row of an
@@ -95,6 +96,10 @@ type productRow struct {
 	// firstInventoryRow is the number of the first Inventory value row of
 	// the item, also one with an Error, or 0.
 	firstInventoryRow int
+	// defaultCostAccount marks a Desktop Inventory item whose cost account
+	// rule 4.6.3 left out: Books gives it its default one, and it keeps its
+	// purchase cost.
+	defaultCostAccount bool
 }
 
 // inventoryRow is one row of the Inventory value file.
@@ -107,28 +112,79 @@ type inventoryRow struct {
 	decimals int
 	value    int64
 	product  *productRow
+	// detail is the detail of the row in the review.
+	detail string
+	// unread is true when the quantity or the value of the row is not read:
+	// the item has no Summary.
+	unread bool
 }
 
+// planProducts plans the products file and the Inventory value file in two
+// phases. The first gives each Ready row its id and files the refs and the
+// texts of the products: a row of the Inventory history finds its product
+// there, and that file is read between the phases. The second applies the
+// stock rules and writes the products.
 func planProducts(r *run) {
 	products, hasProducts := r.sheets["products"]
 	inventory, hasInventory := r.sheets["inventory"]
-	if !hasProducts && !hasInventory {
-		return
-	}
-	invRows := readInventoryRows(inventory, hasInventory)
+	invRows := readInventoryRows(r, inventory, hasInventory)
 	var rows []*productRow
 	if hasProducts {
 		rows = readProducts(r, products)
 	}
-	linkInventory(rows, invRows)
-	noStock := ""
+	fileProducts(r, products, rows)
+	if _, hasJournal := r.sheets[api.KindHistory]; r.req.History && hasJournal {
+		r.stock = readStockRows(r)
+	}
+	if !hasProducts && !hasInventory {
+		if r.req.History {
+			// The opening of each item is still derived, and the rows are
+			// checked there.
+			planOpeningStock(r, nil, nil)
+		}
+		return
+	}
+	writeProducts(r, products, inventory, rows, invRows)
+}
+
+// fileProducts gives each Ready products row its id and files the texts a
+// Desktop report names an item by (spec 5.1), the hidden record, and the ref
+// of each product by name, in row order.
+func fileProducts(r *run, products sheet, rows []*productRow) {
+	for _, p := range rows {
+		if p.status == api.StatusReady {
+			p.id = r.id()
+			p.fields["id"] = p.id
+			r.addHidden(products, "products", p.row.Number, p.id, "")
+		}
+		r.addListItem(products, p)
+	}
+	for _, p := range rows {
+		if p.status == api.StatusReady {
+			r.products[r.foldName(p.name)] = productRef{id: p.id, typ: p.typ}
+		}
+	}
+	for _, p := range rows {
+		// A Books product that a name already finds keeps its ref, with its
+		// inactive flag.
+		if _, known := r.products[r.foldName(p.name)]; p.status == api.StatusSkipped && p.id != "" && !known {
+			r.products[r.foldName(p.name)] = productRef{id: p.id, typ: p.typ}
+		}
+	}
+}
+
+// writeProducts links the Inventory value rows to their items, applies the
+// stock rule, and writes the Ready products and the rows of both files.
+func writeProducts(r *run, products, inventory sheet, rows []*productRow, invRows []*inventoryRow) {
+	_, hasInventory := r.sheets["inventory"]
+	linkInventory(r, inventory, rows, invRows)
+	noStock, stocked, stockNote := "", false, ""
 	if r.req.History {
-		noStock = historyStockRule(r, rows, invRows)
+		noStock, stocked = planOpeningStock(r, rows, invRows)
 	} else {
 		noStock = inventoryDateRule(r, inventory, hasInventory, invRows)
 	}
 
-	stocked, fromQuantity := false, false
 	var writes []pendingWrite
 	for _, p := range rows {
 		if p.status != api.StatusReady {
@@ -140,14 +196,23 @@ func planProducts(r *run) {
 			if noStock == msgOpeningStockRefused || r.req.History || hasInventory || p.quantity != 0 {
 				p.details = append(p.details, noStock)
 			}
-		} else if p.typ == "inventory" {
-			if hasStock, guessed := openingStock(r, p, hasInventory); hasStock {
+		} else if p.typ == "inventory" && !r.req.History {
+			// With Include history on, planOpeningStock set the opening
+			// fields already.
+			if hasStock, note := openingStock(r, products, p, hasInventory); hasStock {
 				stocked = true
-				fromQuantity = fromQuantity || guessed
+				if note != "" {
+					stockNote = note
+				}
 			}
 		}
-		p.id = r.id()
-		p.fields["id"] = p.id
+		// Books refuses a new product with an inactive account, also when the
+		// product is inactive itself; an item with opening stock posts it.
+		for _, field := range []string{"income_account", "expense_account", "asset_account"} {
+			if id, ok := p.fields[field].(string); ok {
+				r.use(id)
+			}
+		}
 		finishes := []string{"products"}
 		if p.inventory != nil && p.inventory.status == "" {
 			p.inventory.status = api.StatusReady
@@ -160,26 +225,24 @@ func planProducts(r *run) {
 			},
 			finishes: finishes,
 		})
-		r.products[Fold(p.name)] = productRef{id: p.id, typ: p.typ}
 	}
 	r.addGroups("products", productGroupSize, writes)
-	if fromQuantity {
-		r.note(noteNoValuation)
+	if stockNote != "" {
+		r.note(stockNote)
 	}
 	if stocked && !r.req.Snapshot.CostingLocked {
 		r.note(fmt.Sprintf(noteCostingLockF, costingLabel[r.req.Snapshot.CostingMethod]))
 	}
 	for _, p := range rows {
-		// A Books product that a name already finds keeps its ref, with its
-		// inactive flag.
-		if _, known := r.products[Fold(p.name)]; p.status == api.StatusSkipped && p.id != "" && !known {
-			r.products[Fold(p.name)] = productRef{id: p.id, typ: p.typ}
-		}
 		r.addRow("products", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
 	}
 	for _, inv := range invRows {
 		finishInventoryRow(r, inv)
-		r.addRow("inventory", rowOf(inv.row, inv.name, nil, inv.status, inv.reason))
+		var details []string
+		if inv.detail != "" {
+			details = []string{inv.detail}
+		}
+		r.addRow("inventory", rowOf(inv.row, inv.name, details, inv.status, inv.reason))
 	}
 }
 
@@ -199,6 +262,10 @@ func inventoryDateRule(r *run, s sheet, hasInventory bool, invRows []*inventoryR
 	problem := r.dateProblem(asOf)
 	if problem == "" {
 		if !r.booksHasOpeningEntry() {
+			if hasInventory && s.table.Source == api.SourceDesktop {
+				// Spec 5.4.3: the Desktop Summary has no as-of title.
+				r.note(fmt.Sprintf(noteDesktopNoDayF, r.req.Date))
+			}
 			return ""
 		}
 		// Books posts opening stock against Opening Balance Equity
@@ -236,14 +303,14 @@ func readProducts(r *run, s sheet) []*productRow {
 		if i := strings.LastIndex(p.fullName, ":"); i >= 0 {
 			p.name = strings.TrimSpace(p.fullName[i+1:])
 		}
-		leafCount[Fold(p.name)]++
+		leafCount[r.foldName(p.name)]++
 		rows = append(rows, p)
 	}
 	byName := firstRows{}
 	for _, p := range rows {
 		// Two rows whose names without the category would be the same keep
 		// their full names.
-		if leafCount[Fold(p.name)] > 1 {
+		if leafCount[r.foldName(p.name)] > 1 {
 			p.name = p.fullName
 		}
 		readProduct(r, s, p, byName)
@@ -262,12 +329,12 @@ func readProduct(r *run, s sheet, p *productRow, byName firstRows) {
 		fail(msgNameTooLong)
 		return
 	}
-	if first, twice := byName.earlier(Fold(p.name), row.Number); twice {
+	if first, twice := byName.earlier(r.foldName(p.name), row.Number); twice {
 		fail(fmt.Sprintf(msgSameNameF, first))
 		return
 	}
 	typeCell := strings.TrimSpace(s.cell(row, "type"))
-	typ, known := productTypeOf[Fold(typeCell)]
+	typ, detail, skip, known := itemType(s, typeCell)
 	p.typ = typ
 	for _, name := range []string{p.name, p.fullName} {
 		if id, typ, ok := r.productByName(name); ok {
@@ -282,11 +349,14 @@ func readProduct(r *run, s sheet, p *productRow, byName firstRows) {
 	case !known:
 		fail(fmt.Sprintf(msgUnknownType, typeCell))
 		return
-	case typ == "":
-		p.status, p.reason = api.StatusSkipped, reasonBundle
+	case skip != "":
+		p.status, p.reason = api.StatusSkipped, skip
 		return
 	}
 	p.fields = map[string]any{"type": typ, "name": p.name}
+	if detail != "" {
+		p.details = append(p.details, detail)
+	}
 	if sku := strings.TrimSpace(s.cell(row, "sku")); tooLong(sku, maxSKULength) {
 		p.details = append(p.details, detailSKUTooLong)
 	} else {
@@ -317,7 +387,7 @@ func readProduct(r *run, s sheet, p *productRow, byName firstRows) {
 		return
 	}
 	switch {
-	case p.fields["expense_account"] != nil:
+	case p.fields["expense_account"] != nil, p.defaultCostAccount:
 		p.fields["purchases"] = true
 		if cost >= 0 {
 			p.fields["cost"] = cost
@@ -349,7 +419,7 @@ func amountCell(text, notAmount, negative string) (int64, string) {
 // product_stock.go. A blank expense or inventory asset cell sends no key:
 // Books gives an Inventory item its default account.
 func productAccounts(r *run, s sheet, p *productRow) string {
-	income := strings.TrimSpace(s.cell(p.row, "income_account"))
+	income, expense := productAccountCells(r, s, p.row)
 	if income == "" {
 		return msgIncomeRequired
 	}
@@ -362,17 +432,25 @@ func productAccounts(r *run, s sheet, p *productRow) string {
 	}
 	p.fields["income_account"] = account.id
 
-	if expense := strings.TrimSpace(s.cell(p.row, "expense_account")); expense != "" {
+	if expense != "" {
 		account, problem := usableAccount(r, expense)
 		switch {
 		case problem != "":
 			return problem
 		case account.typ == "accounts_receivable" || account.typ == "accounts_payable":
 			return fmt.Sprintf(msgLedgerExpenseF, expense)
+		case s.lists != nil && p.typ == "inventory" && account.typ != "cost_of_goods_sold":
+			// Rule 4.6.3: a Desktop Inventory item may cost to an Expense
+			// account, which Books refuses; Books gives it its default one.
+			// An AR or AP cost account stays the cutover's Error above.
+			p.defaultCostAccount = true
+			p.details = append(p.details, fmt.Sprintf(detailCostAccountF, expense))
 		case p.typ == "inventory" && account.typ != "cost_of_goods_sold":
 			return notTypeMessage(expense, "cost_of_goods_sold")
 		}
-		p.fields["expense_account"] = account.id
+		if !p.defaultCostAccount {
+			p.fields["expense_account"] = account.id
+		}
 	}
 	if p.typ != "inventory" {
 		return ""
@@ -388,6 +466,37 @@ func productAccounts(r *run, s sheet, p *productRow) string {
 		p.fields["asset_account"] = account.id
 	}
 	return ""
+}
+
+// productAccountCells answers the income and expense account cells of a row.
+// For a row of a lists file (spec 4.6), an item with no COGSACCNT whose ACCNT
+// account is not of type income or other income has ACCNT as its expense
+// account and no income account; an ACCNT that finds no account stays the
+// income account, so the row gets the not-found Error.
+func productAccountCells(r *run, s sheet, row Row) (income, expense string) {
+	income = strings.TrimSpace(s.cell(row, "income_account"))
+	expense = strings.TrimSpace(s.cell(row, "expense_account"))
+	if s.lists == nil || expense != "" || income == "" {
+		return income, expense
+	}
+	if account, ok := r.findAccount(income); ok && account.typ != "income" && account.typ != "other_income" {
+		return "", income
+	}
+	return income, expense
+}
+
+// itemType answers the Books product type of a type cell, the row's detail,
+// and the reason of a Skipped row: by spec 4.6 for a lists file, else by
+// productTypeOf, where a bundle is Skipped.
+func itemType(s sheet, typeCell string) (typ, detail, skip string, known bool) {
+	if s.lists != nil {
+		return desktopItemType(typeCell)
+	}
+	typ, known = productTypeOf[Fold(typeCell)]
+	if known && typ == "" {
+		skip = reasonBundle
+	}
+	return typ, "", skip, known
 }
 
 // notTypeMessage is "<account> is not a <Type label> account.", with "an"
@@ -414,7 +523,7 @@ func usableAccount(r *run, name string) (accountRef, string) {
 
 // readInventoryRows reads the quantity and the value of each row of the
 // Inventory value file.
-func readInventoryRows(s sheet, present bool) []*inventoryRow {
+func readInventoryRows(r *run, s sheet, present bool) []*inventoryRow {
 	if !present {
 		return nil
 	}
@@ -428,18 +537,26 @@ func readInventoryRows(s sheet, present bool) []*inventoryRow {
 			fail(msgNoName)
 			continue
 		}
-		if first, twice := byName.earlier(Fold(inv.name), row.Number); twice {
+		// A Desktop row names its item with the group path above it: two
+		// sub-items of one name are under two groups.
+		key := r.foldName(inv.name)
+		if s.table.Source == api.SourceDesktop {
+			key = r.foldName(strings.Join(append(append([]string{}, row.Group...), inv.name), ":"))
+		}
+		if first, twice := byName.earlier(key, row.Number); twice {
 			fail(fmt.Sprintf(msgSameNameF, first))
 			continue
 		}
 		quantity, decimals, ok := ParseQuantity(s.cell(row, "quantity"))
 		if !ok {
 			fail(msgInvQuantity)
+			inv.unread = true
 			continue
 		}
 		value, ok := ParseCents(s.cell(row, "value"))
 		if !ok {
 			fail(msgInvValue)
+			inv.unread = true
 			continue
 		}
 		inv.quantity, inv.decimals, inv.value = quantity, decimals, value
@@ -448,28 +565,19 @@ func readInventoryRows(s sheet, present bool) []*inventoryRow {
 }
 
 // linkInventory gives each Inventory item its row of the Inventory value
-// file, by name, with or without its category. A later row of the same item
+// file: for a Desktop file the item that the row's text names (spec 5.1),
+// else by name, with or without its category. A later row of the same item
 // is an Error that names the first.
-func linkInventory(products []*productRow, invRows []*inventoryRow) {
-	items := map[string]*productRow{}
-	for _, p := range products {
-		if p.typ != "inventory" {
-			continue
-		}
-		for _, name := range []string{p.name, p.fullName} {
-			if _, taken := items[Fold(name)]; !taken && name != "" {
-				items[Fold(name)] = p
-			}
-		}
+func linkInventory(r *run, s sheet, products []*productRow, invRows []*inventoryRow) {
+	itemOf := inventoryItems(r, products)
+	if s.table.Source == api.SourceDesktop {
+		itemOf = desktopInventoryItems(r, products)
 	}
 	for _, inv := range invRows {
 		if inv.name == "" {
 			continue
 		}
-		p, ok := items[Fold(inv.name)]
-		if !ok {
-			p, ok = items[leafOf(Fold(inv.name))]
-		}
+		p, ok := itemOf(inv)
 		if !ok {
 			continue
 		}
@@ -489,43 +597,118 @@ func linkInventory(products []*productRow, invRows []*inventoryRow) {
 	}
 }
 
+// inventoryItems finds the Inventory item of a row by its name, with or
+// without its category.
+func inventoryItems(r *run, products []*productRow) func(inv *inventoryRow) (*productRow, bool) {
+	items := map[string]*productRow{}
+	for _, p := range products {
+		if p.typ != "inventory" {
+			continue
+		}
+		for _, name := range []string{p.name, p.fullName} {
+			if _, taken := items[r.foldName(name)]; !taken && name != "" {
+				items[r.foldName(name)] = p
+			}
+		}
+	}
+	return func(inv *inventoryRow) (*productRow, bool) {
+		p, ok := items[r.foldName(inv.name)]
+		if !ok {
+			p, ok = items[leafOf(r.foldName(inv.name))]
+		}
+		return p, ok
+	}
+}
+
+// desktopInventoryItems finds the Inventory item of a Desktop row: the
+// products row of the item that findReportItem answers for the row's text
+// and its group path.
+func desktopInventoryItems(r *run, products []*productRow) func(inv *inventoryRow) (*productRow, bool) {
+	byID := map[string]*productRow{}
+	for _, p := range products {
+		if p.typ == "inventory" && p.id != "" {
+			byID[p.id] = p
+		}
+	}
+	return func(inv *inventoryRow) (*productRow, bool) {
+		ref, ok := r.findReportItem(inv.name, inv.row.Group)
+		if !ok {
+			return nil, false
+		}
+		p, ok := byID[ref.id]
+		return p, ok
+	}
+}
+
 // openingStock sets the opening fields of a Ready Inventory item: from its
-// row of the Inventory value file, else, with no such file, the quantity on
-// hand at the purchase cost. It answers whether the item has opening stock,
-// and whether that came from the quantity on hand.
-func openingStock(r *run, p *productRow, hasInventoryFile bool) (bool, bool) {
+// row of the Inventory value file; else, with no such file, the QNTY at the
+// VALUE of a lists row (spec 4.6.5) or the quantity on hand at the purchase
+// cost. It answers whether the item has opening stock, and the note of where
+// the stock came from ("" for the Inventory value file).
+func openingStock(r *run, s sheet, p *productRow, hasInventoryFile bool) (bool, string) {
 	quantity, decimals, value := p.quantity, p.decimals, int64(0)
-	guessed := false
+	note, valueOK, valueText := "", true, ""
 	switch {
 	case p.inventory != nil:
 		quantity, decimals, value = p.inventory.quantity, p.inventory.decimals, p.inventory.value
 	case hasInventoryFile:
-		return false, false
+		return false, ""
+	case s.lists != nil:
+		valueText = strings.TrimSpace(s.listCell(p.row, "VALUE"))
+		value, valueOK = ParseCents(valueText)
+		note = fmt.Sprintf(noteListsStockF, s.lists.ExportDay)
 	default:
-		guessed = true
+		note = noteNoValuation
 	}
+	// A refused quantity comes before a VALUE that is not an amount.
+	if quantity != 0 && quantityRefusal(quantity, decimals) == "" {
+		if !valueOK {
+			p.details = append(p.details, fmt.Sprintf(detailListsValueF, valueText))
+			return false, ""
+		}
+		if note == noteNoValuation {
+			value = quantityValue(quantity, max(p.cost, 0))
+		}
+	}
+	if !setOpeningStock(r, p, quantity, decimals, value, r.req.Date) {
+		return false, ""
+	}
+	return true, note
+}
+
+// quantityRefusal answers the detail of an opening quantity that Books does
+// not take, or "".
+func quantityRefusal(quantity float64, decimals int) string {
 	switch {
-	case quantity == 0:
-		return false, false
 	case quantity < 0:
-		p.details = append(p.details, detailBelowZero)
-		return false, false
+		return detailBelowZero
 	case quantity > maxOpeningQuantity:
-		p.details = append(p.details, detailQuantityOver)
-		return false, false
+		return detailQuantityOver
 	case decimals > maxQuantityDecimals:
-		p.details = append(p.details, detailDecimals)
-		return false, false
+		return detailDecimals
+	}
+	return ""
+}
+
+// setOpeningStock sets the opening fields of a Ready Inventory item, dated
+// day, when Books takes the quantity and the value; else it adds the detail
+// of the refusal. A quantity of 0 gives no stock and no detail. It answers
+// whether the item has opening stock.
+func setOpeningStock(r *run, p *productRow, quantity float64, decimals int, value int64, day string) bool {
+	if quantity == 0 {
+		return false
+	}
+	refusal := quantityRefusal(quantity, decimals)
+	switch {
+	case refusal != "":
 	case value < 0:
-		p.details = append(p.details, detailValueNegative)
-		return false, false
+		refusal = detailValueNegative
+	case value > maxOpeningValue:
+		refusal = detailValueOver
 	}
-	if guessed {
-		value = quantityValue(quantity, max(p.cost, 0))
-	}
-	if value > maxOpeningValue {
-		p.details = append(p.details, detailValueOver)
-		return false, false
+	if refusal != "" {
+		p.details = append(p.details, refusal)
+		return false
 	}
 	assetID, ok := p.fields["asset_account"].(string)
 	if !ok {
@@ -533,13 +716,22 @@ func openingStock(r *run, p *productRow, hasInventoryFile bool) (bool, bool) {
 	}
 	if !ok {
 		p.details = append(p.details, detailNoAsset)
-		return false, false
+		return false
 	}
 	p.fields["opening_quantity"] = quantity
 	p.fields["opening_value"] = value
-	p.fields["opening_date"] = r.req.Date
+	p.fields["opening_date"] = day
 	r.openingValues[assetID] += value
-	return true, guessed
+	// Books posts the opening stock to the asset account against the first
+	// ACTIVE Opening Balance Equity account, and makes a second one when it
+	// finds none (../books/server/stock_posting.go:66,
+	// document_posting.go:163-192): the plan's must stay active.
+	r.use(p.id)
+	r.use(assetID)
+	if obe, problem := r.openingBalanceEquity(); problem == "" {
+		r.use(obe.id)
+	}
+	return true
 }
 
 // quantityValue is quantity × cost cents, rounded half away from zero to a
@@ -591,11 +783,11 @@ func finishInventoryRow(r *run, inv *inventoryRow) {
 
 // inventoryInBooks answers whether the item of an Inventory value row is in
 // Books: its products row is Skipped as existing, or, with no products row,
-// Books has an Inventory product of that name.
+// Books has an Inventory product that the row names.
 func inventoryInBooks(r *run, inv *inventoryRow) bool {
 	if p := inv.product; p != nil {
 		return p.status == api.StatusSkipped && p.reason == reasonExists
 	}
-	_, typ, ok := r.productByName(inv.name)
-	return ok && typ == "inventory"
+	ref, ok := r.findReportItem(inv.name, inv.row.Group)
+	return ok && ref.typ == "inventory"
 }

@@ -12,7 +12,16 @@ const (
 	ProblemOldExcel    = "The Excel file is from Excel 4.0 or older. Save it as .xlsx, then add the file again."
 	ProblemTooManyRows = "The file has more than 20,000 data rows."
 	ProblemNoDataRows  = "The file has no data rows."
+	ProblemCutReport   = "QuickBooks Desktop cut this report at 32,768 rows. Export a shorter range of dates."
+	// The old layouts of the open items (spec 3.3.10) have no party column.
+	ProblemOldOpenInvoices = "This is the Open Invoices report. Export the A/R Aging Detail report as of the starting date."
+	ProblemOldUnpaidBills  = "This is the Unpaid Bills report. Export the A/P Aging Detail report as of the starting date."
 )
+
+// msgOpeningLinesDiffer is the Error of each balances row and each new
+// transaction of the period while the lines of the history's own opening
+// balance entry in Books differ from the lines the files give (spec 10.2.7).
+const msgOpeningLinesDiffer = "The opening balances in Books do not agree with the files. Void the opening balance entry in Books, then import again."
 
 // UnknownKindMessage is the refusal of a kind id that names no kind, from
 // the inspect route and from Plan.

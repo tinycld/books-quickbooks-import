@@ -45,8 +45,8 @@ function FrameColumn({ step, children }: { step: ImportStep | null; children: Re
                     <HelpIcon topic="books-quickbooks-import:import-from-quickbooks" />
                 </View>
                 <Text className="text-sm text-muted-foreground">
-                    Move your lists, inventory and opening balances from QuickBooks Online into
-                    Books.
+                    Move your lists, inventory and opening balances from QuickBooks Online or
+                    QuickBooks Desktop into Books.
                 </Text>
             </View>
             <Steps step={step} isStacked={isStacked} />

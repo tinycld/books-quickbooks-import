@@ -1,0 +1,86 @@
+{
+  "name": "desktop-ar-aging-detail.csv",
+  "source": "quickbooks-desktop",
+  "kind": "open-invoices",
+  "fields": [
+    {
+      "id": "date",
+      "label": "Date",
+      "required": true,
+      "is_date": true
+    },
+    {
+      "id": "type",
+      "label": "Transaction type",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "number",
+      "label": "Number",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "party",
+      "label": "Customer",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "terms",
+      "label": "Terms",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "due_date",
+      "label": "Due date",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "amount",
+      "label": "Amount",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "open_balance",
+      "label": "Open balance",
+      "required": true,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "Type",
+    "Date",
+    "Num",
+    "P. O. #",
+    "Name",
+    "Terms",
+    "Due Date",
+    "Class",
+    "Aging",
+    "Open Balance"
+  ],
+  "mapping": {
+    "amount": -1,
+    "date": 2,
+    "due_date": 7,
+    "number": 3,
+    "open_balance": 10,
+    "party": 5,
+    "terms": 6,
+    "type": 1
+  },
+  "date_format": "M/D/YYYY",
+  "row_count": 22,
+  "as_of": "",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
+  "problem": "",
+  "refused": false
+}
