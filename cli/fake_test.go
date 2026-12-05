@@ -204,7 +204,9 @@ func recordID(path string) string {
 	return id
 }
 
-// list answers a list read. A read whose filter holds the history marker
+// list answers a list read. The journal lines are answered whole, and a read
+// of the reversals gets the rows that reverse an entry. A read whose filter
+// holds the history marker
 // gets the rows that are not void and whose memo holds the marker, and for
 // the journal entries only the manual ones. The journal entries are read by
 // two more filters (the opening balance entry, and the income and expenses
@@ -216,6 +218,10 @@ func (f *fakeQBO) list(collection, filter string) []map[string]any {
 		memo, _ := row["memo"].(string)
 		keep := true
 		switch {
+		case collection == "books_journal_lines":
+		case strings.Contains(filter, "reverses"):
+			reverses, _ := row["reverses"].(string)
+			keep = reverses != ""
 		case strings.Contains(filter, api.MemoHistoryMarker):
 			keep = strings.Contains(memo, api.MemoHistoryMarker) && row["status"] != "void" &&
 				(collection != "books_journal_entries" || row["origin"] == "manual")

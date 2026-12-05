@@ -1,7 +1,13 @@
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
-import { login, navigateToPackage } from '@tinycld/core/e2e-helpers'
+import {
+    chooseParamOption,
+    downloadReport,
+    hubRow,
+    login,
+    navigateToPackage,
+} from '@tinycld/core/e2e-helpers'
 
 // The QuickBooks Online exports (tests/fixtures/qbo) and the hand-built case files
 // (tests/fixtures/qbo-cases).
@@ -137,6 +143,103 @@ async function sidewaysOverflow(page: Page): Promise<number> {
 // Nothing on the import screen reaches past its right edge, so nothing scrolls sideways.
 export async function expectNoSidewaysScroll(page: Page): Promise<void> {
     await expect.poll(() => sidewaysOverflow(page)).toBe(0)
+}
+
+// A Books report from its hub row, at desktop width, from any screen: after a report the
+// page is core's reports screen, so Books is opened first. This package's specs never
+// import a Books test file, so the sidebar steps are written here from the Books test ids.
+export async function openBooksReport(page: Page, title: string): Promise<void> {
+    await navigateToPackage(page, 'books')
+    const toggle = page.getByTestId('books-sidebar-reports-toggle').filter({ visible: true })
+    await expect(toggle).toHaveAttribute('aria-label', /^(Expand|Collapse) Reports$/)
+    // The fold state hydrates a tick after the first render, so the press and its check
+    // are one retried block.
+    await expect(async () => {
+        if ((await toggle.getAttribute('aria-label')) === 'Expand Reports') await toggle.click()
+        await expect(toggle).toHaveAttribute('aria-label', 'Collapse Reports')
+    }).toPass()
+    await page.getByTestId('books-sidebar-reports-all').filter({ visible: true }).click()
+    await expect(page).toHaveURL(/\/a\/reports\?package=books/)
+    await page.getByTestId('reports-hub').waitFor()
+    // "Statement: Open Items" and a longer title would both hold the text: the exact one.
+    await hubRow(page, title)
+        .filter({ has: page.getByText(title, { exact: true }) })
+        .click()
+    await expect(page.getByTestId('report-screen')).toBeVisible()
+    await expect(
+        page.getByTestId('report-table').or(page.getByTestId('report-empty'))
+    ).toBeVisible()
+}
+
+// The cents of a money cell ("1,000.00", "-250.00", "(250.00)"); a blank cell is 0.
+export function csvCents(text: string | undefined): number {
+    const value = (text ?? '').trim()
+    if (value === '') return 0
+    const isParenthesised = value.startsWith('(') && value.endsWith(')')
+    const hasStrayParenthesis = !isParenthesised && /^\(|\)$/.test(value)
+    const isNegative = /^[-−]/.test(value) || isParenthesised
+    const digits = value.replace(/[^0-9.]/g, '')
+    if (hasStrayParenthesis || !/^\d+(\.\d{1,2})?$/.test(digits))
+        throw new Error(`not an amount: "${text}"`)
+    const [whole, fraction = ''] = digits.split('.')
+    const amount = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
+    return isNegative ? -amount : amount
+}
+
+// Narrows the open report to one customer or vendor: an unset param has no chip, so the
+// pick starts from Add filter. Waits until the URL holds the pick.
+export async function pickReportParty(
+    page: Page,
+    paramId: 'customers' | 'vendors',
+    name: string
+): Promise<void> {
+    await chooseParamOption(page, paramId, { from: 'add-filter', search: name, labels: [name] })
+    await expect.poll(() => new URL(page.url()).searchParams.get(`p-${paramId}`)).not.toBeNull()
+}
+
+// The records of an RFC 4180 text with CRLF line ends: a quoted field can hold a comma, a
+// doubled quote and a line break.
+function parseCsv(text: string): string[][] {
+    const records: string[][] = []
+    let record: string[] = []
+    let field = ''
+    let isQuoted = false
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i]
+        if (isQuoted) {
+            if (char === '"' && text[i + 1] === '"') {
+                field += '"'
+                i++
+            } else if (char === '"') isQuoted = false
+            else field += char
+        } else if (char === '"') isQuoted = true
+        else if (char === ',') {
+            record.push(field)
+            field = ''
+        } else if (char === '\r' && text[i + 1] === '\n') {
+            record.push(field)
+            records.push(record)
+            record = []
+            field = ''
+            i++
+        } else field += char
+    }
+    if (field !== '' || record.length > 0) {
+        record.push(field)
+        records.push(record)
+    }
+    return records
+}
+
+// The open report as CSV: record 0 is the heading line, then one record per row, every
+// group open.
+export async function reportCsvRecords(page: Page): Promise<string[][]> {
+    const download = await downloadReport(page, 'csv')
+    const bytes = fs.readFileSync(await download.path())
+    expect([...bytes.subarray(0, 3)], 'the CSV starts with the byte order mark').toEqual([
+        0xef, 0xbb, 0xbf,
+    ])
+    return parseCsv(bytes.subarray(3).toString('utf8'))
 }
 
 // The step the step row marks as current.

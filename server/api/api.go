@@ -246,6 +246,23 @@ type HistoryEntryRef struct {
 	Status string `json:"status"`
 }
 
+// HistoryLineRef is one line with a customer or a vendor of a history entry
+// (a HistoryEntryRef of the journal entries). The json names are the
+// PocketBase field names, so a row of books_journal_lines decodes into it.
+// Debit and Credit are cents.
+type HistoryLineRef struct {
+	ID       string `json:"id"`
+	Entry    string `json:"entry"`
+	Position int    `json:"position"`
+	Account  string `json:"account"`
+	Customer string `json:"customer"`
+	Vendor   string `json:"vendor"`
+	Debit    int64  `json:"debit"`
+	Credit   int64  `json:"credit"`
+	// Settles is the id of the line this line settles, or "".
+	Settles string `json:"settles"`
+}
+
 // Snapshot is what the client reads from Books and sends with the files.
 type Snapshot struct {
 	Accounts           []SnapshotAccount  `json:"accounts"`
@@ -276,6 +293,12 @@ type Snapshot struct {
 	// are not void and whose memo holds MemoHistoryMarker.
 	HistoryInvoices []HistoryEntryRef `json:"history_invoices"`
 	HistoryBills    []HistoryEntryRef `json:"history_bills"`
+	// HistoryLines are the lines with a customer or a vendor of the
+	// HistoryEntries.
+	HistoryLines []HistoryLineRef `json:"history_lines"`
+	// HistoryReversed are the ids of the HistoryEntries that a posted entry
+	// reverses, each one time.
+	HistoryReversed []string `json:"history_reversed"`
 }
 
 // PlanFile is the mapping of one uploaded file of a plan request.

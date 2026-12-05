@@ -99,6 +99,12 @@ func testFullHistorySnapshot(t *testing.T, first api.PlanResponse) api.Snapshot 
 	}
 	for _, g := range first.Writes {
 		for _, w := range g.Writes {
+			if w.Op == api.OpCreate && w.Collection == "books_journal_lines" {
+				if line, party := testStoredPartyLine(t, w); party {
+					snap.HistoryLines = append(snap.HistoryLines, line)
+				}
+				continue
+			}
 			list, ok := lists[w.Collection]
 			if !ok || w.Op != api.OpCreate {
 				continue
@@ -110,6 +116,24 @@ func testFullHistorySnapshot(t *testing.T, first api.PlanResponse) api.Snapshot 
 	return snap
 }
 
+// testStoredPartyLine is the snapshot line of a line create, and whether the
+// line has a customer or a vendor.
+func testStoredPartyLine(t *testing.T, w api.RecordWrite) (api.HistoryLineRef, bool) {
+	t.Helper()
+	b := testBody(t, w)
+	text := func(key string) string {
+		s, _ := b[key].(string)
+		return s
+	}
+	position, _ := b["position"].(float64)
+	line := api.HistoryLineRef{
+		ID: w.ID, Entry: text("entry"), Position: int(position), Account: text("account"),
+		Customer: text("customer"), Vendor: text("vendor"),
+		Debit: testCents(t, b, "debit"), Credit: testCents(t, b, "credit"), Settles: text("settles"),
+	}
+	return line, line.Customer != "" || line.Vendor != ""
+}
+
 func TestPlanFullHistory_SecondRunImportsNothing(t *testing.T) {
 	files := testFullHistory(t)
 	first := testPlanHistory(t, api.Snapshot{}, files...)
@@ -117,6 +141,17 @@ func TestPlanFullHistory_SecondRunImportsNothing(t *testing.T) {
 	if len(snap.HistoryEntries) != 126 || len(snap.HistoryAdjustments) != 6 || len(snap.HistoryInvoices) != 20 || len(snap.HistoryBills) != 5 {
 		t.Fatalf("the first plan makes %d entries, %d adjustments, %d invoices and %d bills; want 126, 6, 20 and 5",
 			len(snap.HistoryEntries), len(snap.HistoryAdjustments), len(snap.HistoryInvoices), len(snap.HistoryBills))
+	}
+	// The real set settles each party line of the history in full (what is
+	// open is in the open item kinds), so every stored line offers nothing.
+	settling := 0
+	for _, l := range snap.HistoryLines {
+		if l.Settles != "" {
+			settling++
+		}
+	}
+	if settling == 0 {
+		t.Fatalf("the snapshot has %d party lines and none with settles", len(snap.HistoryLines))
 	}
 	resp := testPlanHistory(t, snap, files...)
 	for _, k := range resp.Kinds {

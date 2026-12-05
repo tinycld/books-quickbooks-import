@@ -52,6 +52,9 @@ type historyEntryLine struct {
 	historyLine
 	account          accountRef
 	customer, vendor string
+	// id is the id of the line's record when the settles match gave it one;
+	// settles is the id of the line that this line settles, or "".
+	id, settles string
 }
 
 // historyEntry is one transaction of the Journal file and what the plan does
@@ -73,6 +76,10 @@ type historyEntry struct {
 	open, stock bool
 	// draft is the id of the draft an earlier run wrote, which the plan posts.
 	draft string
+	// held is true when Books holds an entry of an earlier run for the
+	// transaction, ref (spec 13.3.1), whatever the status of the transaction.
+	held bool
+	ref  api.HistoryEntryRef
 }
 
 func (e *historyEntry) fail(reason string) {
@@ -180,11 +187,13 @@ func planFullHistory(r *run) {
 	settleHistory(r)
 	stock.settle(r)
 	open.settle(r)
+	settle := matchHistorySettles(r)
 	// An Error of a row of another history file is an Error of its
-	// transaction, and the reverse: carry them on until nothing changes.
+	// transaction, and the reverse, and an Error of a target is an Error of
+	// the transaction that settles it: carry them on until nothing changes.
 	for changed := true; changed; {
-		a, b := stock.spread(), open.spread()
-		changed = a || b
+		a, b, c := stock.spread(), open.spread(), settle.spread()
+		changed = a || b || c
 	}
 	finishHistory(r)
 	stock.finish(r)
@@ -312,10 +321,11 @@ func settleHistory(r *run) {
 	}
 	closeDate := r.req.Snapshot.CloseDate
 	for _, e := range r.history {
+		e.ref, e.held = stored[e.Block.ID]
 		if e.status != "" {
 			continue
 		}
-		ref, exists := stored[e.Block.ID]
+		ref, exists := e.ref, e.held
 		_, open, stock, _ := historyTail(ref.Memo)
 		switch {
 		case exists && ((e.open && !open) || (e.stock && !stock)):
@@ -394,13 +404,17 @@ func (r *run) entryDoc(e *historyEntry) plannedDoc {
 			Row: b.Row, Name: name, Kind: api.KindHistory,
 		})
 		for i, line := range e.Out {
-			lineID := r.id()
+			lineID := line.id
+			if lineID == "" {
+				lineID = r.id()
+			}
 			memo, _ := cut(line.Description, maxLineMemoLength)
 			doc.creates = append(doc.creates, api.RecordWrite{
 				Op: api.OpCreate, Collection: "books_journal_lines", ID: lineID,
 				Body: body(map[string]any{
 					"id": lineID, "entry": id, "account": line.account.id, "debit": line.Debit, "credit": line.Credit,
 					"position": i + 1, "memo": memo, "customer": line.customer, "vendor": line.vendor,
+					"settles": line.settles,
 				}),
 				Row: line.Row, Name: name, Kind: api.KindHistory,
 			})
