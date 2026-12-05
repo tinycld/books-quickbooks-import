@@ -114,7 +114,7 @@ export function useMapForm() {
     const keep = (values: MapValues) => {
         for (const file of files) {
             const entry = values[file.kind]
-            if (entry) setMapping(file.kind, entry.mapping, entry.dateFormat)
+            if (entry) setMapping(file.key, entry.mapping, entry.dateFormat)
         }
     }
 

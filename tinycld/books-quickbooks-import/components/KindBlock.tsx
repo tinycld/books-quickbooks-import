@@ -100,7 +100,7 @@ function SuccessCheck({ isVisible }: { isVisible: boolean }) {
 function BlockActions({ kind, file }: { kind: KindDef; file?: ImportFile }) {
     const removeFile = useImportStore(s => s.removeFile)
     if (!file) return null
-    const onRemove = () => removeFile(kind.id)
+    const onRemove = () => removeFile(file.key)
     return (
         <View className="flex-row items-center gap-1">
             <SuccessCheck isVisible={!file.inspect.problem} />

@@ -70,7 +70,6 @@ export function useImportFiles() {
             inspect: answer,
             mapping: answer.mapping ?? {},
             dateFormat: answer.date_format,
-            replaced: null,
         })
         // A file of the other product turns the Source choice, so its block and exports show.
         if (isSourceId(answer.source) && answer.source !== store.source) {

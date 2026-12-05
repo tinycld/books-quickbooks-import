@@ -12,6 +12,8 @@ export type ImportStep = 'files' | 'map' | 'review' | 'import'
 
 // One file of a kind, with the server's answer and the mapping the user keeps.
 export interface ImportFile {
+    // The kind id, or `history-<n>` for a Journal file. It holds no `.`: it is a form path.
+    key: string
     kind: KindId
     picked: PickedFile
     inspect: InspectResponse
@@ -21,6 +23,8 @@ export interface ImportFile {
     // The name of the file this one took the place of, or null.
     replaced: string | null
 }
+
+export type NewImportFile = Omit<ImportFile, 'key' | 'replaced'>
 
 // A file the server read but could not give a kind; the "Use as" picker gives it one.
 export interface UnrecognisedFile {
@@ -62,6 +66,8 @@ interface ImportData {
     // The Starting date as YYYY-MM-DD, or '' before it is set.
     date: string
     files: ImportFile[]
+    // The number of the next Journal file key; a removed key is not given again.
+    nextJournal: number
     unrecognised: UnrecognisedFile[]
     refused: RefusedFile[]
     incomeAndExpenses: boolean
@@ -88,12 +94,12 @@ interface ImportState extends ImportData {
     setStep: (step: ImportStep) => void
     setSource: (source: SourceId) => void
     setDate: (date: string) => void
-    putFile: (file: ImportFile) => void
-    removeFile: (kind: KindId) => void
+    putFile: (file: NewImportFile) => void
+    removeFile: (key: string) => void
     addUnrecognised: (entry: UnrecognisedFile) => void
     takeUnrecognised: (name: string) => void
     addRefused: (entry: RefusedFile) => void
-    setMapping: (kind: KindId, mapping: Record<string, number>, dateFormat: string) => void
+    setMapping: (key: string, mapping: Record<string, number>, dateFormat: string) => void
     setIncomeAndExpenses: (on: boolean) => void
     setIncludeHistory: (on: boolean) => void
     setHistoryStart: (day: string) => void
@@ -111,6 +117,7 @@ const INITIAL: ImportData = {
     source: SourceOnline,
     date: '',
     files: [],
+    nextJournal: 1,
     unrecognised: [],
     refused: [],
     incomeAndExpenses: true,
@@ -132,21 +139,42 @@ export const useImportStore = create<ImportState>()(set => ({
     setSource: source => set({ source }),
     setDate: date => set({ date }),
     // A file of a kind that has one takes its place; the block then names the old file.
-    // A file is in one place only, so an earlier refused or unrecognised entry of the
-    // same name goes: its reason is no longer true.
+    // A Journal file of a name in the store takes that file's place and key; another name
+    // is added with the next key. A file is in one place only, so an earlier refused or
+    // unrecognised entry of the same name goes: its reason is no longer true.
     putFile: file =>
         set(state => {
             const name = file.picked.name
+            const lists = {
+                unrecognised: state.unrecognised.filter(item => item.picked.name !== name),
+                refused: state.refused.filter(item => item.name !== name),
+            }
+            if (file.kind === 'history') {
+                const same = state.files.find(
+                    entry => entry.kind === 'history' && entry.picked.name === name
+                )
+                if (same) {
+                    const files = state.files.map(entry =>
+                        entry === same ? { ...file, key: same.key, replaced: null } : entry
+                    )
+                    return { files, ...lists }
+                }
+                const key = `history-${state.nextJournal}`
+                return {
+                    files: [...state.files, { ...file, key, replaced: null }],
+                    nextJournal: state.nextJournal + 1,
+                    ...lists,
+                }
+            }
             const old = state.files.find(entry => entry.kind === file.kind)
             const replaced = old ? old.picked.name : null
             const others = state.files.filter(entry => entry.kind !== file.kind)
             return {
-                files: [...others, { ...file, replaced }],
-                unrecognised: state.unrecognised.filter(item => item.picked.name !== name),
-                refused: state.refused.filter(item => item.name !== name),
+                files: [...others, { ...file, key: file.kind, replaced }],
+                ...lists,
             }
         }),
-    removeFile: kind => set(state => ({ files: state.files.filter(entry => entry.kind !== kind) })),
+    removeFile: key => set(state => ({ files: state.files.filter(entry => entry.key !== key) })),
     // A file of the same name takes the place of the earlier entry in either list.
     addUnrecognised: entry =>
         set(state => ({
@@ -165,10 +193,10 @@ export const useImportStore = create<ImportState>()(set => ({
             refused: [...state.refused.filter(item => item.name !== entry.name), entry],
             unrecognised: state.unrecognised.filter(item => item.picked.name !== entry.name),
         })),
-    setMapping: (kind, mapping, dateFormat) =>
+    setMapping: (key, mapping, dateFormat) =>
         set(state => ({
             files: state.files.map(entry =>
-                entry.kind === kind ? { ...entry, mapping, dateFormat } : entry
+                entry.key === key ? { ...entry, mapping, dateFormat } : entry
             ),
         })),
     setIncomeAndExpenses: on => set({ incomeAndExpenses: on }),

@@ -10,6 +10,7 @@ import type { PickedFile } from '@tinycld/core/file-viewer/picked-file'
 import { UploadError, uploadFormDataWithProgress } from '@tinycld/core/file-viewer/upload-file'
 import { pb } from '@tinycld/core/lib/pocketbase'
 import type { ImportFile } from '../stores/import-store'
+import { partNames } from './import-parts'
 import type { KindId } from './kinds'
 
 // The text core's UploadError has when the answer held no message.
@@ -58,20 +59,16 @@ export interface PlanInput {
     signal?: AbortSignal
 }
 
-// The name of the multipart part that holds the file of a kind.
-function partOf(kind: KindId): string {
-    return `file_${kind}`
-}
-
 // Sends the files, their mappings and the snapshot to the plan route. Rejects as
 // inspectFile does: core's UploadError for an answer of the server, a TypeError for a
 // network failure, an AbortError when `signal` aborts.
 export async function requestPlan(input: PlanInput): Promise<PlanResponse> {
+    const parts = partNames(input.files)
     const request: PlanRequest = {
         date: input.date,
-        files: input.files.map(file => ({
+        files: input.files.map((file, index) => ({
             kind: file.kind,
-            part: partOf(file.kind),
+            part: parts[index],
             mapping: file.mapping,
             date_format: file.dateFormat,
         })),
@@ -82,9 +79,9 @@ export async function requestPlan(input: PlanInput): Promise<PlanResponse> {
     }
     const formData = new FormData()
     formData.append('request', JSON.stringify(request))
-    for (const file of input.files) {
-        formData.append(partOf(file.kind), file.picked.file, file.picked.name)
-    }
+    input.files.forEach((file, index) => {
+        formData.append(parts[index], file.picked.file, file.picked.name)
+    })
     const answer = await uploadFormDataWithProgress({
         url: pb.buildURL(PlanPath),
         formData,
