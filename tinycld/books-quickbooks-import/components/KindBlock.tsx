@@ -80,35 +80,51 @@ function BlockActions({ kind, file }: { kind: KindDef; file?: ImportFile }) {
     )
 }
 
-// The History kind lists each Journal file with its own Remove; every other kind has one file.
+// The one place that tells the History kind from the others: History lists each Journal
+// file with its own Remove; every other kind has one file and one Remove at the block's end.
 function BlockFiles({ kind, files }: { kind: KindDef; files: ImportFile[] }) {
-    if (kind.id === KindHistory) return <JournalFileList files={files} />
-    return <FileState file={files[0]} />
+    if (kind.id === KindHistory) {
+        return (
+            <View className="min-w-0 flex-1 gap-1">
+                <KindHeader kind={kind} />
+                <JournalFileList files={files} />
+            </View>
+        )
+    }
+    return (
+        <>
+            <View className="min-w-0 flex-1 gap-1">
+                <KindHeader kind={kind} />
+                <FileState file={files[0]} />
+            </View>
+            <BlockActions kind={kind} file={files[0]} />
+        </>
+    )
+}
+
+function KindHeader({ kind }: { kind: KindDef }) {
+    const source = useImportStore(s => s.source)
+    const showsJournalNote = kind.id === KindHistory && source === SourceDesktop
+    return (
+        <View>
+            <Text className="text-sm font-semibold text-foreground">{kind.name}</Text>
+            <Text className="text-xs text-muted-foreground" numberOfLines={2}>
+                {kind.exportName}
+            </Text>
+            <DesktopJournalNote isVisible={showsJournalNote} />
+        </View>
+    )
 }
 
 // One kind of the cutover: its name, the export it comes from, and its files.
 export function KindBlock({ kind, files }: { kind: KindDef; files: ImportFile[] }) {
-    const source = useImportStore(s => s.source)
-    const isHistory = kind.id === KindHistory
-    const singleFile = isHistory ? undefined : files[0]
-    const showsJournalNote = isHistory && source === SourceDesktop
     return (
         <View
             testID={`qbo-kind-${kind.id}`}
             className="flex-1 flex-row items-start gap-3 rounded-xl border border-border bg-surface p-3"
         >
             <KindIcon kind={kind} />
-            <View className="min-w-0 flex-1 gap-1">
-                <View>
-                    <Text className="text-sm font-semibold text-foreground">{kind.name}</Text>
-                    <Text className="text-xs text-muted-foreground" numberOfLines={2}>
-                        {kind.exportName}
-                    </Text>
-                    <DesktopJournalNote isVisible={showsJournalNote} />
-                </View>
-                <BlockFiles kind={kind} files={files} />
-            </View>
-            <BlockActions kind={kind} file={singleFile} />
+            <BlockFiles kind={kind} files={files} />
         </View>
     )
 }

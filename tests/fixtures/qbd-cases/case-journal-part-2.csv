@@ -3,9 +3,9 @@
 ,,,,"Customer Two","Payment received","1200 Accounts Receivable","",900.00
 ,,,,,,,900.00,900.00
 "104","General Journal","03/15/2026","GJ-1",,"Reclass","6100 Supplies",100.00,""
-,,,,,"Reclass","6200 Equipment","",90.00
-,,,,,,,100.00,90.00
+,,,,,"Reclass","6200 Equipment","",100.00
+,,,,,,,100.00,100.00
 "105","Bill","03/20/2026","B-77","Lantern Supply",,"2000 Accounts Payable","","1,250.00"
 ,,,,"Lantern Supply","Pipe, fittings and fuel","5000 Cost of Goods Sold","1,250.00",""
 ,,,,,,,"1,250.00","1,250.00"
-"TOTAL",,,,,,,"2,250.00","2,240.00"
+"TOTAL",,,,,,,"2,250.00","2,250.00"
