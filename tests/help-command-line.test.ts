@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import manifest from '../manifest'
+import { cliGapRefusal } from './go-text'
 
 const root = path.resolve(import.meta.dirname, '..')
 const topicPath = path.join(root, 'help', 'command-line.md')
@@ -81,7 +82,9 @@ describe('help/command-line.md', () => {
     })
 
     it('starts with the task', () => {
-        expect(firstParagraph).toMatch(/^To import QuickBooks Online data from a terminal/)
+        expect(firstParagraph).toMatch(
+            /^To import QuickBooks Online or QuickBooks Desktop data from a terminal/
+        )
     })
 
     it('reads the group, its alias and its commands from cli/register.go and cli/cutover.go', () => {
@@ -145,6 +148,62 @@ describe('help/command-line.md', () => {
         for (const kind of Object.keys(input.files)) {
             expect(KIND_IDS, kind).toContain(kind)
         }
+        expect(input.history_start).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        expect(input.history_start <= input.date).toBe(true)
+    })
+
+    it('lists both sources', () => {
+        const apiGo = fs.readFileSync(path.join(root, 'server', 'api', 'api.go'), 'utf8')
+        expect(apiGo).toContain('"quickbooks-online"')
+        expect(apiGo).toContain('"quickbooks-desktop"')
+        expect(body).toContain('`quickbooks-online`')
+        expect(body).toContain('`quickbooks-desktop`')
+        expect(body).toMatch(/QuickBooks Desktop/)
+        expect(frontmatter).toMatch(/^summary:.*QuickBooks Desktop/m)
+    })
+
+    it('names the source and the counts of the lists that inspect prints', () => {
+        const inspectGo = cliSource('inspect.go')
+        for (const line of ['Source:', 'Lists:', 'First date:', 'Last date:']) {
+            expect(inspectGo, line).toContain(line)
+            expect(body, line).toContain(line)
+        }
+    })
+
+    it('shows history_start, files.lists and a list of Journal files in an input document', () => {
+        expect(cliSource('cutover_input.go')).toContain('json:"history_start,omitempty"')
+        const documents = jsonExamples.map(example => JSON.parse(example))
+        const input = documents.find(doc => doc.files && typeof doc.files.lists === 'string')
+        expect(input, 'a ```json block with files.lists').toBeDefined()
+        expect(input.history).toBe(true)
+        expect(input.history_start).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        expect(input.history_start <= input.date).toBe(true)
+        expect(Array.isArray(input.files.history)).toBe(true)
+        expect(input.files.history).toHaveLength(2)
+        expect(body).toMatch(/^- `history_start` is/m)
+        expect(body).toMatch(/`files\.history` is one file or a list of files/)
+    })
+
+    it('names --confirm-journal-gaps and when it is needed', () => {
+        expect(cliSource('cutover.go')).toContain('"confirm-journal-gaps"')
+        expect(body).toContain('`--confirm-journal-gaps`')
+        expect(body).toContain(cliGapRefusal())
+        expect(body).toContain('(help://books-quickbooks-import:desktop-journal-files)')
+    })
+
+    it('says the opening balances and the opening stock are worked out', () => {
+        expect(body).not.toMatch(/is a check only/)
+        expect(body).not.toMatch(/stock comes from the Inventory Valuation Detail report/)
+        expect(body).toMatch(
+            /opening balances at the history start are worked out from the Trial Balance of the starting date, less the transactions of the period/
+        )
+        expect(body).toMatch(
+            /opening stock at the history start is worked out from the Inventory Valuation Summary of the starting date, less the period/
+        )
+        expect(body).toMatch(
+            /from the history start through the starting date, with `history_start`/
+        )
+        expect(body).toMatch(/A Desktop Journal runs from the history start/)
     })
 
     it('names the key and the four kinds of a full history', () => {
@@ -157,13 +216,50 @@ describe('help/command-line.md', () => {
         for (const report of [
             'Journal',
             'Inventory Valuation Detail',
-            'Open Invoices',
-            'Unpaid Bills',
+            'A/R Aging Detail',
+            'A/P Aging Detail',
         ]) {
             expect(body, report).toContain(report)
         }
-        expect(body).toMatch(/Trial Balance file \(`balances`\) is a check only/)
-        expect(body).toMatch(/stock comes from the Inventory Valuation Detail report/)
+        expect(body).toContain(
+            'For A/R Aging Detail and A/P Aging Detail: Set the report date to the starting date.'
+        )
+        // planHistoryOpening writes the history's own opening balance entry (see the
+        // import-from-quickbooks pins); the topic must not say it writes none.
+        expect(body).not.toMatch(/check only/)
+        expect(body).not.toMatch(/writes no opening balance/)
+        expect(body).toMatch(
+            /With `history`, the import writes an opening balance entry from the Trial Balance file \(`balances`\), dated the day before the history starts\./
+        )
+        expect(body).not.toMatch(/Its balances are the Trial Balance less/)
+        expect(body).toContain(
+            'The open balances of the customers and vendors and the opening stock of the items come in their own entries. Together with the opening balance entry, they are the Trial Balance less the transactions of the history.'
+        )
+        // With history, the switch counts only in case b (incomeInRun).
+        expect(body).toContain(
+            'With `history`, it counts only when the history starts later in the fiscal year: it then brings the income and expenses before the history start.'
+        )
+        expect(body).toMatch(
+            /income and expense accounts are checked only when the history starts on the first day of the fiscal year/
+        )
+        expect(body).toMatch(
+            /When the history starts later in the fiscal year, the income and expenses before the history start become one journal entry/
+        )
+        expect(body).toMatch(
+            /opening balance entry that an earlier run with `history` wrote .*does not count/
+        )
+        expect(body).toContain(
+            'Books has opening balances already. A history import needs a book with no opening balances.'
+        )
+        expect(body).not.toMatch(/Each row of an `inventory` file is skipped/)
+        expect(body).toMatch(
+            /opening stock of each Inventory item is the stock of the Inventory Valuation Summary \(the `inventory` file\) at the history start, less the stock changes of the period in the Inventory Valuation Detail/
+        )
+        expect(body).toMatch(/`inventory` row is Ready, or Skipped as `already exists`/)
+        expect(body).toMatch(
+            /Without an `inventory` file, the opening stock is worked out from the Inventory Valuation Detail/
+        )
+        expect(body).not.toMatch(/no item gets opening stock/)
         expect(body).toMatch(/document for its open balance/)
         expect(body).toMatch(/part-paid invoice or bill comes in for its open balance only/)
     })

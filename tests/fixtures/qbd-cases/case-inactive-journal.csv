@@ -1,0 +1,14 @@
+"Trans #","Type","Date","Num","Name","Memo","Account","Debit","Credit"
+"301","Inventory Adjust","11/02/2026",,,"Inactive case Shown Inventory Adjustment","1300 · Inventory Asset",40.00,""
+,,,,,"Inactive case Other Inventory Adjustment","1300 · Inventory Asset",10.00,""
+,,,,,"Inactive case Hidden Opening balance","1300 · Inventory Asset",52.00,""
+,,,,,"Inactive case count","3000 · Opening Balance Equity","",102.00
+,,,,,,,102.00,102.00
+"302","Bill","11/05/2026","B1","Inactive case Vendor","Inactive case bill","2000 · Accounts Payable","",84.00
+,,,,"Inactive case Vendor","Inactive case Shown","1300 · Inventory Asset",30.00,""
+,,,,"Inactive case Vendor","Inactive case Broken","1300 · Inventory Asset",54.00,""
+,,,,,,,84.00,84.00
+"303","Inventory Adjust","11/06/2026",,,"Inactive case Hidden Inventory Adjustment","1300 · Inventory Asset","",10.00
+,,,,,"Inactive case count","3000 · Opening Balance Equity",10.00,""
+,,,,,,,10.00,10.00
+"TOTAL",,,,,,,196.00,196.00

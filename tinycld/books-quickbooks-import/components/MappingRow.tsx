@@ -5,7 +5,6 @@ import { PickMenu } from '@tinycld/core/ui/pick-menu'
 import { Check } from 'lucide-react-native'
 import { Text, View } from 'react-native'
 import type { MapControl } from '../hooks/useMapForm'
-import type { KindId } from '../lib/kinds'
 
 const NOT_MAPPED = 'Not mapped'
 
@@ -35,7 +34,7 @@ function CheckSlot({ isMapped }: { isMapped: boolean }) {
 }
 
 interface MappingRowProps {
-    kind: KindId
+    fileKey: string
     field: FieldDef
     headings: string[]
     control: MapControl
@@ -43,8 +42,8 @@ interface MappingRowProps {
     isStacked: boolean
 }
 
-export function MappingRow({ kind, field, headings, control, isStacked }: MappingRowProps) {
-    const { field: input } = useController({ control, name: `${kind}.mapping.${field.id}` })
+export function MappingRow({ fileKey, field, headings, control, isStacked }: MappingRowProps) {
+    const { field: input } = useController({ control, name: `${fileKey}.mapping.${field.id}` })
     const selected = typeof input.value === 'number' ? input.value : -1
     const isMapped = selected >= 0
     const none = {
@@ -68,7 +67,7 @@ export function MappingRow({ kind, field, headings, control, isStacked }: Mappin
     const nameStyle = isStacked ? undefined : { minWidth: 140 }
     const pickStyle = isStacked ? { flex: 1, minWidth: 0 } : { minWidth: 180 }
     return (
-        <View testID={`qbo-map-${kind}-${field.id}`} className={rowClass}>
+        <View testID={`qbo-map-${fileKey}-${field.id}`} className={rowClass}>
             <View className={nameClass} style={nameStyle}>
                 <Text className="text-sm font-medium text-foreground">{field.label}</Text>
                 <RequiredTag isVisible={field.required} isMissing={!isMapped} />
@@ -80,7 +79,7 @@ export function MappingRow({ kind, field, headings, control, isStacked }: Mappin
                         purpose={`Column for ${field.label}`}
                         items={items}
                         size="touch"
-                        testID={`qbo-map-${kind}-${field.id}-pick`}
+                        testID={`qbo-map-${fileKey}-${field.id}-pick`}
                     />
                 </View>
                 <CheckSlot isMapped={isMapped} />

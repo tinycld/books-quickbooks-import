@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -15,12 +16,14 @@ import (
 )
 
 // The reader against the real QuickBooks Online exports of
-// tests/fixtures/qbo (never edited) and the hand-built cases of
+// tests/fixtures/qbo (round 2, never edited) and the hand-built cases of
 // tests/fixtures/qbo-cases. The .xls files are in xls_test.go.
 
 const (
 	testRealDir  = "../../tests/fixtures/qbo"
 	testCasesDir = "../../tests/fixtures/qbo-cases"
+	// testDesktopDir holds the QuickBooks Desktop exports (never edited).
+	testDesktopDir = "../../tests/fixtures/qbd"
 
 	wantNoKind     = "No QuickBooks export has these column headings."
 	wantNotTable   = "Not a CSV or Excel file."
@@ -41,6 +44,15 @@ var testRealFiles = []string{
 	"testdrive-trial-balance.csv",
 	"testdrive-trial-balance.xlsx",
 	"testdrive-open-po.xlsx",
+}
+
+// The Desktop files whose inspect answer is pinned (the lists file; the reports
+// come with their own tasks).
+var testDesktopFiles = []string{
+	"desktop-lists.iif", "desktop-trial-balance-cash.csv", "desktop-inventory-valuation.csv", "desktop-open-po.csv",
+	"desktop-inventory-valuation-detail.csv", "desktop-open-invoices.csv", "desktop-unpaid-bills.csv",
+	"desktop-ar-aging-detail.csv", "desktop-ap-aging-detail.csv", "desktop-trial-balance.csv",
+	"desktop-journal-2025.csv", "desktop-journal-2026.csv",
 }
 
 func fileBytes(t *testing.T, dir, name string) []byte {
@@ -144,8 +156,8 @@ func TestInspect_InventoryValuation(t *testing.T) {
 	requireKind(t, name, got, "inventory")
 	requireHeadings(t, name, got.Headings, []string{"", "SKU", "Qty", "Asset Value", "Calc. Avg"})
 	requireColumns(t, name, got.Mapping, map[string]int{"name": 0, "quantity": 2, "value": 3})
-	if got.AsOf != "2026-11-29" {
-		t.Errorf("%s: AsOf = %q, want 2026-11-29", name, got.AsOf)
+	if got.AsOf != testDate {
+		t.Errorf("%s: AsOf = %q, want %s", name, got.AsOf, testDate)
 	}
 	// Group rows, "Total for …" rows, TOTAL and the footer are not counted.
 	if got.RowCount != 4 {
@@ -160,8 +172,8 @@ func TestInspect_TrialBalance(t *testing.T) {
 		requireKind(t, name, got, "balances")
 		requireHeadings(t, name, got.Headings, []string{"Account Name", "Debit", "Credit"})
 		requireColumns(t, name, got.Mapping, map[string]int{"account": 0, "debit": 1, "credit": 2})
-		if got.AsOf != "2026-11-29" {
-			t.Errorf("%s: AsOf = %q, want 2026-11-29", name, got.AsOf)
+		if got.AsOf != testDate {
+			t.Errorf("%s: AsOf = %q, want %s", name, got.AsOf, testDate)
 		}
 		counts = append(counts, got.RowCount)
 	}
@@ -197,6 +209,90 @@ func TestInspect_Golden(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			testGolden(t, name+".inspect.json", Inspect(name, fileBytes(t, testRealDir, name), ""))
 		})
+	}
+	for _, name := range testDesktopFiles {
+		t.Run(name, func(t *testing.T) {
+			testGolden(t, name+".inspect.json", Inspect(name, fileBytes(t, testDesktopDir, name), ""))
+		})
+	}
+	t.Run(testCaseJournal, func(t *testing.T) {
+		testGolden(t, testCaseJournal+".inspect.json", Inspect(testCaseJournal, fileBytes(t, testDesktopCasesDir, testCaseJournal), ""))
+	})
+}
+
+func TestInspect_JournalDates(t *testing.T) {
+	cases := []struct {
+		dir, name, first, last string
+		rows                   int
+	}{
+		{testRealDir, "testdrive-journal.csv", "2026-06-25", "2026-12-03", 335},
+		{testCasesDir, "case-history-journal.csv", "2026-11-02", "2026-12-05", 18},
+		{testDesktopCasesDir, testCaseJournal, "2026-03-05", "2026-03-20", 11},
+		// The two halves of case-journal.csv; tests/e2e/desktop-import.spec.ts shows their
+		// days and rows.
+		{testDesktopCasesDir, "case-journal-part-1.csv", "2026-03-05", "2026-03-10", 5},
+		{testDesktopCasesDir, "case-journal-part-2.csv", "2026-03-12", "2026-03-20", 6},
+		{testRealDir, "testdrive-accounts.csv", "", "", 89},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := Inspect(c.name, fileBytes(t, c.dir, c.name), "")
+			if got.FirstDate != c.first || got.LastDate != c.last {
+				t.Errorf("dates = %q..%q, want %q..%q", got.FirstDate, got.LastDate, c.first, c.last)
+			}
+			if got.RowCount != c.rows {
+				t.Errorf("rows = %d, want %d", got.RowCount, c.rows)
+			}
+		})
+	}
+}
+
+func TestInspect_JournalDatesEqualTheReadersRange(t *testing.T) {
+	for _, name := range []string{"testdrive-journal.csv", "case-history-journal.csv"} {
+		dir := testRealDir
+		if name == "case-history-journal.csv" {
+			dir = testCasesDir
+		}
+		data := fileBytes(t, dir, name)
+		seen := Inspect(name, data, "")
+		s, err := readSheet(File{Name: name, Kind: api.KindHistory, Data: data, Mapping: seen.Mapping, DateFormat: seen.DateFormat})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		file := newJournalFile(s)
+		if seen.FirstDate != file.first || seen.LastDate != file.last {
+			t.Errorf("%s: dates %q..%q, reader %q..%q", name, seen.FirstDate, seen.LastDate, file.first, file.last)
+		}
+	}
+}
+
+func TestInspect_JournalWithNoDatesIsNotRefused(t *testing.T) {
+	data := fileBytes(t, testCasesDir, "case-history-journal.csv")
+	broken := regexp.MustCompile(`\d\d/\d\d/\d{4}`).ReplaceAll(data, []byte("someday"))
+	got := Inspect("broken.csv", broken, "")
+	if got.Kind != api.KindHistory || got.Refused {
+		t.Fatalf("Kind = %q, Refused = %v, Problem = %q; want an accepted Journal", got.Kind, got.Refused, got.Problem)
+	}
+	if got.FirstDate != "" || got.LastDate != "" {
+		t.Errorf("dates = %q..%q, want none", got.FirstDate, got.LastDate)
+	}
+}
+
+func TestInspect_SourceOfOnlineFiles(t *testing.T) {
+	var names []string
+	names = append(names, testRealFiles...)
+	for _, f := range testHistoryFiles {
+		names = append(names, f.name)
+	}
+	names = append(names, testXLSFiles...)
+	for _, name := range names {
+		if got := Inspect(name, fileBytes(t, testRealDir, name), "").Source; got != api.SourceOnline {
+			t.Errorf("%s: Source = %q, want %q", name, got, api.SourceOnline)
+		}
+	}
+	other := "not-quickbooks.csv"
+	if got := Inspect(other, fileBytes(t, testCasesDir, other), "").Source; got != "" {
+		t.Errorf("%s: Source = %q, want empty", other, got)
 	}
 }
 
@@ -253,11 +349,11 @@ func TestReadTable_TrialBalance(t *testing.T) {
 		}
 		// The .xlsx holds floats such as 5281.5199999999995: each rounds to
 		// cents, or the sums miss.
-		if debit := sumColumnCents(t, name, table.Rows, 1); debit != 4142160 {
-			t.Errorf("%s: Debit cents add to %d, want 4142160", name, debit)
+		if debit := sumColumnCents(t, name, table.Rows, 1); debit != 4138760 {
+			t.Errorf("%s: Debit cents add to %d, want 4138760", name, debit)
 		}
-		if credit := sumColumnCents(t, name, table.Rows, 2); credit != 4142160 {
-			t.Errorf("%s: Credit cents add to %d, want 4142160", name, credit)
+		if credit := sumColumnCents(t, name, table.Rows, 2); credit != 4138760 {
+			t.Errorf("%s: Credit cents add to %d, want 4138760", name, credit)
 		}
 	}
 }

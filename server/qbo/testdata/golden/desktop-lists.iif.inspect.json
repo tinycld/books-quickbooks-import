@@ -1,0 +1,33 @@
+{
+  "name": "desktop-lists.iif",
+  "source": "quickbooks-desktop",
+  "kind": "lists",
+  "fields": [],
+  "headings": [],
+  "mapping": {},
+  "date_format": "",
+  "row_count": 2315,
+  "as_of": "",
+  "first_date": "",
+  "last_date": "",
+  "lists": [
+    {
+      "kind": "accounts",
+      "rows": 237
+    },
+    {
+      "kind": "customers",
+      "rows": 884
+    },
+    {
+      "kind": "vendors",
+      "rows": 1033
+    },
+    {
+      "kind": "products",
+      "rows": 161
+    }
+  ],
+  "problem": "",
+  "refused": false
+}

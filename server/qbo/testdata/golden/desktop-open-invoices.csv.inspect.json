@@ -1,0 +1,16 @@
+{
+  "name": "desktop-open-invoices.csv",
+  "source": "quickbooks-desktop",
+  "kind": "open-invoices",
+  "fields": [],
+  "headings": [],
+  "mapping": {},
+  "date_format": "",
+  "row_count": 0,
+  "as_of": "",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
+  "problem": "This is the Open Invoices report. Export the A/R Aging Detail report as of the starting date.",
+  "refused": true
+}

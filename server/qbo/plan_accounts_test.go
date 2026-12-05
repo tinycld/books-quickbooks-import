@@ -17,7 +17,12 @@ import (
 // The plan of the chart of accounts. The helpers of this file serve the other
 // plan tests of the package too.
 
-const testDate = "2026-11-29"
+// testDate is the Starting date of the real Online set (round 2);
+// testCaseDate is that of the qbo-cases files and the tests' own tables.
+const (
+	testDate     = "2026-12-02"
+	testCaseDate = "2026-11-29"
+)
 
 // testCounter is the NewID of every plan test: id0000000000001,
 // id0000000000002, …
@@ -75,7 +80,14 @@ func testPlanOn(t *testing.T, date string, snapshot api.Snapshot, files ...File)
 	return resp
 }
 
+// testPlan plans the case files on their Starting date.
 func testPlan(t *testing.T, snapshot api.Snapshot, files ...File) api.PlanResponse {
+	t.Helper()
+	return testPlanOn(t, testCaseDate, snapshot, files...)
+}
+
+// testRealPlan plans files of the real set on its Starting date.
+func testRealPlan(t *testing.T, snapshot api.Snapshot, files ...File) api.PlanResponse {
 	t.Helper()
 	return testPlanOn(t, testDate, snapshot, files...)
 }
@@ -283,7 +295,7 @@ func testDetailLabel(t *testing.T, types map[string]testAccountType, typ, key st
 }
 
 func TestPlanAccounts_RealFile(t *testing.T) {
-	resp := testPlan(t, api.Snapshot{}, testRealFile(t, "accounts", "testdrive-accounts.csv"))
+	resp := testRealPlan(t, api.Snapshot{}, testRealFile(t, "accounts", "testdrive-accounts.csv"))
 	k := testKind(t, resp, "accounts")
 	if len(k.Rows) != 89 {
 		t.Fatalf("%d rows, want the 89 accounts of the file", len(k.Rows))
@@ -335,8 +347,8 @@ func TestPlanAccounts_RealFile(t *testing.T) {
 }
 
 func TestPlanAccounts_XLSXEqualsCSV(t *testing.T) {
-	fromCSV := testPlan(t, api.Snapshot{}, testRealFile(t, "accounts", "testdrive-accounts.csv"))
-	fromXLSX := testPlan(t, api.Snapshot{}, testRealFile(t, "accounts", "testdrive-accounts.xlsx"))
+	fromCSV := testRealPlan(t, api.Snapshot{}, testRealFile(t, "accounts", "testdrive-accounts.csv"))
+	fromXLSX := testRealPlan(t, api.Snapshot{}, testRealFile(t, "accounts", "testdrive-accounts.xlsx"))
 	if len(fromCSV.Kinds) == 0 || len(fromCSV.Kinds[0].Rows) == 0 {
 		t.Fatalf("the plan of the csv has no rows: %+v", fromCSV.Kinds)
 	}

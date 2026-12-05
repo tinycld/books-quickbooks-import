@@ -21,8 +21,19 @@ var inspectSchema = map[string]any{
 	"type":        "object",
 	"description": "the server's answer for the file, as the app gets it",
 	"properties": map[string]any{
-		"name": map[string]any{"type": "string", "description": "the file name"},
-		"kind": map[string]any{"type": "string", "description": "the kind id the server recognises; empty when it recognises none"},
+		"name":   map[string]any{"type": "string", "description": "the file name"},
+		"source": map[string]any{"type": "string", "description": "the source the file belongs to (" + api.SourceOnline + " or " + api.SourceDesktop + "); empty when the server recognises no kind"},
+		"lists": map[string]any{
+			"type":        "array",
+			"description": "for a lists file, the row count of each list (kind: accounts, customers, vendors, products); empty for any other file",
+			"items": map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"kind": map[string]any{"type": "string"}, "rows": map[string]any{"type": "integer"}},
+			},
+		},
+		"first_date": map[string]any{"type": "string", "description": "the first transaction day (YYYY-MM-DD) of a Journal file; empty for any other file or a Journal with no dated transaction"},
+		"last_date":  map[string]any{"type": "string", "description": "the last transaction day (YYYY-MM-DD) of a Journal file; empty as first_date"},
+		"kind":       map[string]any{"type": "string", "description": "the kind id the server recognises; empty when it recognises none"},
 		"fields": map[string]any{
 			"type": "array",
 			"items": map[string]any{
@@ -43,7 +54,7 @@ var inspectSchema = map[string]any{
 		"problem":     map[string]any{"type": "string"},
 		"refused":     map[string]any{"type": "boolean", "description": "true when the file cannot be used; the command then fails"},
 	},
-	"required": []string{"name", "kind", "fields", "headings", "mapping", "date_format", "row_count", "as_of", "problem", "refused"},
+	"required": []string{"name", "source", "kind", "fields", "headings", "mapping", "date_format", "row_count", "as_of", "first_date", "last_date", "lists", "problem", "refused"},
 }
 
 // newInspectCmd is `tinycld books-quickbooks-import inspect <file>`. It sends
@@ -53,10 +64,12 @@ func newInspectCmd(c *client.Client) *cobra.Command {
 	return newCommand(commandDef{
 		Name:  "inspect",
 		Short: "Show the kind, the headings and the suggested columns of a QuickBooks export",
-		Long: "Send one QuickBooks Online export to the server and print what it reads: the\n" +
-			"kind of the file, its headings, the column it suggests for each field, the\n" +
-			"row count and the as-of date of a report. Nothing is written.",
-		Args:   []argSpec{{Name: "file", Help: "the path of a CSV or Excel file (" + strings.ReplaceAll(api.AcceptedExtensions, ",", ", ") + ")"}},
+		Long: "Send one QuickBooks export to the server and print what it reads: the source\n" +
+			"and the kind of the file, its headings, the column it suggests for each\n" +
+			"field, the row count, the as-of date of a report, the dates of a Journal and\n" +
+			"the counts of the lists in a Desktop lists file (the IIF file of " + api.KindListsExport + ").\n" +
+			"Nothing is written.",
+		Args:   []argSpec{{Name: "file", Help: "the path of a CSV, Excel or IIF file (" + strings.ReplaceAll(api.AcceptedExtensions, ",", ", ") + ")"}},
 		Output: inspectSchema,
 	}, func(cmd *cobra.Command, args []string, o output.Options, _ bool) error {
 		path, err := readablePath(args[0])
@@ -128,8 +141,39 @@ func inspectFieldRows(answer api.InspectResponse) [][]string {
 	return rows
 }
 
+// listCounts is "237 accounts, 884 customers, 1,033 vendors, 161 items": the
+// count of each list with a thousands comma, in the order of the answer. The
+// products list is named "items", as QuickBooks Desktop names it.
+func listCounts(lists []api.KindCount) string {
+	words := make([]string, len(lists))
+	for i, l := range lists {
+		name := strings.ToLower(l.Kind)
+		if l.Kind == api.KindProducts {
+			name = "items"
+		}
+		words[i] = thousands(l.Rows) + " " + name
+	}
+	return strings.Join(words, ", ")
+}
+
+// thousands writes n with a comma between each group of three digits.
+func thousands(n int) string {
+	digits := strconv.Itoa(n)
+	var out []byte
+	for i := range len(digits) {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, digits[i])
+	}
+	return string(out)
+}
+
 func writeInspect(w io.Writer, o output.Options, answer api.InspectResponse) error {
 	if o.Format != output.Table {
+		if answer.Lists == nil {
+			answer.Lists = []api.KindCount{}
+		}
 		return o.Write(w, []string{"FIELD", "COLUMN"}, inspectFieldRows(answer), answer)
 	}
 	kind := "not recognised"
@@ -137,10 +181,22 @@ func writeInspect(w io.Writer, o output.Options, answer api.InspectResponse) err
 		kind = kindName(answer.Kind)
 	}
 	fmt.Fprintf(w, "File: %s\n", answer.Name)
+	if name := sourceNames[answer.Source]; name != "" {
+		fmt.Fprintf(w, "Source: %s\n", name)
+	}
 	fmt.Fprintf(w, "Kind: %s\n", kind)
 	fmt.Fprintf(w, "Rows: %d\n", answer.RowCount)
+	if len(answer.Lists) > 0 {
+		fmt.Fprintf(w, "Lists: %s\n", listCounts(answer.Lists))
+	}
 	if answer.AsOf != "" {
 		fmt.Fprintf(w, "As of: %s\n", answer.AsOf)
+	}
+	if answer.FirstDate != "" {
+		fmt.Fprintf(w, "First date: %s\n", answer.FirstDate)
+	}
+	if answer.LastDate != "" {
+		fmt.Fprintf(w, "Last date: %s\n", answer.LastDate)
 	}
 	if answer.DateFormat != "" {
 		fmt.Fprintf(w, "Date format: %s\n", answer.DateFormat)

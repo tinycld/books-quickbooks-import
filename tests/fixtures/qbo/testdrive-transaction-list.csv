@@ -3,149 +3,149 @@ Transaction List by Date,,,,,,,,
 All Dates,,,,,,,,
 
 Date,Transaction type,Num,Posting (Y/N),Name,Memo,Account name,Split,Amount
-06/20/2026,Deposit,,Yes,,Opening Balance,Checking,Opening Balance Equity,"5,000.00"
-07/02/2026,Bill,,Yes,Pemberton & Associates,Legal fees for business setup,Accounts Payable (A/P),Legal & Professional Fees:Lawyer,300.00
-07/19/2026,Invoice,1002,Yes,Hank's Kayak Rentals,,Accounts Receivable (A/R),,175.00
-07/19/2026,Invoice,1030,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,226.75
-08/01/2026,Bill Payment (Check),10,Yes,Pemberton & Associates,,Checking,Accounts Payable (A/P),-300.00
-08/09/2026,Payment,1053,Yes,Hank's Kayak Rentals,,Checking,Accounts Receivable (A/R),175.00
-08/09/2026,Payment,,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Undeposited Funds,Accounts Receivable (A/R),226.75
-08/19/2026,Invoice,1031,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,387.00
-08/23/2026,Expense,12,Yes,Pemberton & Associates,,Checking,Legal & Professional Fees:Accounting,-250.00
-08/26/2026,Invoice,1024,Yes,Blue Fern Cafe,,Accounts Receivable (A/R),,156.00
-08/30/2026,Expense,3,Yes,Rhea's Spa Shop,,Mastercard,Job Expenses:Job Materials:Chemicals and Salt,158.08
-09/14/2026,Check,4,Yes,Ortiz's Fuel Depot,,Checking,Automobile:Fuel,-54.55
-09/15/2026,Invoice,1016,Yes,Muffins by Maria,,Accounts Receivable (A/R),Pool Services,75.00
-09/16/2026,Invoice,1025,Yes,Ada's Orchid Gardens,,Accounts Receivable (A/R),,205.00
-09/16/2026,Invoice,1027,Yes,Hank's Kayak Rentals,,Accounts Receivable (A/R),,85.00
-09/16/2026,Invoice,1028,Yes,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,81.00
-09/16/2026,Invoice,1029,Yes,Hawks Volleyball Club,,Accounts Receivable (A/R),,460.40
-09/18/2026,Bill,,Yes,Bay Telephone,,Accounts Payable (A/P),Utilities:Telephone,56.50
-09/19/2026,Bill,,Yes,NV&P,,Accounts Payable (A/P),Utilities:Gas and Electric,86.44
-09/20/2026,Sales Tax Payment,,Yes,,Q1 Payment,Checking,,38.40
-09/20/2026,Sales Tax Payment,,Yes,,Q1 Payment,Checking,,38.50
-09/23/2026,Expense,9,Yes,Rhea's Spa Shop,,Checking,Job Expenses:Job Materials:Chemicals and Salt,-89.09
-09/23/2026,Check,12,Yes,Pens by Patrice,,Checking,Legal & Professional Fees:Bookkeeper,-55.00
-09/25/2026,Invoice,1006,Yes,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,86.40
-09/27/2026,Bill,,Yes,Doyle Hardware,Opening Balance,Accounts Payable (A/P),Miscellaneous,250.00
-09/29/2026,Check,5,Yes,Ortiz's Fuel Depot,,Checking,Automobile:Fuel,-62.01
-09/30/2026,Expense,15,Yes,Rhea's Spa Shop,,Checking,Job Expenses,-108.09
-10/07/2026,Payment,,Yes,Hawks Volleyball Club,,Undeposited Funds,Accounts Receivable (A/R),460.40
-10/09/2026,Payment,5664,Yes,Hartley Outdoor Supply:81 Lark Lane,,Checking,Accounts Receivable (A/R),86.40
-10/09/2026,Invoice,1007,Yes,Paul Hensey,,Accounts Receivable (A/R),Consulting income,750.00
-10/09/2026,Sales Receipt,1008,Yes,Lucy Farrow,,Checking,Consulting income,225.00
-10/11/2026,Payment,,Yes,Ada's Orchid Gardens,Ada says the leak test was not done,Checking,Accounts Receivable (A/R),105.00
-10/12/2026,Invoice,1021,Yes,Ada's Orchid Gardens,,Accounts Receivable (A/R),,459.00
-10/12/2026,Invoice,1022,Yes,Ray's Roadsters,,Accounts Receivable (A/R),,81.00
-10/13/2026,Bill Payment (Check),7,Yes,Doyle Hardware,,Checking,Accounts Payable (A/P),-250.00
-10/16/2026,Expense,8,Yes,Doyle Hardware,,Checking,Pool Services:Job Materials:Chemicals and Salt,-24.36
-10/17/2026,Credit Memo,1026,Yes,Ada's Orchid Gardens,,Accounts Receivable (A/R),Leak Detection Services,-100.00
-10/17/2026,Payment,,Yes,Ada's Orchid Gardens,Created by QB Online to link credits to charges.,,Accounts Receivable (A/R),0.00
-10/18/2026,Journal Entry,,Yes,,Opening Balance,,,
-10/18/2026,Bill,,Yes,Bay Telephone,,Accounts Payable (A/P),Utilities:Telephone,74.36
-10/18/2026,Bill,,Yes,Vale Properties,,Accounts Payable (A/P),Rent or Lease,900.00
-10/18/2026,Bill,,Yes,NV&P,,Accounts Payable (A/P),Utilities:Gas and Electric,114.09
-10/18/2026,Invoice,1017,Yes,Tacos by Florencia,,Accounts Receivable (A/R),Pool Services,80.00
-10/19/2026,Bill,,Yes,Ken Albers Masonry,Opening Balance,Accounts Payable (A/P),Miscellaneous,666.00
-10/19/2026,Expense,1,Yes,Ortiz's Fuel Depot,,Mastercard,Automobile:Fuel,65.00
-10/20/2026,Bill,,Yes,Pens by Patrice,,Accounts Payable (A/P),Legal & Professional Fees:Accounting,75.00
-10/20/2026,Invoice,1012,Yes,Nadia Colburn:Colburn Studio,,Accounts Receivable (A/R),,274.50
-10/22/2026,Invoice,1004,Yes,Fast Vans,,Accounts Receivable (A/R),,"2,369.52"
-10/22/2026,Estimate,1001,No,Priya Ramanathan,,Accounts Receivable (A/R),,582.50
-10/22/2026,Invoice,1013,Yes,Derek Ashforth,,Accounts Receivable (A/R),,81.00
-10/22/2026,Expense,1,Yes,Doyle Hardware,,Mastercard,Job Expenses:Job Materials:Decks and Coping,88.09
-10/24/2026,Expense,22,Yes,Rhea's Spa Shop,,Mastercard,Pool Services:Job Materials:Chemicals and Salt,54.92
-10/25/2026,Invoice,1005,Yes,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,54.00
-10/25/2026,Invoice,1018,Yes,Tacos by Florencia,,Accounts Receivable (A/R),Pool Services,80.00
-10/25/2026,Check,,Yes,Eric Halvorsen,,Checking,Legal & Professional Fees:Lawyer,-100.00
-10/25/2026,Cash Expense,,Yes,Sal's Noodle House,,Checking,Meals and Entertainment,-5.66
-10/25/2026,Cash Expense,,Yes,Bubbles Clean Car Wash,,Checking,Automobile,-19.99
-10/26/2026,Cash Expense,,Yes,Ortiz's Fuel Depot,,Checking,Automobile:Fuel,-52.14
-10/26/2026,Check,70,Yes,Ortiz's Fuel Depot,,Checking,Maintenance and Repair,-185.00
-10/27/2026,Bill,,Yes,Whitcombe Assurance Groups,Opening Balance,Accounts Payable (A/P),Miscellaneous,"2,000.00"
-10/27/2026,Bill,,Yes,Whitcombe Assurance Groups,,Accounts Payable (A/P),Insurance,241.23
-10/27/2026,Payment,1886,Yes,Fast Vans,,Checking,Accounts Receivable (A/R),694.00
-10/27/2026,Bill Payment (Check),11,Yes,Vale Properties,,Checking,Accounts Payable (A/P),-900.00
-10/28/2026,Check,2,Yes,Garrity Cups,,Checking,Office Expenses,-18.08
-10/28/2026,Expense,50,Yes,Rhea's Spa Shop,,Mastercard,Job Expenses:Job Materials:Chemicals and Salt,82.45
-10/28/2026,Expense,13,Yes,Doyle Hardware,,Checking,Job Expenses:Job Materials:Pumps and Plumbing,-215.66
-10/29/2026,Sales Receipt,1003,Yes,Owen Brightwell,,Checking,Consulting income,337.50
-10/30/2026,Deposit,,Yes,,Opening Balance,Savings,Opening Balance Equity,600.00
-10/30/2026,Estimate,1001,No,Blue Fern Cafe,,Accounts Receivable (A/R),Leak Detection Services,70.00
-10/30/2026,Sales Receipt,1014,Yes,Andres Delvalle,,Undeposited Funds,Pool Services,140.00
-10/30/2026,Estimate,1001,No,Brandt Dental Laboratory,,Accounts Receivable (A/R),,"1,005.00"
-10/30/2026,Payment,,Yes,Tacos by Florencia,,Undeposited Funds,Accounts Receivable (A/R),80.00
-10/30/2026,Cash Expense,,Yes,Sal's Noodle House,,Checking,Meals and Entertainment,-3.86
-10/31/2026,Journal Entry,,Yes,,Opening Balance,,,
-10/31/2026,Journal Entry,,Yes,,Opening Balance,,,
-10/31/2026,Invoice,1001,Yes,Ada's Orchid Gardens,"Main pool, spa, and deck drains",Accounts Receivable (A/R),,108.00
-10/31/2026,Bill Payment (Check),1,Yes,Whitcombe Assurance Groups,,Checking,Accounts Payable (A/P),"-2,000.00"
-10/31/2026,Bill,,Yes,Kessler Timber and Building Supplies,,Accounts Payable (A/P),Job Expenses:Job Materials:Decks and Coping,103.55
-10/31/2026,Billable Expense Charge,,No,Derek Ashforth,Decking boards with no markup,Accounts Receivable (A/R),Billable Expense Income,103.55
-10/31/2026,Invoice,1009,Yes,Derek Ashforth,,Accounts Receivable (A/R),Services,103.55
-10/31/2026,Charge,1,No,Board Games by Gus,,Accounts Receivable (A/R),Pool Services:Labor:Installation,300.00
-10/31/2026,Charge,1,No,Derek Ashforth,,Accounts Receivable (A/R),Pool Services,75.00
-10/31/2026,Charge,1,No,Board Games by Gus,,Accounts Receivable (A/R),Pool Services,75.00
-10/31/2026,Time Charge,,No,Ada's Orchid Gardens,Custom pool plan,Accounts Receivable (A/R),Consulting income,375.00
-10/31/2026,Invoice,1032,Yes,Derek Ashforth,,Accounts Receivable (A/R),,414.72
-10/31/2026,Estimate,1001,No,Rosenberger Family Market,,Accounts Receivable (A/R),,362.07
-11/01/2026,Payment,6552,Yes,Ada's Orchid Gardens,,Undeposited Funds,Accounts Receivable (A/R),108.00
-11/01/2026,Payment,5421,Yes,Paul Hensey,,Undeposited Funds,Accounts Receivable (A/R),300.00
-11/01/2026,Payment,,Yes,Hartley Outdoor Supply:81 Lark Lane,,Checking,Accounts Receivable (A/R),50.00
-11/01/2026,Invoice,1010,Yes,Lindgren Consulting,,Accounts Receivable (A/R),Consulting income,375.00
-11/01/2026,Bill Payment (Check),3,Yes,Pens by Patrice,,Checking,Accounts Payable (A/P),-75.00
-11/01/2026,Sales Receipt,1011,Yes,Ivo's Bagel,,Undeposited Funds,,78.75
-11/01/2026,Payment,2064,Yes,Derek Ashforth,,Checking,Accounts Receivable (A/R),103.55
-11/01/2026,Bill,,Yes,Marco's Speedy Collision Shop,,Accounts Payable (A/P),Maintenance and Repair:Equipment Repairs,755.00
-11/01/2026,Purchase Order,1002,No,Ken Albers Masonry,,Accounts Payable (A/P),Job Expenses:Job Materials:Filter and Pool Lights,125.00
-11/01/2026,Invoice,1015,Yes,Brandt Dental Laboratory,,Accounts Receivable (A/R),,954.75
-11/01/2026,Bill Payment (Credit Card),1,Yes,Bay Telephone,,Mastercard,Accounts Payable (A/P),74.36
-11/01/2026,Expense,1,Yes,Quinn Machinery Rental,,Mastercard,Equipment Rental,112.00
-11/01/2026,Time Charge,,No,Halvorsen Fish and Bread,Surface Skimming Service,Accounts Receivable (A/R),Pool Services,30.00
-11/01/2026,Time Charge,,No,Halvorsen Fish and Bread,Underwater Lights,Accounts Receivable (A/R),Pool Services:Job Materials:Filters and Pool Lights,45.00
-11/01/2026,Expense,,Yes,Fox Advertising,,Mastercard,Advertising,74.86
-11/01/2026,Deposit,,Yes,,,Checking,,218.75
-11/01/2026,Invoice,1019,Yes,Tacos by Florencia,,Accounts Receivable (A/R),Pool Services,80.00
-11/01/2026,Refund,1020,Yes,Ivo's Bagel,,Checking,Leak Detection Services,-87.50
-11/01/2026,Invoice,1023,Yes,Blue Fern Cafe,,Accounts Receivable (A/R),Leak Detection Services,70.00
-11/01/2026,Check,Debit,Yes,Bubbles Clean Car Wash,,Checking,Automobile,-19.99
-11/02/2026,Bill Payment (Check),6,Yes,NV&P,,Checking,Accounts Payable (A/P),-114.09
-11/02/2026,Bill Payment (Check),45,Yes,Ken Albers Masonry,,Checking,Accounts Payable (A/P),-666.00
-11/02/2026,Expense,108,Yes,Rhea's Spa Shop,,Checking,Job Expenses,-46.98
-11/02/2026,Payment,,Yes,Derek Ashforth,,Undeposited Funds,Accounts Receivable (A/R),81.00
-11/02/2026,Payment,,Yes,Ada's Orchid Gardens,,Undeposited Funds,Accounts Receivable (A/R),220.00
-11/02/2026,Deposit,,Yes,,,Checking,,408.00
-11/02/2026,Invoice,1033,Yes,Priya Ramanathan,,Accounts Receivable (A/R),,629.10
-11/02/2026,Invoice,1034,Yes,Halvorsen Fish and Bread,,Accounts Receivable (A/R),,78.60
-11/02/2026,Cash Expense,,Yes,Ortiz's Fuel Depot,,Checking,Automobile:Fuel,-63.15
-11/03/2026,Bill,,Yes,Pemberton & Associates,,Accounts Payable (A/P),Legal & Professional Fees:Accounting,315.00
-11/03/2026,Inventory Adjust,START,Yes,,Opening inventory for Pump,Opening Balance Equity,Inventory Asset,
-11/03/2026,Inventory Adjust,START,Yes,,Opening inventory for Return Jets,Opening Balance Equity,Inventory Asset,
-11/03/2026,Inventory Adjust,START,Yes,,Opening inventory for PVC Pipes,Opening Balance Equity,Inventory Asset,
-11/03/2026,Inventory Adjust,START,Yes,,Opening inventory for Sand Filter,Opening Balance Equity,Inventory Asset,
-11/03/2026,Purchase Order,1003,No,Doyle Hardware,,Accounts Payable (A/P),,228.75
-11/03/2026,Check,75,Yes,Doyle Hardware,,Checking,,-228.75
-11/03/2026,Bill Payment (Credit Card),1,Yes,Bay Telephone,,Mastercard,Accounts Payable (A/P),56.50
-11/03/2026,Bill Payment (Credit Card),1,Yes,Kessler Timber and Building Supplies,,Mastercard,Accounts Payable (A/P),103.55
-11/03/2026,Invoice,1035,Yes,Alan Yee,,Accounts Receivable (A/R),,314.28
-11/03/2026,Payment,,Yes,Fast Vans,,Undeposited Funds,Accounts Receivable (A/R),"1,675.52"
-11/03/2026,Deposit,,Yes,,,Checking,,868.15
-11/03/2026,Expense,1,Yes,Ortiz's Fuel Depot,,Mastercard,Automobile:Fuel,52.56
-11/03/2026,Purchase Order,1004,No,Kessler Timber and Building Supplies,,Accounts Payable (A/P),,205.00
-11/03/2026,Bill,,Yes,Kessler Timber and Building Supplies,,Accounts Payable (A/P),,205.00
-11/03/2026,Expense,76,Yes,Joy Arden,,Checking,Legal & Professional Fees,-75.00
-11/03/2026,Payment,,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Undeposited Funds,Accounts Receivable (A/R),387.00
-11/03/2026,Invoice,1036,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,477.50
-11/03/2026,Invoice,1037,Yes,Rosenberger Family Market,,Accounts Receivable (A/R),,362.07
-11/06/2026,Cash Expense,,Yes,Rhea's Spa Shop,,Checking,Job Expenses:Job Materials:Chemicals and Salt,-23.50
-11/08/2026,Credit Card Expense,,Yes,Sal's Noodle House,Lunch for service crew 102,Mastercard,Meals and Entertainment,18.97
-11/08/2026,Credit Card Expense,,Yes,Bubbles Clean Car Wash,,Mastercard,Automobile,19.99
-11/09/2026,Credit Card Expense,,Yes,Doyle Hardware,,Mastercard,Job Expenses:Job Materials:Decks and Coping,42.40
-11/15/2026,Credit Card Expense,,Yes,Bubbles Clean Car Wash,,Mastercard,Automobile,19.99
-11/17/2026,Credit Card Credit,,Yes,,Monthly Payment,Mastercard,Checking,-900.00
-11/28/2026,Credit Card Expense,,Yes,,,Mastercard,Automobile,34.00
+06/25/2026,Deposit,,Yes,,Opening Balance,Checking,Opening Balance Equity,"5,000.00"
+07/07/2026,Bill,,Yes,Pemberton & Associates,Legal fees for business setup,Accounts Payable (A/P),Legal & Professional Fees:Lawyer,300.00
+07/24/2026,Invoice,1002,Yes,Hank's Kayak Rentals,,Accounts Receivable (A/R),,175.00
+07/24/2026,Invoice,1030,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,226.75
+08/06/2026,Bill Payment (Check),10,Yes,Pemberton & Associates,,Checking,Accounts Payable (A/P),-300.00
+08/14/2026,Payment,1053,Yes,Hank's Kayak Rentals,,Checking,Accounts Receivable (A/R),175.00
+08/14/2026,Payment,,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Undeposited Funds,Accounts Receivable (A/R),226.75
+08/24/2026,Invoice,1031,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,387.00
+08/28/2026,Expense,12,Yes,Pemberton & Associates,,Checking,Legal & Professional Fees:Accounting,-250.00
+08/31/2026,Invoice,1024,Yes,Blue Fern Cafe,,Accounts Receivable (A/R),,156.00
+09/04/2026,Expense,3,Yes,Rhea's Spa Shop,,Mastercard,Job Expenses:Job Materials:Chemicals and Salt,158.08
+09/19/2026,Check,4,Yes,Ortiz's Fuel Depot,,Checking,Automobile:Fuel,-54.55
+09/20/2026,Invoice,1016,Yes,Muffins by Maria,,Accounts Receivable (A/R),Pool Services,75.00
+09/21/2026,Invoice,1025,Yes,Ada's Orchid Gardens,,Accounts Receivable (A/R),,205.00
+09/21/2026,Invoice,1027,Yes,Hank's Kayak Rentals,,Accounts Receivable (A/R),,85.00
+09/21/2026,Invoice,1028,Yes,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,81.00
+09/21/2026,Invoice,1029,Yes,Hawks Volleyball Club,,Accounts Receivable (A/R),,460.40
+09/23/2026,Bill,,Yes,Bay Telephone,,Accounts Payable (A/P),Utilities:Telephone,56.50
+09/24/2026,Bill,,Yes,NV&P,,Accounts Payable (A/P),Utilities:Gas and Electric,86.44
+09/25/2026,Sales Tax Payment,,Yes,,Q1 Payment,Checking,,38.40
+09/25/2026,Sales Tax Payment,,Yes,,Q1 Payment,Checking,,38.50
+09/28/2026,Expense,9,Yes,Rhea's Spa Shop,,Checking,Job Expenses:Job Materials:Chemicals and Salt,-89.09
+09/28/2026,Check,12,Yes,Pens by Patrice,,Checking,Legal & Professional Fees:Bookkeeper,-55.00
+09/30/2026,Invoice,1006,Yes,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,86.40
+10/02/2026,Bill,,Yes,Doyle Hardware,Opening Balance,Accounts Payable (A/P),Miscellaneous,250.00
+10/04/2026,Check,5,Yes,Ortiz's Fuel Depot,,Checking,Automobile:Fuel,-62.01
+10/05/2026,Expense,15,Yes,Rhea's Spa Shop,,Checking,Job Expenses,-108.09
+10/12/2026,Payment,,Yes,Hawks Volleyball Club,,Undeposited Funds,Accounts Receivable (A/R),460.40
+10/14/2026,Payment,5664,Yes,Hartley Outdoor Supply:81 Lark Lane,,Checking,Accounts Receivable (A/R),86.40
+10/14/2026,Invoice,1007,Yes,Paul Hensey,,Accounts Receivable (A/R),Consulting income,750.00
+10/14/2026,Sales Receipt,1008,Yes,Lucy Farrow,,Checking,Consulting income,225.00
+10/16/2026,Payment,,Yes,Ada's Orchid Gardens,Ada says the leak test was not done,Checking,Accounts Receivable (A/R),105.00
+10/17/2026,Invoice,1021,Yes,Ada's Orchid Gardens,,Accounts Receivable (A/R),,459.00
+10/17/2026,Invoice,1022,Yes,Ray's Roadsters,,Accounts Receivable (A/R),,81.00
+10/18/2026,Bill Payment (Check),7,Yes,Doyle Hardware,,Checking,Accounts Payable (A/P),-250.00
+10/21/2026,Expense,8,Yes,Doyle Hardware,,Checking,Pool Services:Job Materials:Chemicals and Salt,-24.36
+10/22/2026,Credit Memo,1026,Yes,Ada's Orchid Gardens,,Accounts Receivable (A/R),Leak Detection Services,-100.00
+10/22/2026,Payment,,Yes,Ada's Orchid Gardens,Created by QB Online to link credits to charges.,,Accounts Receivable (A/R),0.00
+10/23/2026,Journal Entry,,Yes,,Opening Balance,,,
+10/23/2026,Bill,,Yes,Bay Telephone,,Accounts Payable (A/P),Utilities:Telephone,74.36
+10/23/2026,Bill,,Yes,Vale Properties,,Accounts Payable (A/P),Rent or Lease,900.00
+10/23/2026,Bill,,Yes,NV&P,,Accounts Payable (A/P),Utilities:Gas and Electric,114.09
+10/23/2026,Invoice,1017,Yes,Tacos by Florencia,,Accounts Receivable (A/R),Pool Services,80.00
+10/24/2026,Bill,,Yes,Ken Albers Masonry,Opening Balance,Accounts Payable (A/P),Miscellaneous,666.00
+10/24/2026,Expense,1,Yes,Ortiz's Fuel Depot,,Mastercard,Automobile:Fuel,65.00
+10/25/2026,Bill,,Yes,Pens by Patrice,,Accounts Payable (A/P),Legal & Professional Fees:Accounting,75.00
+10/25/2026,Invoice,1012,Yes,Nadia Colburn:Colburn Studio,,Accounts Receivable (A/R),,274.50
+10/27/2026,Invoice,1004,Yes,Fast Vans,,Accounts Receivable (A/R),,"2,369.52"
+10/27/2026,Estimate,1001,No,Priya Ramanathan,,Accounts Receivable (A/R),,582.50
+10/27/2026,Invoice,1013,Yes,Derek Ashforth,,Accounts Receivable (A/R),,81.00
+10/27/2026,Expense,1,Yes,Doyle Hardware,,Mastercard,Job Expenses:Job Materials:Decks and Coping,88.09
+10/29/2026,Expense,22,Yes,Rhea's Spa Shop,,Mastercard,Pool Services:Job Materials:Chemicals and Salt,54.92
+10/30/2026,Invoice,1005,Yes,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,54.00
+10/30/2026,Invoice,1018,Yes,Tacos by Florencia,,Accounts Receivable (A/R),Pool Services,80.00
+10/30/2026,Check,,Yes,Eric Halvorsen,,Checking,Legal & Professional Fees:Lawyer,-100.00
+10/30/2026,Cash Expense,,Yes,Sal's Noodle House,,Checking,Meals and Entertainment,-5.66
+10/30/2026,Cash Expense,,Yes,Bubbles Clean Car Wash,,Checking,Automobile,-19.99
+10/31/2026,Cash Expense,,Yes,Ortiz's Fuel Depot,,Checking,Automobile:Fuel,-52.14
+10/31/2026,Check,70,Yes,Ortiz's Fuel Depot,,Checking,Maintenance and Repair,-185.00
+11/01/2026,Bill,,Yes,Whitcombe Assurance Groups,Opening Balance,Accounts Payable (A/P),Miscellaneous,"2,000.00"
+11/01/2026,Bill,,Yes,Whitcombe Assurance Groups,,Accounts Payable (A/P),Insurance,241.23
+11/01/2026,Payment,1886,Yes,Fast Vans,,Checking,Accounts Receivable (A/R),694.00
+11/01/2026,Bill Payment (Check),11,Yes,Vale Properties,,Checking,Accounts Payable (A/P),-900.00
+11/02/2026,Check,2,Yes,Garrity Cups,,Checking,Office Expenses,-18.08
+11/02/2026,Expense,50,Yes,Rhea's Spa Shop,,Mastercard,Job Expenses:Job Materials:Chemicals and Salt,82.45
+11/02/2026,Expense,13,Yes,Doyle Hardware,,Checking,Job Expenses:Job Materials:Pumps and Plumbing,-215.66
+11/03/2026,Sales Receipt,1003,Yes,Owen Brightwell,,Checking,Consulting income,337.50
+11/04/2026,Deposit,,Yes,,Opening Balance,Savings,Opening Balance Equity,600.00
+11/04/2026,Estimate,1001,No,Blue Fern Cafe,,Accounts Receivable (A/R),Leak Detection Services,70.00
+11/04/2026,Sales Receipt,1014,Yes,Andres Delvalle,,Undeposited Funds,Pool Services,140.00
+11/04/2026,Estimate,1001,No,Brandt Dental Laboratory,,Accounts Receivable (A/R),,"1,005.00"
+11/04/2026,Payment,,Yes,Tacos by Florencia,,Undeposited Funds,Accounts Receivable (A/R),80.00
+11/04/2026,Cash Expense,,Yes,Sal's Noodle House,,Checking,Meals and Entertainment,-3.86
+11/05/2026,Journal Entry,,Yes,,Opening Balance,,,
+11/05/2026,Journal Entry,,Yes,,Opening Balance,,,
+11/05/2026,Invoice,1001,Yes,Ada's Orchid Gardens,"Main pool, spa, and deck drains",Accounts Receivable (A/R),,108.00
+11/05/2026,Bill Payment (Check),1,Yes,Whitcombe Assurance Groups,,Checking,Accounts Payable (A/P),"-2,000.00"
+11/05/2026,Bill,,Yes,Kessler Timber and Building Supplies,,Accounts Payable (A/P),Job Expenses:Job Materials:Decks and Coping,103.55
+11/05/2026,Billable Expense Charge,,No,Derek Ashforth,Decking boards with no markup,Accounts Receivable (A/R),Billable Expense Income,103.55
+11/05/2026,Invoice,1009,Yes,Derek Ashforth,,Accounts Receivable (A/R),Services,103.55
+11/05/2026,Charge,1,No,Board Games by Gus,,Accounts Receivable (A/R),Pool Services:Labor:Installation,300.00
+11/05/2026,Charge,1,No,Derek Ashforth,,Accounts Receivable (A/R),Pool Services,75.00
+11/05/2026,Charge,1,No,Board Games by Gus,,Accounts Receivable (A/R),Pool Services,75.00
+11/05/2026,Time Charge,,No,Ada's Orchid Gardens,Custom pool plan,Accounts Receivable (A/R),Consulting income,375.00
+11/05/2026,Invoice,1032,Yes,Derek Ashforth,,Accounts Receivable (A/R),,414.72
+11/05/2026,Estimate,1001,No,Rosenberger Family Market,,Accounts Receivable (A/R),,362.07
+11/06/2026,Payment,6552,Yes,Ada's Orchid Gardens,,Undeposited Funds,Accounts Receivable (A/R),108.00
+11/06/2026,Payment,5421,Yes,Paul Hensey,,Undeposited Funds,Accounts Receivable (A/R),300.00
+11/06/2026,Payment,,Yes,Hartley Outdoor Supply:81 Lark Lane,,Checking,Accounts Receivable (A/R),50.00
+11/06/2026,Invoice,1010,Yes,Lindgren Consulting,,Accounts Receivable (A/R),Consulting income,375.00
+11/06/2026,Bill Payment (Check),3,Yes,Pens by Patrice,,Checking,Accounts Payable (A/P),-75.00
+11/06/2026,Sales Receipt,1011,Yes,Ivo's Bagel,,Undeposited Funds,,78.75
+11/06/2026,Payment,2064,Yes,Derek Ashforth,,Checking,Accounts Receivable (A/R),103.55
+11/06/2026,Bill,,Yes,Marco's Speedy Collision Shop,,Accounts Payable (A/P),Maintenance and Repair:Equipment Repairs,755.00
+11/06/2026,Purchase Order,1002,No,Ken Albers Masonry,,Accounts Payable (A/P),Job Expenses:Job Materials:Filter and Pool Lights,125.00
+11/06/2026,Invoice,1015,Yes,Brandt Dental Laboratory,,Accounts Receivable (A/R),,954.75
+11/06/2026,Bill Payment (Credit Card),1,Yes,Bay Telephone,,Mastercard,Accounts Payable (A/P),74.36
+11/06/2026,Expense,1,Yes,Quinn Machinery Rental,,Mastercard,Equipment Rental,112.00
+11/06/2026,Time Charge,,No,Halvorsen Fish and Bread,Surface Skimming Service,Accounts Receivable (A/R),Pool Services,30.00
+11/06/2026,Time Charge,,No,Halvorsen Fish and Bread,Underwater Lights,Accounts Receivable (A/R),Pool Services:Job Materials:Filters and Pool Lights,45.00
+11/06/2026,Expense,,Yes,Fox Advertising,,Mastercard,Advertising,74.86
+11/06/2026,Deposit,,Yes,,,Checking,,218.75
+11/06/2026,Invoice,1019,Yes,Tacos by Florencia,,Accounts Receivable (A/R),Pool Services,80.00
+11/06/2026,Refund,1020,Yes,Ivo's Bagel,,Checking,Leak Detection Services,-87.50
+11/06/2026,Invoice,1023,Yes,Blue Fern Cafe,,Accounts Receivable (A/R),Leak Detection Services,70.00
+11/06/2026,Check,Debit,Yes,Bubbles Clean Car Wash,,Checking,Automobile,-19.99
+11/07/2026,Bill Payment (Check),6,Yes,NV&P,,Checking,Accounts Payable (A/P),-114.09
+11/07/2026,Bill Payment (Check),45,Yes,Ken Albers Masonry,,Checking,Accounts Payable (A/P),-666.00
+11/07/2026,Expense,108,Yes,Rhea's Spa Shop,,Checking,Job Expenses,-46.98
+11/07/2026,Payment,,Yes,Derek Ashforth,,Undeposited Funds,Accounts Receivable (A/R),81.00
+11/07/2026,Payment,,Yes,Ada's Orchid Gardens,,Undeposited Funds,Accounts Receivable (A/R),220.00
+11/07/2026,Deposit,,Yes,,,Checking,,408.00
+11/07/2026,Invoice,1033,Yes,Priya Ramanathan,,Accounts Receivable (A/R),,629.10
+11/07/2026,Invoice,1034,Yes,Halvorsen Fish and Bread,,Accounts Receivable (A/R),,78.60
+11/07/2026,Cash Expense,,Yes,Ortiz's Fuel Depot,,Checking,Automobile:Fuel,-63.15
+11/08/2026,Bill,,Yes,Pemberton & Associates,,Accounts Payable (A/P),Legal & Professional Fees:Accounting,315.00
+11/08/2026,Inventory Adjust,START,Yes,,Opening inventory for Pump,Opening Balance Equity,Inventory Asset,
+11/08/2026,Inventory Adjust,START,Yes,,Opening inventory for Return Jets,Opening Balance Equity,Inventory Asset,
+11/08/2026,Inventory Adjust,START,Yes,,Opening inventory for PVC Pipes,Opening Balance Equity,Inventory Asset,
+11/08/2026,Inventory Adjust,START,Yes,,Opening inventory for Sand Filter,Opening Balance Equity,Inventory Asset,
+11/08/2026,Purchase Order,1003,No,Doyle Hardware,,Accounts Payable (A/P),,228.75
+11/08/2026,Check,75,Yes,Doyle Hardware,,Checking,,-228.75
+11/08/2026,Bill Payment (Credit Card),1,Yes,Bay Telephone,,Mastercard,Accounts Payable (A/P),56.50
+11/08/2026,Bill Payment (Credit Card),1,Yes,Kessler Timber and Building Supplies,,Mastercard,Accounts Payable (A/P),103.55
+11/08/2026,Invoice,1035,Yes,Alan Yee,,Accounts Receivable (A/R),,314.28
+11/08/2026,Payment,,Yes,Fast Vans,,Undeposited Funds,Accounts Receivable (A/R),"1,675.52"
+11/08/2026,Deposit,,Yes,,,Checking,,868.15
+11/08/2026,Expense,1,Yes,Ortiz's Fuel Depot,,Mastercard,Automobile:Fuel,52.56
+11/08/2026,Purchase Order,1004,No,Kessler Timber and Building Supplies,,Accounts Payable (A/P),,205.00
+11/08/2026,Bill,,Yes,Kessler Timber and Building Supplies,,Accounts Payable (A/P),,205.00
+11/08/2026,Expense,76,Yes,Joy Arden,,Checking,Legal & Professional Fees,-75.00
+11/08/2026,Payment,,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Undeposited Funds,Accounts Receivable (A/R),387.00
+11/08/2026,Invoice,1036,Yes,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,477.50
+11/08/2026,Invoice,1037,Yes,Rosenberger Family Market,,Accounts Receivable (A/R),,362.07
+11/11/2026,Cash Expense,,Yes,Rhea's Spa Shop,,Checking,Job Expenses:Job Materials:Chemicals and Salt,-23.50
+11/13/2026,Credit Card Expense,,Yes,Sal's Noodle House,Lunch for service crew 102,Mastercard,Meals and Entertainment,18.97
+11/13/2026,Credit Card Expense,,Yes,Bubbles Clean Car Wash,,Mastercard,Automobile,19.99
+11/14/2026,Credit Card Expense,,Yes,Doyle Hardware,,Mastercard,Job Expenses:Job Materials:Decks and Coping,42.40
+11/20/2026,Credit Card Expense,,Yes,Bubbles Clean Car Wash,,Mastercard,Automobile,19.99
+11/22/2026,Credit Card Credit,,Yes,,Monthly Payment,Mastercard,Checking,-900.00
+12/03/2026,Credit Card Expense,,Yes,,,Mastercard,Automobile,34.00
 TOTAL,,,,,,,,"$26,528.12"
 
 
 
-" Monday, November 30, 2026 01:50 AM GMTZ",,,,,,,,
+" Friday, December 04, 2026 04:48 AM GMTZ",,,,,,,,

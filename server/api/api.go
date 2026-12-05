@@ -9,12 +9,25 @@ const MaxFileBytes = 10485760
 // MaxDataRows is the most data rows one file may hold.
 const MaxDataRows = 20000
 
-// AcceptedExtensions is the accept list of the file picker.
-const AcceptedExtensions = ".csv,.xlsx,.xls"
+// AcceptedExtensions is the accept list of the file picker: the formats of
+// both sources. OnlineExtensions are those of QuickBooks Online alone.
+const (
+	AcceptedExtensions = ".csv,.xlsx,.xls,.iif"
+	OnlineExtensions   = ".csv,.xlsx,.xls"
+)
+
+// MaxJournalFiles is the most Journal files one plan reads.
+const MaxJournalFiles = 12
 
 // ProblemTooBig is the problem of a file over MaxFileBytes. The app shows it
 // before an upload too, so it reads the text from here.
 const ProblemTooBig = "The file is over 10 MB."
+
+// The source of a file: the product that wrote it.
+const (
+	SourceOnline  = "quickbooks-online"
+	SourceDesktop = "quickbooks-desktop"
+)
 
 // The status of a plan row.
 const (
@@ -132,16 +145,16 @@ const (
 const (
 	KindHistoryName          = "History"
 	KindInventoryHistoryName = "Inventory history"
-	KindOpenInvoicesName     = "Open invoices"
-	KindUnpaidBillsName      = "Unpaid bills"
+	KindOpenInvoicesName     = "A/R Aging Detail"
+	KindUnpaidBillsName      = "A/P Aging Detail"
 )
 
 // The QuickBooks Online export of each history kind.
 const (
 	KindHistoryExport          = "Journal report, All Dates"
 	KindInventoryHistoryExport = "Inventory Valuation Detail report, All Dates"
-	KindOpenInvoicesExport     = "Open Invoices report, as of the starting date"
-	KindUnpaidBillsExport      = "Unpaid Bills report, All Dates"
+	KindOpenInvoicesExport     = "A/R Aging Detail report, as of the starting date"
+	KindUnpaidBillsExport      = "A/P Aging Detail report, as of the starting date"
 )
 
 // HistoryKinds are the four kinds of a full history, in the order of the
@@ -152,6 +165,30 @@ var HistoryKinds = []struct{ ID, Name string }{
 	{KindOpenInvoices, KindOpenInvoicesName},
 	{KindUnpaidBills, KindUnpaidBillsName},
 }
+
+// KindLists is the kind of a QuickBooks Desktop IIF lists file. It is no row
+// of Kinds: the file fills the kinds accounts, customers, vendors and products.
+const (
+	KindLists       = "lists"
+	KindListsName   = "Lists"
+	KindListsExport = "File → Utilities → Export → Lists to IIF Files"
+)
+
+// The QuickBooks Desktop export of each kind that has none of the Online
+// export's text (KindListsExport is the Desktop export of the four lists).
+const (
+	KindInventoryDesktopExport        = "Inventory Valuation Summary report, as of the starting date"
+	KindBalancesDesktopExport         = "Trial Balance report, as of the starting date, accrual basis"
+	KindPurchaseOrdersDesktopExport   = "Open Purchase Orders Detail report, all dates"
+	KindHistoryDesktopExport          = "Journal report, from the history start through the starting date, in one file or more"
+	KindInventoryHistoryDesktopExport = "Inventory Valuation Detail report, all dates"
+	KindOpenInvoicesDesktopExport     = "A/R Aging Detail report, as of the starting date"
+	KindUnpaidBillsDesktopExport      = "A/P Aging Detail report, as of the starting date"
+)
+
+// DesktopKinds are the Desktop cutover kinds, in the order of the spec. The
+// history kinds of a Desktop run are HistoryKinds, as for Online.
+var DesktopKinds = []string{KindLists, KindInventory, KindBalances, KindPurchaseOrders}
 
 // The date formats of a date column. DateFormats lists them.
 const (
@@ -174,6 +211,7 @@ type FieldDef struct {
 // InspectResponse is the answer of the inspect route for one file.
 type InspectResponse struct {
 	Name   string     `json:"name"`
+	Source string     `json:"source"` // SourceOnline or SourceDesktop, or "" for a file of no kind.
 	Kind   string     `json:"kind"`
 	Fields []FieldDef `json:"fields"`
 	// Headings are the cells of the header row, in column order.
@@ -183,8 +221,16 @@ type InspectResponse struct {
 	DateFormat string         `json:"date_format"`
 	RowCount   int            `json:"row_count"`
 	// AsOf is the as-of day (YYYY-MM-DD) of a report's title, or "".
-	AsOf    string `json:"as_of"`
-	Problem string `json:"problem"`
+	AsOf string `json:"as_of"`
+	// FirstDate and LastDate (YYYY-MM-DD) are the first and the last transaction
+	// day of a Journal file, or "" for a file of another kind or with no dated
+	// transaction.
+	FirstDate string `json:"first_date"`
+	LastDate  string `json:"last_date"`
+	// Lists is the count of rows of each list of a lists file (an empty slice
+	// for any other file).
+	Lists   []KindCount `json:"lists"`
+	Problem string      `json:"problem"`
 	// Refused is true when the file cannot be used at all.
 	Refused bool `json:"refused"`
 }
@@ -225,8 +271,10 @@ type SnapshotProduct struct {
 	Inactive bool   `json:"inactive"`
 	// OpeningValue is the opening value in cents of an Inventory item, which
 	// Books posted to AssetAccount against Opening Balance Equity.
-	OpeningValue int64  `json:"opening_value"`
-	AssetAccount string `json:"asset_account"`
+	OpeningValue int64 `json:"opening_value"`
+	// OpeningQuantity is the opening quantity in units, as Books stores it.
+	OpeningQuantity float64 `json:"opening_quantity"`
+	AssetAccount    string  `json:"asset_account"`
 }
 
 // SnapshotOrder is one Books purchase order that an earlier import made.
@@ -263,6 +311,14 @@ type HistoryLineRef struct {
 	Settles string `json:"settles"`
 }
 
+// OpeningLine is one line of the opening balance entry of Books: the Books
+// account id and the cents of the line.
+type OpeningLine struct {
+	Account string `json:"account"`
+	Debit   int64  `json:"debit"`
+	Credit  int64  `json:"credit"`
+}
+
 // Snapshot is what the client reads from Books and sends with the files.
 type Snapshot struct {
 	Accounts           []SnapshotAccount  `json:"accounts"`
@@ -274,7 +330,10 @@ type Snapshot struct {
 	// OpeningBalanceStatus is draft or posted.
 	OpeningBalanceStatus string `json:"opening_balance_status"`
 	OpeningBalanceMemo   string `json:"opening_balance_memo"`
-	IncomeExpensesID     string `json:"income_expenses_id"`
+	// OpeningBalanceLines are the lines of the opening balance entry; [] when
+	// there is no entry.
+	OpeningBalanceLines []OpeningLine `json:"opening_balance_lines"`
+	IncomeExpensesID    string        `json:"income_expenses_id"`
 	// IncomeExpensesStatus is draft or posted.
 	IncomeExpensesStatus string `json:"income_expenses_status"`
 	CloseDate            string `json:"close_date"`
@@ -299,6 +358,9 @@ type Snapshot struct {
 	// HistoryReversed are the ids of the HistoryEntries that a posted entry
 	// reverses, each one time.
 	HistoryReversed []string `json:"history_reversed"`
+	// FiscalYearStartMonth is the first month of the fiscal year of Books, 1
+	// to 12; 0 or another value reads as 1.
+	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
 }
 
 // PlanFile is the mapping of one uploaded file of a plan request.
@@ -317,8 +379,11 @@ type PlanRequest struct {
 	IncomeAndExpenses bool       `json:"income_and_expenses"`
 	// History is the "Include history" choice: the plan reads the four
 	// history kinds and brings every transaction through the starting date.
-	History  bool     `json:"history"`
-	Snapshot Snapshot `json:"snapshot"`
+	History bool `json:"history"`
+	// HistoryStart is the first day of the history, YYYY-MM-DD. It is read
+	// only with History on.
+	HistoryStart string   `json:"history_start"`
+	Snapshot     Snapshot `json:"snapshot"`
 }
 
 // PlanRow is one data row of a file with its status.
@@ -329,6 +394,9 @@ type PlanRow struct {
 	Detail string `json:"detail"`
 	Status string `json:"status"`
 	Reason string `json:"reason"`
+	// File is the name of the row's file when its kind has more than one
+	// file, else "".
+	File string `json:"file,omitempty"`
 }
 
 // PlanKind is the rows and the counts of one kind.
@@ -373,4 +441,26 @@ type PlanResponse struct {
 	ReadyTotal        int          `json:"ready_total"`
 	RunTotals         []KindCount  `json:"run_totals"`
 	Writes            []WriteGroup `json:"writes"`
+	// JournalFiles is the Journal files in the joined order, and JournalGaps
+	// the times with no transaction that the user confirms. Both are there
+	// only with Include history on and a Journal file.
+	JournalFiles []JournalFile `json:"journal_files,omitempty"`
+	JournalGaps  []JournalGap  `json:"journal_gaps,omitempty"`
+}
+
+// JournalFile is one Journal file of a plan: its name, the first and the last
+// day of its transactions ("" for none), and its count of data rows.
+type JournalFile struct {
+	File  string `json:"file"`
+	First string `json:"first"`
+	Last  string `json:"last"`
+	Rows  int    `json:"rows"`
+}
+
+// JournalGap is a time of more than 31 days with no transaction, from From
+// through To, and the warning text of it.
+type JournalGap struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	Text string `json:"text"`
 }

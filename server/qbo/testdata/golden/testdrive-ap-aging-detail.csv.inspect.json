@@ -1,0 +1,77 @@
+{
+  "name": "testdrive-ap-aging-detail.csv",
+  "source": "quickbooks-online",
+  "kind": "unpaid-bills",
+  "fields": [
+    {
+      "id": "date",
+      "label": "Date",
+      "required": true,
+      "is_date": true
+    },
+    {
+      "id": "type",
+      "label": "Transaction type",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "number",
+      "label": "Number",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "party",
+      "label": "Vendor",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "due_date",
+      "label": "Due date",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "amount",
+      "label": "Amount",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "open_balance",
+      "label": "Open balance",
+      "required": true,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "Date",
+    "Transaction type",
+    "Num",
+    "Vendor display name",
+    "Due date",
+    "Past due",
+    "Amount",
+    "Open balance"
+  ],
+  "mapping": {
+    "amount": 7,
+    "date": 1,
+    "due_date": 5,
+    "number": 3,
+    "open_balance": 8,
+    "party": 4,
+    "type": 2
+  },
+  "date_format": "M/D/YYYY",
+  "row_count": 5,
+  "as_of": "2026-12-02",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
+  "problem": "",
+  "refused": false
+}

@@ -4,6 +4,7 @@ import {
     continueToReview,
     expectFilesRead,
     expectNoSidewaysScroll,
+    fillHistoryStart,
     openImport,
 } from './qbo-helpers'
 
@@ -23,10 +24,11 @@ const OFF_POINTS = [
 ]
 const ON_TITLE = 'On: bring the full history'
 const ON_POINTS = [
-    'Every QuickBooks transaction through the starting date comes in as a posted journal entry. The ledger and the reports for earlier periods match QuickBooks.',
+    'Every QuickBooks transaction from the history start through the starting date comes in as a posted journal entry. Reports for that period match QuickBooks.',
+    'Balances, stock and open amounts at the history start are worked out from the reports of the starting date.',
     "Stock comes in with its history, at QuickBooks' costs.",
     'Open invoices and unpaid bills come in as documents that you can collect and pay.',
-    'You export four more reports: Journal, Inventory Valuation Detail, Open Invoices, Unpaid Bills.',
+    'You export four more reports: Journal, Inventory Valuation Detail, A/R Aging Detail, A/P Aging Detail.',
     'Books must have no opening balances yet.',
 ]
 const CLOSING =
@@ -41,10 +43,14 @@ const HISTORY_KINDS = [
     },
     {
         id: 'open-invoices',
-        name: 'Open invoices',
-        exportName: 'Open Invoices report, as of the starting date',
+        name: 'A/R Aging Detail',
+        exportName: 'A/R Aging Detail report, as of the starting date',
     },
-    { id: 'unpaid-bills', name: 'Unpaid bills', exportName: 'Unpaid Bills report, All Dates' },
+    {
+        id: 'unpaid-bills',
+        name: 'A/P Aging Detail',
+        exportName: 'A/P Aging Detail report, as of the starting date',
+    },
 ]
 
 function kindBlock(page: Page, kind: string) {
@@ -174,7 +180,7 @@ test.describe('qbo-full-history: the choice', () => {
         await expect(kindBlock(page, 'history')).toContainText('testdrive-journal.csv')
         await expect(kindBlock(page, 'inventory-history')).toHaveCount(0)
 
-        await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+        await page.getByTestId('qbo-starting-date').fill('2026-12-02')
         await continueToReview(page)
         const tab = page.getByTestId('qbo-review-tab-history')
         await expect(tab).toContainText('History')
@@ -190,7 +196,8 @@ test.describe('qbo-full-history: the choice', () => {
         await page.getByTestId('qbo-include-history').click()
         await chooseFiles(page, ['testdrive-accounts.csv'])
         await expectFilesRead(page, ['testdrive-accounts.csv'])
-        await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+        await page.getByTestId('qbo-starting-date').fill('2026-12-02')
+        await fillHistoryStart(page, '2026-11-01')
         await continueToReview(page)
 
         await expect(page.getByTestId('qbo-review-notes')).toContainText(
@@ -207,14 +214,16 @@ test.describe('qbo-full-history: the choice', () => {
         const files = [
             'testdrive-accounts.csv',
             'testdrive-journal.csv',
-            'testdrive-open-invoices.csv',
-            'testdrive-unpaid-bills.csv',
+            'testdrive-ar-aging-detail.csv',
+            'testdrive-ap-aging-detail.csv',
         ]
         await chooseFiles(page, files)
         await expectFilesRead(page, files)
         // Every transaction of the Journal file is after this day, so each of its rows is
-        // Skipped with one reason, whatever Books holds.
+        // Skipped with one reason, whatever Books holds. The date is deliberately early, not
+        // the file's as-of day: the aging rows then become row Errors, which this test does not assert.
         await page.getByTestId('qbo-starting-date').fill('2001-01-01')
+        await fillHistoryStart(page, '2001-01-01')
         await continueToReview(page)
         const historyTab = page.getByTestId('qbo-review-tab-history')
         await expect(historyTab).toBeVisible()

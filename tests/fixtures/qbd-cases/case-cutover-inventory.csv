@@ -1,0 +1,12 @@
+,"On Hand","U/M","Avg Cost","Asset Value","% of Tot Asset","Sales Price","Retail Value","% of Tot Retail"
+"Inventory",,,,,,,,
+"Poly (6 MIL CLR)",10,"Roll",12.50,125.00,82.8%,30.00,300.00,75%
+"Gloves (Work gloves)",-2,"pr",5.00,-10.00,-6.6%,8.00,-16.00,-4%
+"Pads",,,,,,,,
+"Large",3,"ea",2.00,6.00,4.0%,4.00,12.00,3%
+"Total Pads",3,"ea",,6.00,4.0%,,12.00,3%
+"Mats",,,,,,,,
+"Large",5,"ea",4.00,20.00,13.2%,6.00,30.00,8%
+"Total Mats",5,"ea",,20.00,13.2%,,30.00,8%
+"Total Inventory",16,"-MIXED-",,141.00,93.4%,,326.00,82%
+"TOTAL",16,"-MIXED-",,141.00,93.4%,,326.00,82%

@@ -18,16 +18,74 @@ func testFullHistory(t *testing.T) []File {
 	return append(testHistorySet(t),
 		testRealFile(t, "purchase-orders", "testdrive-open-po.xlsx"),
 		testRealFile(t, api.KindInventoryHistory, "testdrive-inventory-valuation-detail.csv"),
-		testRealFile(t, api.KindOpenInvoices, "testdrive-open-invoices.csv"),
-		testRealFile(t, api.KindUnpaidBills, "testdrive-unpaid-bills.csv"))
+		testRealFile(t, api.KindOpenInvoices, "testdrive-ar-aging-detail.csv"),
+		testRealFile(t, api.KindUnpaidBills, "testdrive-ap-aging-detail.csv"))
+}
+
+// The open balances of the two aging reports of round 2 add up to the A/R and
+// A/P rows of its Trial Balance (5,281.52 and 1,602.67).
+func TestFullHistory_RoundTwoSums(t *testing.T) {
+	for _, c := range []struct {
+		kind, name string
+		sum        int64
+		tbRow      string
+		tbDebitCol int
+	}{
+		{api.KindOpenInvoices, "testdrive-ar-aging-detail.csv", 528152, "Accounts Receivable (A/R)", 1},
+		{api.KindUnpaidBills, "testdrive-ap-aging-detail.csv", 160267, "Accounts Payable (A/P)", 2},
+	} {
+		tbCents := trialBalanceCents(t, c.tbRow, c.tbDebitCol)
+		if tbCents != c.sum {
+			t.Errorf("the Trial Balance holds %d for %s, want %d", tbCents, c.tbRow, c.sum)
+		}
+		var file File
+		for _, f := range testFullHistory(t) {
+			if f.Kind == c.kind {
+				file = f
+			}
+		}
+		if file.Name != c.name {
+			t.Fatalf("the full history's %s file is %q, want %q", c.kind, file.Name, c.name)
+		}
+		column, ok := file.Mapping["open_balance"]
+		if !ok || column < 0 {
+			t.Fatalf("%s: no Open balance column in %v", c.name, file.Mapping)
+		}
+		got := sumColumnCents(t, c.name, readRealTable(t, c.name, c.kind).Rows, column)
+		if got != tbCents {
+			t.Errorf("%s: the Open balance column adds up to %d, the Trial Balance holds %d", c.name, got, tbCents)
+		}
+		if got != c.sum {
+			t.Errorf("%s: the Open balance column adds up to %d, want %d", c.name, got, c.sum)
+		}
+	}
+}
+
+// trialBalanceCents is the amount in one column of a named row of the round-2
+// Trial Balance file.
+func trialBalanceCents(t *testing.T, rowName string, column int) int64 {
+	t.Helper()
+	const name = "testdrive-trial-balance.csv"
+	for _, row := range readRealTable(t, name, "balances").Rows {
+		if len(row.Cells) <= column || Fold(row.Cells[0]) != Fold(rowName) {
+			continue
+		}
+		cents, ok := ParseCents(row.Cells[column])
+		if !ok {
+			t.Fatalf("%s row %d: %q is not an amount", name, row.Number, row.Cells[column])
+		}
+		return cents
+	}
+	t.Fatalf("%s has no row %q", name, rowName)
+	return 0
 }
 
 func TestPlanFullHistory_Golden(t *testing.T) {
-	testGolden(t, "full-history.plan.json", testPlanHistory(t, api.Snapshot{}, testFullHistory(t)...))
+	testGolden(t, "full-history.plan.json", testRealPlanHistory(t, api.Snapshot{}, testFullHistory(t)...))
 }
 
 func TestPlanFullHistory_GroupKinds(t *testing.T) {
-	resp := testPlanHistory(t, api.Snapshot{}, testFullHistory(t)...)
+	resp := testRealPlanHistory(t, api.Snapshot{}, testFullHistory(t)...)
 	for _, k := range resp.Kinds {
 		if k.Errors != 0 {
 			t.Errorf("%s has %d Error rows: %v", k.Kind, k.Errors, testCounts(k))
@@ -61,7 +119,7 @@ func TestPlanFullHistory_GroupKinds(t *testing.T) {
 	if len(seen) != len(history) {
 		t.Errorf("history kinds with groups: %v, want all four", seen)
 	}
-	want2 := map[string]int{api.KindHistory: 126, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5}
+	want2 := map[string]int{api.KindHistory: 125, api.KindInventoryHistory: 16, api.KindOpenInvoices: 20, api.KindUnpaidBills: 5}
 	for _, total := range resp.RunTotals {
 		if rows, ok := want2[total.Kind]; ok && total.Rows != rows {
 			t.Errorf("run total of %s = %d, want %d", total.Kind, total.Rows, rows)
@@ -79,11 +137,23 @@ func TestPlanFullHistory_GroupKinds(t *testing.T) {
 }
 
 // testFullHistorySnapshot is the Books that a plan makes: its accounts,
-// products, customers, vendors and order, and each record of the history,
+// products with the opening value and the asset account of their opening
+// stock, customers, vendors and order, and each record of the history,
 // posted.
 func testFullHistorySnapshot(t *testing.T, first api.PlanResponse) api.Snapshot {
 	t.Helper()
 	snap := testSnapshotFrom(t, first)
+	for _, w := range testWrites(first, "products") {
+		b := testBody(t, w)
+		asset, _ := b["asset_account"].(string)
+		for i := range snap.Products {
+			if snap.Products[i].ID == w.ID {
+				snap.Products[i].OpeningValue = testCents(t, b, "opening_value")
+				snap.Products[i].OpeningQuantity, _ = b["opening_quantity"].(float64)
+				snap.Products[i].AssetAccount = asset
+			}
+		}
+	}
 	parties := testPartiesSnapshotFrom(t, first)
 	snap.Customers, snap.Vendors = parties.Customers, parties.Vendors
 	for _, o := range testOrders(t, first) {
@@ -113,7 +183,37 @@ func testFullHistorySnapshot(t *testing.T, first api.PlanResponse) api.Snapshot 
 			*list = append(*list, api.HistoryEntryRef{ID: w.ID, Number: fmt.Sprintf("N-%d", len(*list)+1), Memo: memo, Status: "posted"})
 		}
 	}
+	snap.OpeningBalanceLines = testOpeningLinesOf(t, first)
 	return snap
+}
+
+// testOpeningLinesOf is the lines of the opening balance entry that the plan
+// writes (the line creates of the entry with the import's memo), as the
+// snapshot sends them; nil when the plan writes none.
+func testOpeningLinesOf(t *testing.T, first api.PlanResponse) []api.OpeningLine {
+	t.Helper()
+	entry := ""
+	var lines []api.OpeningLine
+	for _, g := range first.Writes {
+		for _, w := range g.Writes {
+			if w.Op != api.OpCreate {
+				continue
+			}
+			b := testBody(t, w)
+			switch w.Collection {
+			case "books_journal_entries":
+				if b["memo"] == memoOpening {
+					entry = w.ID
+				}
+			case "books_journal_lines":
+				if entry != "" && b["entry"] == entry {
+					account, _ := b["account"].(string)
+					lines = append(lines, api.OpeningLine{Account: account, Debit: testCents(t, b, "debit"), Credit: testCents(t, b, "credit")})
+				}
+			}
+		}
+	}
+	return lines
 }
 
 // testStoredPartyLine is the snapshot line of a line create, and whether the
@@ -136,10 +236,10 @@ func testStoredPartyLine(t *testing.T, w api.RecordWrite) (api.HistoryLineRef, b
 
 func TestPlanFullHistory_SecondRunImportsNothing(t *testing.T) {
 	files := testFullHistory(t)
-	first := testPlanHistory(t, api.Snapshot{}, files...)
+	first := testRealPlanHistory(t, api.Snapshot{}, files...)
 	snap := testFullHistorySnapshot(t, first)
-	if len(snap.HistoryEntries) != 126 || len(snap.HistoryAdjustments) != 6 || len(snap.HistoryInvoices) != 20 || len(snap.HistoryBills) != 5 {
-		t.Fatalf("the first plan makes %d entries, %d adjustments, %d invoices and %d bills; want 126, 6, 20 and 5",
+	if len(snap.HistoryEntries) != 125 || len(snap.HistoryAdjustments) != 6 || len(snap.HistoryInvoices) != 20 || len(snap.HistoryBills) != 5 {
+		t.Fatalf("the first plan makes %d entries, %d adjustments, %d invoices and %d bills; want 125, 6, 20 and 5",
 			len(snap.HistoryEntries), len(snap.HistoryAdjustments), len(snap.HistoryInvoices), len(snap.HistoryBills))
 	}
 	// The real set settles each party line of the history in full (what is
@@ -153,7 +253,7 @@ func TestPlanFullHistory_SecondRunImportsNothing(t *testing.T) {
 	if settling == 0 {
 		t.Fatalf("the snapshot has %d party lines and none with settles", len(snap.HistoryLines))
 	}
-	resp := testPlanHistory(t, snap, files...)
+	resp := testRealPlanHistory(t, snap, files...)
 	for _, k := range resp.Kinds {
 		for _, row := range k.Rows {
 			if row.Status != api.StatusSkipped {

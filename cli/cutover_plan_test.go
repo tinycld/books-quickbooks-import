@@ -27,10 +27,10 @@ func booksRows() map[string][]map[string]any {
 		}},
 		"books_products": {{
 			"id": "prodwidget00001", "name": "Widget", "type": "inventory", "inactive": true,
-			"opening_value": 125000, "asset_account": "acctinventory01", "sales_price": 900,
+			"opening_quantity": 5, "opening_value": 125000, "asset_account": "acctinventory01", "sales_price": 900,
 		}},
 		"books_settings": {{
-			"id": "booksettings001", "close_date": "2025-12-31", "costing_method": "average", "costing_locked": true, "fiscal_year_start": 1,
+			"id": "booksettings001", "close_date": "2025-12-31", "costing_method": "average", "costing_locked": true, "fiscal_year_start_month": 1,
 		}},
 		"books_journal_entries": {
 			{"id": "entryopen000001", "date": "2026-06-30", "status": "draft", "origin": "opening_balance", "memo": "QuickBooks import: opening balances"},
@@ -169,7 +169,7 @@ func TestCutoverPlanSendsTheFilesAndTheSnapshotAndWritesNothing(t *testing.T) {
 		{"accounts", map[string]any{"id": "acctchecking001", "number": "1000", "full_name": "Checking", "type": "asset", "detail_type": "bank", "inactive": true, "parent": ""}},
 		{"customers", map[string]any{"id": "custacme0000001", "display_name": "Acme Supply", "parent": "custparent00001", "inactive": false}},
 		{"vendors", map[string]any{"id": "vendpaper000001", "display_name": "Paper Mill", "inactive": true}},
-		{"products", map[string]any{"id": "prodwidget00001", "name": "Widget", "type": "inventory", "inactive": true, "opening_value": 125000.0, "asset_account": "acctinventory01"}},
+		{"products", map[string]any{"id": "prodwidget00001", "name": "Widget", "type": "inventory", "inactive": true, "opening_quantity": 5.0, "opening_value": 125000.0, "asset_account": "acctinventory01"}},
 		{"purchase_orders", map[string]any{"vendor": "vendpaper000001", "memo": "QuickBooks PO 1001"}},
 	}
 	for _, row := range rows {
@@ -246,5 +246,120 @@ func TestCutoverPlanTextListsTheCountsTheRowsAndTheNotes(t *testing.T) {
 	}
 	if !strings.Contains(out, "Open balances of customers and vendors are not imported") {
 		t.Errorf("stdout has no note:\n%s", out)
+	}
+}
+
+const gapText = "No transactions from 2025-12-31 to 2026-02-09. If a Journal file is missing, add it. If the company had no transactions then, confirm."
+
+// journalPlan is a plan with two Journal files and one gap.
+func journalPlan(t *testing.T) string {
+	return planAnswer(t, map[string]any{
+		"kinds": []any{map[string]any{"kind": "history", "ready": 1, "skipped": 0, "errors": 0, "rows": []any{
+			map[string]any{"row": 12, "name": "Deposit", "detail": "", "status": "ready", "reason": "", "file": "j-2026.csv"},
+			map[string]any{"row": 3, "name": "Check", "detail": "", "status": "ready", "reason": ""},
+		}}},
+		"notes": []string{}, "has_income_expenses": false, "ready_total": 1, "run_totals": []any{}, "writes": []any{},
+		"journal_files": []any{
+			map[string]any{"file": "j-2025.csv", "first": "2025-01-03", "last": "2025-12-30", "rows": 9000},
+			map[string]any{"file": "j-2026.csv", "first": "2026-02-10", "last": "2026-11-28", "rows": 7000},
+			map[string]any{"file": "empty.csv", "first": "", "last": "", "rows": 0},
+		},
+		"journal_gaps": []any{map[string]any{"from": "2025-12-31", "to": "2026-02-09", "text": gapText}},
+	})
+}
+
+func TestCutoverPlanPrintsTheJournalFilesAndTheWarnings(t *testing.T) {
+	f, doc := planFake(t)
+	f.plan = journalPlan(t)
+	out, _, err := runCutoverPlan(t, f, doc, "--json")
+	if err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	var printed struct {
+		Files []map[string]any `json:"journal_files"`
+		Gaps  []map[string]any `json:"journal_gaps"`
+	}
+	if jsonErr := json.Unmarshal([]byte(out), &printed); jsonErr != nil {
+		t.Fatal(jsonErr)
+	}
+	if len(printed.Files) != 3 || printed.Files[0]["file"] != "j-2025.csv" || printed.Files[0]["first"] != "2025-01-03" ||
+		printed.Files[0]["last"] != "2025-12-30" || printed.Files[0]["rows"] != 9000.0 || printed.Files[1]["file"] != "j-2026.csv" || printed.Files[1]["rows"] != 7000.0 {
+		t.Errorf("journal_files = %v", printed.Files)
+	}
+	if len(printed.Gaps) != 1 || printed.Gaps[0]["from"] != "2025-12-31" || printed.Gaps[0]["to"] != "2026-02-09" || printed.Gaps[0]["text"] != gapText {
+		t.Errorf("journal_gaps = %v", printed.Gaps)
+	}
+
+	f, doc = planFake(t)
+	f.plan = journalPlan(t)
+	text, _, err := runCutoverPlan(t, f, doc)
+	if err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	for _, want := range []string{"Journal files", "Warnings", gapText} {
+		if !strings.Contains(text, want) {
+			t.Errorf("stdout has no %q:\n%s", want, text)
+		}
+	}
+	for _, row := range []string{`j-2025\.csv\s+2025-01-03 to 2025-12-30\s+9000`, `j-2026\.csv\s+2026-02-10 to 2026-11-28\s+7000`, `empty\.csv\s+no dates\s+0`} {
+		if !regexp.MustCompile(row).MatchString(text) {
+			t.Errorf("stdout has no file line %q:\n%s", row, text)
+		}
+	}
+	counts := strings.Index(text, "KIND")
+	files := strings.Index(text, "\nJournal files")
+	warnings := strings.Index(text, "\nWarnings")
+	rows := strings.Index(text, "\nHistory\n")
+	if counts < 0 || files < 0 || warnings < 0 || rows < 0 || !(counts < files && files < warnings && warnings < rows) {
+		t.Errorf("want the counts, the Journal files, the Warnings, then the rows of History; at %d, %d, %d, %d:\n%s", counts, files, warnings, rows, text)
+	}
+
+	f, doc = planFake(t)
+	out, _, err = runCutoverPlan(t, f, doc, "--json")
+	if err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	for _, want := range []string{`"journal_files": []`, `"journal_gaps": []`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("stdout has no %s:\n%s", want, out)
+		}
+	}
+	text, _, err = runCutoverPlan(t, f, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text, "Journal files") || strings.Contains(text, "Warnings") {
+		t.Errorf("a plan with neither has a block:\n%s", text)
+	}
+}
+
+func TestCutoverPlanTextNamesTheFileOfARow(t *testing.T) {
+	f, doc := planFake(t)
+	f.plan = journalPlan(t)
+	out, _, err := runCutoverPlan(t, f, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`(?m)^\s*j-2026\.csv row 12\s+ready\s+Deposit\s*$`).MatchString(out) {
+		t.Errorf("no line with j-2026.csv row 12:\n%s", out)
+	}
+	if !regexp.MustCompile(`(?m)^\s*3\s+ready\s+Check\s*$`).MatchString(out) {
+		t.Errorf("no plain line for row 3:\n%s", out)
+	}
+}
+
+func TestCutoverPlanTakesTheConfirmFlag(t *testing.T) {
+	f, doc := planFake(t)
+	f.plan = journalPlan(t)
+	without, _, err := runCutoverPlan(t, f, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	with, _, err := runCutoverPlan(t, f, doc, "--confirm-journal-gaps")
+	if err != nil {
+		t.Fatalf("exit %d: %v", exitcode.Of(err), err)
+	}
+	if with != without {
+		t.Errorf("output with the flag differs:\n%s\nwant\n%s", with, without)
 	}
 }

@@ -23,8 +23,9 @@ var twoSources = []source{
 }
 
 // This version imports a cutover and a full history of QuickBooks Online from
-// CSV, .xlsx and .xls files.
-func TestSourcesListsQuickBooksOnline(t *testing.T) {
+// CSV, .xlsx and .xls files, and of QuickBooks Desktop from IIF files and the
+// same three formats.
+func TestSourcesListsQuickBooksDesktop(t *testing.T) {
 	out, errOut, err := runCmd(t, nil, "", groupName, "sources", "--json")
 	if err != nil {
 		t.Fatal(err)
@@ -33,9 +34,10 @@ func TestSourcesListsQuickBooksOnline(t *testing.T) {
 	if jsonErr := json.Unmarshal([]byte(out), &doc); jsonErr != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", jsonErr, out)
 	}
-	want := source{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: []string{"csv", "xlsx", "xls"}, Modes: []string{"cutover", "full-history"}}
-	if len(doc.Sources) != 1 || !reflect.DeepEqual(doc.Sources[0], want) {
-		t.Errorf("sources = %+v, want exactly %+v", doc.Sources, want)
+	online := source{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: []string{"csv", "xlsx", "xls"}, Modes: []string{"cutover", "full-history"}}
+	desktop := source{ID: "quickbooks-desktop", Name: "QuickBooks Desktop", Formats: []string{"iif", "csv", "xlsx", "xls"}, Modes: []string{"cutover", "full-history"}}
+	if len(doc.Sources) != 2 || !reflect.DeepEqual(doc.Sources[0], online) || !reflect.DeepEqual(doc.Sources[1], desktop) {
+		t.Errorf("sources = %+v, want exactly %+v and %+v", doc.Sources, online, desktop)
 	}
 	if errOut != "" {
 		t.Errorf("stderr = %q, want nothing: the version imports a source", errOut)

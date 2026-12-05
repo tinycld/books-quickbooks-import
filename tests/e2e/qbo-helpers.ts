@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import {
     chooseParamOption,
     downloadReport,
@@ -19,10 +19,31 @@ export function casePath(name: string): string {
     return fileURLToPath(new URL(`../fixtures/qbo-cases/${name}`, import.meta.url))
 }
 
-// A name is looked up in the real exports first, then in the case files.
-function filePath(name: string): string {
-    const real = fixturePath(name)
-    return fs.existsSync(real) ? real : casePath(name)
+// The fixture folders a name is looked up in, in this order: the QuickBooks Online exports
+// and their case files, then the QuickBooks Desktop ones.
+const FIXTURE_FOLDERS = ['qbo', 'qbo-cases', 'qbd', 'qbd-cases']
+
+function fixtureIn(folder: string, name: string): string {
+    return fileURLToPath(new URL(`../fixtures/${folder}/${name}`, import.meta.url))
+}
+
+// A name that is in no folder gives the path of the last one, so the chooser names it.
+export function filePath(name: string): string {
+    const paths = FIXTURE_FOLDERS.map(folder => fixtureIn(folder, name))
+    return paths.find(path => fs.existsSync(path)) ?? paths[paths.length - 1]
+}
+
+export type SourceName = 'QuickBooks Online' | 'QuickBooks Desktop'
+
+// One option of the Source choice, by its name.
+export function sourceRadio(page: Page, name: SourceName): Locator {
+    return page.getByTestId('qbo-source-choice').getByRole('radio', { name, exact: true })
+}
+
+export async function chooseSource(page: Page, name: SourceName): Promise<void> {
+    const radio = sourceRadio(page, name)
+    await radio.click()
+    await expect(radio).toHaveAttribute('aria-checked', 'true')
 }
 
 const MIME_TYPES: Record<string, string> = {
@@ -40,6 +61,11 @@ function mimeTypeOf(name: string): string {
 // Signs in, opens Books, and opens the import from the Books sidebar link.
 export async function openImport(page: Page): Promise<void> {
     await login(page)
+    await openImportScreen(page)
+}
+
+// Opens Books and the import from the Books sidebar link, when the user is signed in.
+export async function openImportScreen(page: Page): Promise<void> {
     await navigateToPackage(page, 'books')
     const link = page.getByTestId('qbo-import-link').filter({ visible: true })
     await link.waitFor({ state: 'visible' })
@@ -73,6 +99,13 @@ export async function dropFiles(page: Page, names: string[]): Promise<void> {
     }, files)
     await page.getByTestId('qbo-import-drop').dispatchEvent('drop', { dataTransfer })
     await dataTransfer.dispose()
+}
+
+// Types the History start, which shows under the "Include history" switch while it is on.
+export async function fillHistoryStart(page: Page, day: string): Promise<void> {
+    const field = page.getByTestId('qbo-history-start')
+    await field.fill(day)
+    await expect(field).toHaveValue(day)
 }
 
 // The import screen's address (orgHref('books-quickbooks-import')).
@@ -169,6 +202,30 @@ export async function openBooksReport(page: Page, title: string): Promise<void> 
     await expect(
         page.getByTestId('report-table').or(page.getByTestId('report-empty'))
     ).toBeVisible()
+}
+
+// Voids the posted opening balance entry through the Books screens, at desktop width:
+// Chart of Accounts, its Opening balances link, "View journal entry", then the steps of
+// the desktop branch of Books' voidPostedEntry (books/tests/e2e/books-report-helpers.ts),
+// written here from the Books test ids because this package's specs never import a Books
+// test file.
+export async function voidOpeningBalanceEntry(page: Page): Promise<void> {
+    await navigateToPackage(page, 'books')
+    await page.getByTestId('books-nav-accounts').filter({ visible: true }).click()
+    await page.getByTestId('account-opening-balances-link').filter({ visible: true }).click()
+    await expect(page.getByTestId('opening-balances-screen')).toBeVisible()
+    await page.getByTestId('opening-view-entry').click()
+    await expect(page.getByTestId('entry-badge')).toHaveText('Posted')
+    await page
+        .getByTestId('entry-actions')
+        .getByRole('button', { name: 'Void', exact: true })
+        .click()
+    const dialog = page.getByTestId('void-dialog')
+    await expect(dialog).toBeVisible()
+    await page.getByTestId('void-confirm').click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByTestId('entry-badge')).toHaveText('Void')
+    await expect(page.getByTestId('entry-link-reversed-by')).toBeVisible()
 }
 
 // The cents of a money cell ("1,000.00", "-250.00", "(250.00)"); a blank cell is 0.

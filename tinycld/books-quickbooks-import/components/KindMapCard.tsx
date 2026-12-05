@@ -43,7 +43,7 @@ function MapSummary({ missing }: { missing: number }) {
 
 // The day order of the file's dates, for a kind with a date column.
 function DateFormatRow({ file, control, isStacked }: Omit<CardProps, 'isOpen' | 'onToggle'>) {
-    const { field } = useController({ control, name: `${file.kind}.dateFormat` })
+    const { field } = useController({ control, name: `${file.key}.dateFormat` })
     const value = typeof field.value === 'string' ? field.value : ''
     const items = DATE_FORMATS.map(format => ({
         id: format,
@@ -69,7 +69,7 @@ function DateFormatRow({ file, control, isStacked }: Omit<CardProps, 'isOpen' | 
                         purpose="Date format"
                         items={items}
                         size="touch"
-                        testID={`qbo-map-${file.kind}-date-format`}
+                        testID={`qbo-map-${file.key}-date-format`}
                     />
                 </View>
                 <View style={{ width: 24 }} />
@@ -89,7 +89,7 @@ function MapBody({ file, control, isOpen, isStacked }: Omit<CardProps, 'onToggle
     const rows = file.inspect.fields.map(field => (
         <MappingRow
             key={field.id}
-            kind={file.kind}
+            fileKey={file.key}
             field={field}
             headings={file.inspect.headings}
             control={control}
@@ -104,10 +104,10 @@ function MapBody({ file, control, isOpen, isStacked }: Omit<CardProps, 'onToggle
     )
 }
 
-// One kind's mapping: folded to a summary line, or open to a row for each field.
+// One file's mapping: folded to a summary line, or open to a row for each field.
 export function KindMapCard({ file, control, isOpen, onToggle, isStacked }: CardProps) {
     const muted = useThemeColor('muted-foreground')
-    const mapping = useWatch({ control, name: `${file.kind}.mapping` })
+    const mapping = useWatch({ control, name: `${file.key}.mapping` })
     const missing = missingRequired(file, mapping ?? {})
     const Chevron = isOpen ? ChevronDown : ChevronRight
     const name = kindName(file.kind)
@@ -115,10 +115,7 @@ export function KindMapCard({ file, control, isOpen, onToggle, isStacked }: Card
         ? 'min-w-0 flex-1 gap-1'
         : 'min-w-0 flex-1 flex-row items-center gap-3'
     return (
-        <View
-            testID={`qbo-map-${file.kind}`}
-            className="rounded-xl border border-border bg-surface"
-        >
+        <View testID={`qbo-map-${file.key}`} className="rounded-xl border border-border bg-surface">
             <Pressable
                 accessibilityRole="button"
                 aria-expanded={isOpen}

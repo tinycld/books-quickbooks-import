@@ -2,6 +2,7 @@ package qbo
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
@@ -18,10 +19,11 @@ var testHistoryFiles = []struct {
 	{"testdrive-journal.xlsx", api.KindHistory, 0, ""},
 	{"testdrive-inventory-valuation-detail.csv", api.KindInventoryHistory, 0, ""},
 	{"testdrive-inventory-valuation-detail.xlsx", api.KindInventoryHistory, 0, ""},
-	{"testdrive-open-invoices.csv", api.KindOpenInvoices, 20, "2026-11-29"},
-	{"testdrive-open-invoices.xlsx", api.KindOpenInvoices, 20, "2026-11-29"},
-	{"testdrive-unpaid-bills.csv", api.KindUnpaidBills, 5, ""},
-	{"testdrive-unpaid-bills.xlsx", api.KindUnpaidBills, 5, ""},
+	{"testdrive-ar-aging-detail.csv", api.KindOpenInvoices, 20, "2026-12-02"},
+	{"testdrive-ar-aging-detail.xlsx", api.KindOpenInvoices, 20, "2026-12-02"},
+	// The A/P Aging Detail names its day too.
+	{"testdrive-ap-aging-detail.csv", api.KindUnpaidBills, 5, "2026-12-02"},
+	{"testdrive-ap-aging-detail.xlsx", api.KindUnpaidBills, 5, "2026-12-02"},
 }
 
 func TestInspect_HistoryKinds(t *testing.T) {
@@ -55,17 +57,6 @@ func TestInspect_TheTransactionListIsNoKind(t *testing.T) {
 	}
 }
 
-// An Open Invoices export with the optional Past due column stays open
-// invoices: Past due alone does not make it the Unpaid Bills report.
-func TestInspect_OpenInvoicesWithAPastDueColumn(t *testing.T) {
-	csv := "Open Invoices\n" +
-		",Date,Transaction type,Num,Term,Due date,Past due,Open balance\n" +
-		"Amy's Bird Sanctuary,,,,,,,\n" +
-		",11/01/2026,Invoice,1001,Net 30,12/01/2026,0,100.00\n"
-	got := Inspect("report.csv", []byte(csv), "")
-	requireKind(t, "report.csv", got, api.KindOpenInvoices)
-}
-
 func TestInspect_HistoryGolden(t *testing.T) {
 	for _, f := range testHistoryFiles {
 		t.Run(f.name, func(t *testing.T) {
@@ -88,36 +79,23 @@ func TestKinds_HistoryKindsComeAfterTheCutoverKinds(t *testing.T) {
 	}
 }
 
-func groupOfRow(t *testing.T, table Table, number int) []string {
-	t.Helper()
-	for _, row := range table.Rows {
-		if row.Number == number {
-			return row.Group
-		}
-	}
-	t.Fatalf("the table has no row %d", number)
-	return nil
-}
-
-// Row.Group of the real files: a customer, a sub-customer under its parent, a
-// vendor, the transaction id of a Journal block.
+// Row.Group of the real files: the transaction id of a Journal block, the item
+// of a valuation detail block. An aging file has no group path (the party is
+// its own column, the bucket is read by nobody).
 func TestReadTable_GroupPaths(t *testing.T) {
-	invoices := readRealTable(t, "testdrive-open-invoices.csv", api.KindOpenInvoices)
-	for number, want := range map[int][]string{
-		7:  {"Ada's Orchid Gardens"},
-		14: {"Hartley Outdoor Supply", "0412 Harbor Ridge Ln"},
-		18: {"Hartley Outdoor Supply", "81 Lark Lane"},
-		22: {"Priya Ramanathan"},
-		48: {"Nadia Colburn", "Colburn Studio"},
-		62: {"Lindgren Consulting"},
+	for _, c := range []struct{ name, kind string }{
+		{"testdrive-ar-aging-detail.csv", api.KindOpenInvoices},
+		{"testdrive-ap-aging-detail.csv", api.KindUnpaidBills},
 	} {
-		if got := groupOfRow(t, invoices, number); !reflect.DeepEqual(got, want) {
-			t.Errorf("open invoices row %d: Group = %q, want %q", number, got, want)
+		table := readRealTable(t, c.name, c.kind)
+		for _, row := range table.Rows {
+			if row.Group != nil {
+				t.Fatalf("%s row %d: Group = %q, want nil", c.name, row.Number, row.Group)
+			}
 		}
-	}
-	bills := readRealTable(t, "testdrive-unpaid-bills.csv", api.KindUnpaidBills)
-	if got := groupOfRow(t, bills, 16); !reflect.DeepEqual(got, []string{"NV&P"}) {
-		t.Errorf("unpaid bills row 16: Group = %q", got)
+		if table.EmptyGroups != nil {
+			t.Errorf("%s: EmptyGroups = %+v, want nil", c.name, table.EmptyGroups)
+		}
 	}
 	journal := readRealTable(t, "testdrive-journal.csv", api.KindHistory)
 	for _, row := range journal.Rows {
@@ -139,12 +117,40 @@ func TestReadTable_GroupPaths(t *testing.T) {
 	}
 }
 
+// testGroupedValuationDetail is an Online Inventory Valuation Detail whose rows
+// are lines: a line of one cell is a group or a total row; "row <n>" is a data
+// row with the Num n.
+func testGroupedValuationDetail(t *testing.T, lines ...string) []byte {
+	t.Helper()
+	rows := [][]string{
+		{"Case Company"}, {"Inventory Valuation Detail"}, {"All Dates"}, {""},
+		{"", "Product/Service", "Transaction date", "Transaction type", "Num", "Name", "Qty", "Rate", "Inventory cost", "Qty on hand", "Asset value"},
+	}
+	for _, line := range lines {
+		if number, ok := strings.CutPrefix(line, "row "); ok {
+			rows = append(rows, []string{"", "Pump", "10/01/2026", "Inventory Adjust", number, "", "1.00", "10.00", "10.00", "1.00", "10.00"})
+			continue
+		}
+		rows = append(rows, []string{line, "", "", "", "", "", "", "", "", "", ""})
+	}
+	return testCSV(t, append(rows, []string{"TOTAL", "", "", "", "", "", "", "", "", "", ""})...)
+}
+
 // The layouts no real file shows: a parent with rows of its own, then its
 // sub-groups ("Total for X", sub-groups, "Total for X with sub-items"), a
 // sub-group with the name of its parent, and a group whose own name ends in
 // " with sub-<word>".
 func TestGroupPaths_AParentWithItsOwnRows(t *testing.T) {
-	table, err := ReadTable(fileBytes(t, testCasesDir, "case-open-invoices-groups.csv"), kindOf(t, api.KindOpenInvoices))
+	data := testGroupedValuationDetail(t,
+		"Parent Co", "row 2001", "Total for Parent Co",
+		"Branch", "row 2002", "Total for Branch",
+		"Parent Co", "row 2003", "Total for Parent Co",
+		"Total for Parent Co with sub-customers",
+		"Solo", "row 2004", "Total for Solo",
+		"Roofers with sub-contractors", "row 2005", "Total for Roofers with sub-contractors",
+		"Last", "row 2006", "Total for Last",
+	)
+	table, err := ReadTable(data, kindOf(t, api.KindInventoryHistory))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +174,13 @@ func TestGroupPaths_AParentWithItsOwnRows(t *testing.T) {
 // A group "Roofers" closes at its plain total, although a later group has the
 // name "Roofers with sub-contractors": that later total is a plain total too.
 func TestGroupPaths_ASubsNameOfALaterGroup(t *testing.T) {
-	table, err := ReadTable(fileBytes(t, testCasesDir, "case-open-invoices-groups-sub-name.csv"), kindOf(t, api.KindOpenInvoices))
+	data := testGroupedValuationDetail(t,
+		"Roofers", "row 3001", "Total for Roofers",
+		"row 3002",
+		"Roofers with sub-contractors", "row 3003", "Total for Roofers with sub-contractors",
+		"row 3004",
+	)
+	table, err := ReadTable(data, kindOf(t, api.KindInventoryHistory))
 	if err != nil {
 		t.Fatal(err)
 	}

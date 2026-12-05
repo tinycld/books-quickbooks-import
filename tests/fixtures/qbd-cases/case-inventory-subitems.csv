@@ -1,0 +1,12 @@
+,"On Hand","U/M","Avg Cost","Asset Value","% of Tot Asset","Sales Price","Retail Value","% of Tot Retail"
+"Inventory",,,,,,,,
+"Pads",,,,,,,,
+"Pad - Large (Prefilter pad, large)",10,"ea",1.50,15.00,30.0%,2.00,20.00,30%
+"Pad - Small (Prefilter pad, small)",20,"ea",0.50,10.00,20.0%,1.00,20.00,30%
+"Total Pads",30,"ea",,25.00,50.0%,,40.00,60%
+"Spare Filter (Spare filter cartridge)",5,"ea",5.00,25.00,50.0%,8.00,40.00,40%
+"Total Inventory",35,"ea",,50.00,100.0%,,80.00,100%
+"Assembly",,,,,,,,
+"Dust Mask Kit (Dust mask kit, complete)",2,"ea",10.00,20.00,0.0%,0.00,0.00,0%
+"Total Assembly",2,,,20.00,0.0%,,0.00,0%
+"TOTAL",37,"-MIXED-",,70.00,100.0%,,80.00,100%

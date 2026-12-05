@@ -1723,7 +1723,7 @@
           "op": "create",
           "collection": "books_products",
           "id": "id0000000000098",
-          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":1000,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000098\",\"income_account\":\"id0000000000036\",\"name\":\"Pump\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":25,\"opening_value\":25000,\"price\":1500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"P238-04\"}",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":1000,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000098\",\"income_account\":\"id0000000000036\",\"name\":\"Pump\",\"opening_date\":\"2026-12-02\",\"opening_quantity\":25,\"opening_value\":25000,\"price\":1500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"P238-04\"}",
           "row": 10,
           "name": "Pump",
           "kind": "products"
@@ -1741,7 +1741,7 @@
           "op": "create",
           "collection": "books_products",
           "id": "id0000000000100",
-          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":12500,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000100\",\"income_account\":\"id0000000000036\",\"name\":\"Sand Filter\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":2,\"opening_value\":25000,\"price\":27500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"F512-31\"}",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":12500,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000100\",\"income_account\":\"id0000000000036\",\"name\":\"Sand Filter\",\"opening_date\":\"2026-12-02\",\"opening_quantity\":2,\"opening_value\":25000,\"price\":27500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"F512-31\"}",
           "row": 12,
           "name": "Sand Filter",
           "kind": "products"
@@ -1786,7 +1786,7 @@
           "op": "create",
           "collection": "books_products",
           "id": "id0000000000105",
-          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":75,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000105\",\"income_account\":\"id0000000000036\",\"name\":\"Return Jets\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":25,\"opening_value\":1875,\"price\":200,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"J720-15\"}",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":75,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000105\",\"income_account\":\"id0000000000036\",\"name\":\"Return Jets\",\"opening_date\":\"2026-12-02\",\"opening_quantity\":25,\"opening_value\":1875,\"price\":200,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"J720-15\"}",
           "row": 17,
           "name": "Return Jets",
           "kind": "products"
@@ -1795,7 +1795,7 @@
           "op": "create",
           "collection": "books_products",
           "id": "id0000000000106",
-          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":250,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000106\",\"income_account\":\"id0000000000036\",\"name\":\"PVC Pipes\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":31,\"opening_value\":7750,\"price\":400,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"V720-28\"}",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":250,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000106\",\"income_account\":\"id0000000000036\",\"name\":\"PVC Pipes\",\"opening_date\":\"2026-12-02\",\"opening_quantity\":31,\"opening_value\":7750,\"price\":400,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"V720-28\"}",
           "row": 18,
           "name": "PVC Pipes",
           "kind": "products"

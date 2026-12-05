@@ -146,20 +146,20 @@ func planCustomers(r *run) {
 	snapTop, snapPath := map[string]string{}, map[string]string{}
 	for _, c := range snapshot {
 		if c.Parent == "" {
-			snapTop[Fold(c.DisplayName)] = c.ID
+			snapTop[r.foldName(c.DisplayName)] = c.ID
 		} else {
-			snapPath[Fold(displayOf[c.Parent]+":"+c.DisplayName)] = c.ID
+			snapPath[r.foldName(displayOf[c.Parent]+":"+c.DisplayName)] = c.ID
 		}
 	}
 	byKey := firstRows{}
 	topRows := map[string]*partyRow{}
 	var rows []*partyRow
 	for _, row := range s.table.Rows {
-		p := readCustomer(s, row, byKey, snapTop, snapPath)
+		p := readCustomer(r, s, row, byKey, snapTop, snapPath)
 		rows = append(rows, p)
 		if p.parentName == "" && p.display != "" {
-			if _, taken := topRows[Fold(p.display)]; !taken {
-				topRows[Fold(p.display)] = p
+			if _, taken := topRows[r.foldName(p.display)]; !taken {
+				topRows[r.foldName(p.display)] = p
 			}
 		}
 	}
@@ -173,14 +173,14 @@ func planCustomers(r *run) {
 		if p.status != "" {
 			continue
 		}
-		parent, ok := topRows[Fold(p.parentName)]
+		parent, ok := topRows[r.foldName(p.parentName)]
 		switch {
 		case ok && parent.status == api.StatusReady:
 			p.parent = parent
 		case ok && parent.status == api.StatusSkipped:
 			p.parentID = parent.id
-		case !ok && snapTop[Fold(p.parentName)] != "":
-			p.parentID = snapTop[Fold(p.parentName)]
+		case !ok && snapTop[r.foldName(p.parentName)] != "":
+			p.parentID = snapTop[r.foldName(p.parentName)]
 		default:
 			p.status, p.reason = api.StatusError, fmt.Sprintf(msgNoCustomerF, p.parentName)
 			continue
@@ -195,18 +195,44 @@ func planCustomers(r *run) {
 	}
 	r.addGroups("customers", partyGroupSize, writes)
 	for _, p := range rows {
+		if p.status == api.StatusReady {
+			r.addHidden(s, "customers", p.row.Number, p.id, p.parentRecord())
+		}
+	}
+	for _, p := range rows {
+		// Books refuses an active customer below an inactive parent.
+		if p.status == api.StatusReady && !r.isHidden(p.id) {
+			r.use(p.parentRecord())
+		}
+	}
+	for _, p := range rows {
 		// A row that is Ready or matched a Books customer is a customer a
 		// history line or an open invoice can name.
 		if p.id != "" {
-			r.customers[Fold(p.fullName)] = p.id
+			r.customers[r.foldName(p.fullName)] = p.id
+		}
+		if p.status == api.StatusReady {
+			r.partyNames[p.id] = customerRecordName(r, p)
 		}
 		r.addRow("customers", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
 	}
 }
 
+// customerRecordName is the name of the customer record a Ready row creates:
+// its display name, below its parent record's name for a sub-customer.
+func customerRecordName(r *run, p *partyRow) string {
+	switch {
+	case p.parent != nil:
+		return p.parent.display + ":" + p.display
+	case p.parentID != "":
+		return r.partyNames[p.parentID] + ":" + p.display
+	}
+	return p.display
+}
+
 // readCustomer applies the rules of one customer row that need no other row.
 // A top-level row whose parent row is still open is left with no status.
-func readCustomer(s sheet, row Row, byKey firstRows, snapTop, snapPath map[string]string) *partyRow {
+func readCustomer(r *run, s sheet, row Row, byKey firstRows, snapTop, snapPath map[string]string) *partyRow {
 	p := &partyRow{row: row, fullName: strings.TrimSpace(s.cell(row, "name"))}
 	parts, problem := nameParts(p.fullName)
 	if problem != "" {
@@ -215,11 +241,11 @@ func readCustomer(s sheet, row Row, byKey firstRows, snapTop, snapPath map[strin
 	}
 	p.fullName = strings.Join(parts, ":")
 	p.display = parts[0]
-	key := Fold(p.display)
+	key := r.foldName(p.display)
 	if len(parts) > 1 {
 		p.parentName = parts[0]
 		p.display = strings.Join(parts[1:], ":")
-		key = Fold(p.parentName + ":" + p.display)
+		key = r.foldName(p.parentName + ":" + p.display)
 		if len(parts) > 2 {
 			p.details = append(p.details, detailFlattened)
 		}
@@ -260,10 +286,12 @@ func planVendors(r *run) {
 		rows = append(rows, p)
 		if p.status == api.StatusReady {
 			emitParty(r, p, "vendors", "books_vendors", &writes)
-			r.vendors[Fold(p.display)] = p.id
+			r.vendors[r.foldName(p.display)] = p.id
+			r.partyNames[p.id] = p.display
+			r.addHidden(s, "vendors", p.row.Number, p.id, "")
 		}
 		if p.status == api.StatusSkipped {
-			r.vendors[Fold(p.display)] = p.id
+			r.vendors[r.foldName(p.display)] = p.id
 		}
 		r.addRow("vendors", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
 	}
@@ -281,7 +309,7 @@ func readVendor(r *run, s sheet, row Row, byKey firstRows) *partyRow {
 		p.status, p.reason = api.StatusError, msgNameTooLong
 		return p
 	}
-	if first, twice := byKey.earlier(Fold(p.display), row.Number); twice {
+	if first, twice := byKey.earlier(r.foldName(p.display), row.Number); twice {
 		p.status, p.reason = api.StatusError, fmt.Sprintf(msgSameNameF, first)
 		return p
 	}
@@ -332,19 +360,26 @@ func taxIDOf(text string) (taxType, digits, detail string) {
 	return "", "", detailTaxType
 }
 
+// parentRecord is the id of the parent of a sub-customer, of the plan or of
+// Books, or "".
+func (p *partyRow) parentRecord() string {
+	if p.parent != nil {
+		return p.parent.id
+	}
+	return p.parentID
+}
+
 // emitParty adds the write of a Ready row after the write of its parent.
 func emitParty(r *run, p *partyRow, kind, collection string, writes *[]pendingWrite) {
 	if p.emitted {
 		return
 	}
 	p.emitted = true
-	parentID := p.parentID
 	if p.parent != nil {
 		emitParty(r, p.parent, kind, collection, writes)
-		parentID = p.parent.id
 	}
 	p.id = r.id()
-	fields := map[string]any{"id": p.id, "parent": parentID}
+	fields := map[string]any{"id": p.id, "parent": p.parentRecord()}
 	for key, value := range p.fields {
 		fields[key] = value
 	}

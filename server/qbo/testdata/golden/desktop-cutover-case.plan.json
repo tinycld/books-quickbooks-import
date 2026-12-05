@@ -1,0 +1,680 @@
+{
+  "kinds": [
+    {
+      "kind": "accounts",
+      "ready": 9,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 4,
+          "name": "Operating Cash",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 5,
+          "name": "Bank Accounts",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 6,
+          "name": "Bank Accounts:Reserve",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 7,
+          "name": "Old Bank",
+          "detail": "Inactive in QuickBooks.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 8,
+          "name": "Inventory Asset",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 9,
+          "name": "Accounts Payable",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 10,
+          "name": "Opening Balance Equity",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 11,
+          "name": "Sales",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 12,
+          "name": "Cost of Goods Sold",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "vendors",
+      "ready": 2,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 14,
+          "name": "Bob's 4' Co",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 15,
+          "name": "Hidden Supply",
+          "detail": "Inactive in QuickBooks: imported active, because this import uses it. Make it inactive in Books after the import.",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "products",
+      "ready": 4,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 17,
+          "name": "Poly",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 18,
+          "name": "Gloves",
+          "detail": "No opening stock: the quantity is below zero.",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 19,
+          "name": "Pads:Large",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 20,
+          "name": "Mats:Large",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "inventory",
+      "ready": 4,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 3,
+          "name": "Poly (6 MIL CLR)",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 4,
+          "name": "Gloves (Work gloves)",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 6,
+          "name": "Large",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 9,
+          "name": "Large",
+          "detail": "",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "balances",
+      "ready": 8,
+      "skipped": 0,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 3,
+          "name": "1010 · Checking",
+          "detail": "1,000.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 4,
+          "name": "1000 · Bank Accounts:1020 · Savings",
+          "detail": "500.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 5,
+          "name": "1090 · Old Bank",
+          "detail": "0.00",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 6,
+          "name": "1200 · Inventory Asset",
+          "detail": "151.00 debit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 7,
+          "name": "2000 · Accounts Payable",
+          "detail": "200.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 8,
+          "name": "3000 · Opening Balance Equity",
+          "detail": "1,271.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 9,
+          "name": "4000 · Sales",
+          "detail": "300.00 credit",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 10,
+          "name": "5000 · Cost of Goods Sold",
+          "detail": "120.00 debit",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "kind": "purchase-orders",
+      "ready": 3,
+      "skipped": 1,
+      "errors": 0,
+      "rows": [
+        {
+          "row": 4,
+          "name": "12/22/25",
+          "detail": "Bob's 4\" Co, Poly (6 MIL CLR), 3 at 33.33",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 8,
+          "name": "12/22/25",
+          "detail": "Bob's 4\" Co, Large, 2 at 2.50",
+          "status": "ready",
+          "reason": ""
+        },
+        {
+          "row": 13,
+          "name": "7",
+          "detail": "",
+          "status": "skipped",
+          "reason": "fully received"
+        },
+        {
+          "row": 14,
+          "name": "8",
+          "detail": "Hidden Supply, Large, 5 at 4.00",
+          "status": "ready",
+          "reason": ""
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Importing inventory locks the costing method (FIFO).",
+    "The Inventory Valuation Summary of QuickBooks Desktop names no day: the import takes it as of 2026-11-30.",
+    "Open balances of customers and vendors are not imported: Accounts receivable and Accounts payable come in as one total each."
+  ],
+  "has_income_expenses": true,
+  "ready_total": 30,
+  "run_totals": [
+    {
+      "kind": "accounts",
+      "rows": 9
+    },
+    {
+      "kind": "vendors",
+      "rows": 2
+    },
+    {
+      "kind": "products",
+      "rows": 4
+    },
+    {
+      "kind": "inventory",
+      "rows": 4
+    },
+    {
+      "kind": "balances",
+      "rows": 6
+    },
+    {
+      "kind": "income-expenses",
+      "rows": 2
+    },
+    {
+      "kind": "purchase-orders",
+      "rows": 3
+    }
+  ],
+  "writes": [
+    {
+      "kind": "accounts",
+      "done": [
+        {
+          "kind": "accounts",
+          "rows": 9
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000001",
+          "body": "{\"detail_type\":\"checking\",\"id\":\"id0000000000001\",\"name\":\"Operating Cash\",\"number\":\"1010\",\"type\":\"bank\"}",
+          "row": 4,
+          "name": "Operating Cash",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000002",
+          "body": "{\"detail_type\":\"checking\",\"id\":\"id0000000000002\",\"name\":\"Bank Accounts\",\"number\":\"1000\",\"type\":\"bank\"}",
+          "row": 5,
+          "name": "Bank Accounts",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000003",
+          "body": "{\"detail_type\":\"checking\",\"id\":\"id0000000000003\",\"name\":\"Reserve\",\"number\":\"1020\",\"parent\":\"id0000000000002\",\"type\":\"bank\"}",
+          "row": 6,
+          "name": "Bank Accounts:Reserve",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000004",
+          "body": "{\"detail_type\":\"checking\",\"id\":\"id0000000000004\",\"inactive\":true,\"name\":\"Old Bank\",\"number\":\"1090\",\"type\":\"bank\"}",
+          "row": 7,
+          "name": "Old Bank",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000005",
+          "body": "{\"detail_type\":\"inventory\",\"id\":\"id0000000000005\",\"name\":\"Inventory Asset\",\"number\":\"1200\",\"type\":\"other_current_asset\"}",
+          "row": 8,
+          "name": "Inventory Asset",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000006",
+          "body": "{\"detail_type\":\"accounts_payable\",\"id\":\"id0000000000006\",\"name\":\"Accounts Payable\",\"number\":\"2000\",\"type\":\"accounts_payable\"}",
+          "row": 9,
+          "name": "Accounts Payable",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000007",
+          "body": "{\"detail_type\":\"opening_balance_equity\",\"id\":\"id0000000000007\",\"name\":\"Opening Balance Equity\",\"number\":\"3000\",\"type\":\"equity\"}",
+          "row": 10,
+          "name": "Opening Balance Equity",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000008",
+          "body": "{\"detail_type\":\"other_primary_income\",\"id\":\"id0000000000008\",\"name\":\"Sales\",\"number\":\"4000\",\"type\":\"income\"}",
+          "row": 11,
+          "name": "Sales",
+          "kind": "accounts"
+        },
+        {
+          "op": "create",
+          "collection": "books_accounts",
+          "id": "id0000000000009",
+          "body": "{\"detail_type\":\"other_costs\",\"id\":\"id0000000000009\",\"name\":\"Cost of Goods Sold\",\"number\":\"5000\",\"type\":\"cost_of_goods_sold\"}",
+          "row": 12,
+          "name": "Cost of Goods Sold",
+          "kind": "accounts"
+        }
+      ]
+    },
+    {
+      "kind": "vendors",
+      "done": [
+        {
+          "kind": "vendors",
+          "rows": 2
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000010",
+          "body": "{\"display_name\":\"Bob's 4' Co\",\"id\":\"id0000000000010\"}",
+          "row": 14,
+          "name": "Bob's 4' Co",
+          "kind": "vendors"
+        },
+        {
+          "op": "create",
+          "collection": "books_vendors",
+          "id": "id0000000000011",
+          "body": "{\"display_name\":\"Hidden Supply\",\"id\":\"id0000000000011\"}",
+          "row": 15,
+          "name": "Hidden Supply",
+          "kind": "vendors"
+        }
+      ]
+    },
+    {
+      "kind": "products",
+      "done": [
+        {
+          "kind": "products",
+          "rows": 4
+        },
+        {
+          "kind": "inventory",
+          "rows": 4
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000012",
+          "body": "{\"asset_account\":\"id0000000000005\",\"cost\":2000,\"expense_account\":\"id0000000000009\",\"id\":\"id0000000000012\",\"income_account\":\"id0000000000008\",\"name\":\"Poly\",\"opening_date\":\"2026-11-30\",\"opening_quantity\":10,\"opening_value\":12500,\"price\":3000,\"purchases\":true,\"type\":\"inventory\"}",
+          "row": 17,
+          "name": "Poly",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000013",
+          "body": "{\"asset_account\":\"id0000000000005\",\"cost\":500,\"expense_account\":\"id0000000000009\",\"id\":\"id0000000000013\",\"income_account\":\"id0000000000008\",\"name\":\"Gloves\",\"price\":800,\"purchases\":true,\"type\":\"inventory\"}",
+          "row": 18,
+          "name": "Gloves",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000014",
+          "body": "{\"asset_account\":\"id0000000000005\",\"cost\":200,\"expense_account\":\"id0000000000009\",\"id\":\"id0000000000014\",\"income_account\":\"id0000000000008\",\"name\":\"Pads:Large\",\"opening_date\":\"2026-11-30\",\"opening_quantity\":3,\"opening_value\":600,\"price\":400,\"purchases\":true,\"type\":\"inventory\"}",
+          "row": 19,
+          "name": "Pads:Large",
+          "kind": "products"
+        },
+        {
+          "op": "create",
+          "collection": "books_products",
+          "id": "id0000000000015",
+          "body": "{\"asset_account\":\"id0000000000005\",\"cost\":400,\"expense_account\":\"id0000000000009\",\"id\":\"id0000000000015\",\"income_account\":\"id0000000000008\",\"name\":\"Mats:Large\",\"opening_date\":\"2026-11-30\",\"opening_quantity\":5,\"opening_value\":2000,\"price\":600,\"purchases\":true,\"type\":\"inventory\"}",
+          "row": 20,
+          "name": "Mats:Large",
+          "kind": "products"
+        }
+      ]
+    },
+    {
+      "kind": "balances",
+      "done": [],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_journal_entries",
+          "id": "id0000000000016",
+          "body": "{\"date\":\"2026-11-30\",\"doc_type\":\"journal\",\"id\":\"id0000000000016\",\"memo\":\"QuickBooks import: opening balances\",\"origin\":\"opening_balance\",\"status\":\"draft\"}",
+          "row": 3,
+          "name": "QuickBooks import: opening balances",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000017",
+          "body": "{\"account\":\"id0000000000001\",\"credit\":0,\"debit\":100000,\"entry\":\"id0000000000016\",\"id\":\"id0000000000017\",\"position\":1}",
+          "row": 3,
+          "name": "1010 · Checking",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000018",
+          "body": "{\"account\":\"id0000000000003\",\"credit\":0,\"debit\":50000,\"entry\":\"id0000000000016\",\"id\":\"id0000000000018\",\"position\":2}",
+          "row": 4,
+          "name": "1000 · Bank Accounts:1020 · Savings",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000019",
+          "body": "{\"account\":\"id0000000000006\",\"credit\":20000,\"debit\":0,\"entry\":\"id0000000000016\",\"id\":\"id0000000000019\",\"position\":3}",
+          "row": 7,
+          "name": "2000 · Accounts Payable",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000020",
+          "body": "{\"account\":\"id0000000000007\",\"credit\":130000,\"debit\":0,\"entry\":\"id0000000000016\",\"id\":\"id0000000000020\",\"position\":4}",
+          "row": 8,
+          "name": "Opening Balance Equity",
+          "kind": "balances"
+        }
+      ]
+    },
+    {
+      "kind": "balances",
+      "done": [
+        {
+          "kind": "balances",
+          "rows": 6
+        }
+      ],
+      "writes": [
+        {
+          "op": "update",
+          "collection": "books_journal_entries",
+          "id": "id0000000000016",
+          "body": "{\"revision\":2,\"status\":\"posted\"}",
+          "row": 3,
+          "name": "QuickBooks import: opening balances",
+          "kind": "balances"
+        }
+      ]
+    },
+    {
+      "kind": "income-expenses",
+      "done": [],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_journal_entries",
+          "id": "id0000000000021",
+          "body": "{\"date\":\"2026-11-30\",\"doc_type\":\"journal\",\"id\":\"id0000000000021\",\"memo\":\"QuickBooks import: income and expenses through 2026-11-30\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "row": 9,
+          "name": "QuickBooks import: income and expenses through 2026-11-30",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000022",
+          "body": "{\"account\":\"id0000000000008\",\"credit\":30000,\"debit\":0,\"entry\":\"id0000000000021\",\"id\":\"id0000000000022\",\"position\":1}",
+          "row": 9,
+          "name": "4000 · Sales",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000023",
+          "body": "{\"account\":\"id0000000000009\",\"credit\":0,\"debit\":12000,\"entry\":\"id0000000000021\",\"id\":\"id0000000000023\",\"position\":2}",
+          "row": 10,
+          "name": "5000 · Cost of Goods Sold",
+          "kind": "balances"
+        },
+        {
+          "op": "create",
+          "collection": "books_journal_lines",
+          "id": "id0000000000024",
+          "body": "{\"account\":\"id0000000000007\",\"credit\":0,\"debit\":18000,\"entry\":\"id0000000000021\",\"id\":\"id0000000000024\",\"position\":3}",
+          "row": 10,
+          "name": "Opening Balance Equity",
+          "kind": "balances"
+        }
+      ]
+    },
+    {
+      "kind": "income-expenses",
+      "done": [
+        {
+          "kind": "income-expenses",
+          "rows": 2
+        }
+      ],
+      "writes": [
+        {
+          "op": "update",
+          "collection": "books_journal_entries",
+          "id": "id0000000000021",
+          "body": "{\"revision\":2,\"status\":\"posted\"}",
+          "row": 9,
+          "name": "QuickBooks import: income and expenses through 2026-11-30",
+          "kind": "balances"
+        }
+      ]
+    },
+    {
+      "kind": "purchase-orders",
+      "done": [
+        {
+          "kind": "purchase-orders",
+          "rows": 2
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_purchase_orders",
+          "id": "id0000000000025",
+          "body": "{\"date\":\"2026-11-20\",\"id\":\"id0000000000025\",\"memo\":\"QuickBooks PO 12/22/25\",\"status\":\"open\",\"vendor\":\"id0000000000010\"}",
+          "row": 4,
+          "name": "QuickBooks PO 12/22/25",
+          "kind": "purchase-orders"
+        },
+        {
+          "op": "create",
+          "collection": "books_purchase_order_lines",
+          "id": "id0000000000026",
+          "body": "{\"id\":\"id0000000000026\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000012\",\"purchase_order\":\"id0000000000025\",\"quantity\":3,\"rate\":3333}",
+          "row": 4,
+          "name": "QuickBooks PO 12/22/25",
+          "kind": "purchase-orders"
+        },
+        {
+          "op": "create",
+          "collection": "books_purchase_order_lines",
+          "id": "id0000000000027",
+          "body": "{\"id\":\"id0000000000027\",\"kind\":\"item\",\"position\":2,\"product\":\"id0000000000014\",\"purchase_order\":\"id0000000000025\",\"quantity\":2,\"rate\":250}",
+          "row": 8,
+          "name": "QuickBooks PO 12/22/25",
+          "kind": "purchase-orders"
+        }
+      ]
+    },
+    {
+      "kind": "purchase-orders",
+      "done": [
+        {
+          "kind": "purchase-orders",
+          "rows": 1
+        }
+      ],
+      "writes": [
+        {
+          "op": "create",
+          "collection": "books_purchase_orders",
+          "id": "id0000000000028",
+          "body": "{\"date\":\"2026-11-22\",\"id\":\"id0000000000028\",\"memo\":\"QuickBooks PO 8\",\"status\":\"open\",\"vendor\":\"id0000000000011\"}",
+          "row": 14,
+          "name": "QuickBooks PO 8",
+          "kind": "purchase-orders"
+        },
+        {
+          "op": "create",
+          "collection": "books_purchase_order_lines",
+          "id": "id0000000000029",
+          "body": "{\"id\":\"id0000000000029\",\"kind\":\"item\",\"position\":1,\"product\":\"id0000000000015\",\"purchase_order\":\"id0000000000028\",\"quantity\":5,\"rate\":400}",
+          "row": 14,
+          "name": "QuickBooks PO 8",
+          "kind": "purchase-orders"
+        }
+      ]
+    }
+  ]
+}

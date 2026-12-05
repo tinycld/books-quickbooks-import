@@ -56,6 +56,7 @@ export interface BooksProductRow {
     name: string
     type: string
     inactive?: boolean
+    opening_quantity?: number | null
     opening_value?: number | null
     asset_account?: string
 }
@@ -66,6 +67,8 @@ export interface BooksSettingsRow {
     close_date?: string
     costing_method?: string
     costing_locked?: boolean
+    // 1 to 12; the Books default is 1.
+    fiscal_year_start_month?: number
 }
 
 /** One row of books_journal_entries; `date` is YYYY-MM-DD. */

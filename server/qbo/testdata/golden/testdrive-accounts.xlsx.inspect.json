@@ -1,5 +1,6 @@
 {
   "name": "testdrive-accounts.xlsx",
+  "source": "quickbooks-online",
   "kind": "accounts",
   "fields": [
     {
@@ -50,6 +51,9 @@
   "date_format": "",
   "row_count": 89,
   "as_of": "",
+  "first_date": "",
+  "last_date": "",
+  "lists": [],
   "problem": "",
   "refused": false
 }

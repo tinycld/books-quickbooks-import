@@ -859,7 +859,7 @@
         {
           "row": 13,
           "name": "Mastercard",
-          "detail": "157.72 credit",
+          "detail": "123.72 credit",
           "status": "ready",
           "reason": ""
         },
@@ -992,7 +992,7 @@
         {
           "row": 32,
           "name": "Automobile",
-          "detail": "113.96 debit",
+          "detail": "79.96 debit",
           "status": "ready",
           "reason": ""
         },
@@ -2080,7 +2080,7 @@
           "op": "create",
           "collection": "books_products",
           "id": "id0000000000098",
-          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":1000,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000098\",\"income_account\":\"id0000000000036\",\"name\":\"Pump\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":25,\"opening_value\":25000,\"price\":1500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"P238-04\"}",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":1000,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000098\",\"income_account\":\"id0000000000036\",\"name\":\"Pump\",\"opening_date\":\"2026-12-02\",\"opening_quantity\":25,\"opening_value\":25000,\"price\":1500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"P238-04\"}",
           "row": 10,
           "name": "Pump",
           "kind": "products"
@@ -2098,7 +2098,7 @@
           "op": "create",
           "collection": "books_products",
           "id": "id0000000000100",
-          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":12500,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000100\",\"income_account\":\"id0000000000036\",\"name\":\"Sand Filter\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":2,\"opening_value\":25000,\"price\":27500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"F512-31\"}",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":12500,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000100\",\"income_account\":\"id0000000000036\",\"name\":\"Sand Filter\",\"opening_date\":\"2026-12-02\",\"opening_quantity\":2,\"opening_value\":25000,\"price\":27500,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"F512-31\"}",
           "row": 12,
           "name": "Sand Filter",
           "kind": "products"
@@ -2143,7 +2143,7 @@
           "op": "create",
           "collection": "books_products",
           "id": "id0000000000105",
-          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":75,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000105\",\"income_account\":\"id0000000000036\",\"name\":\"Return Jets\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":25,\"opening_value\":1875,\"price\":200,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"J720-15\"}",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":75,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000105\",\"income_account\":\"id0000000000036\",\"name\":\"Return Jets\",\"opening_date\":\"2026-12-02\",\"opening_quantity\":25,\"opening_value\":1875,\"price\":200,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"J720-15\"}",
           "row": 17,
           "name": "Return Jets",
           "kind": "products"
@@ -2152,7 +2152,7 @@
           "op": "create",
           "collection": "books_products",
           "id": "id0000000000106",
-          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":250,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000106\",\"income_account\":\"id0000000000036\",\"name\":\"PVC Pipes\",\"opening_date\":\"2026-11-29\",\"opening_quantity\":31,\"opening_value\":7750,\"price\":400,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"V720-28\"}",
+          "body": "{\"asset_account\":\"id0000000000004\",\"cost\":250,\"expense_account\":\"id0000000000040\",\"id\":\"id0000000000106\",\"income_account\":\"id0000000000036\",\"name\":\"PVC Pipes\",\"opening_date\":\"2026-12-02\",\"opening_quantity\":31,\"opening_value\":7750,\"price\":400,\"purchases\":true,\"type\":\"inventory\",\"vendor_part_no\":\"V720-28\"}",
           "row": 18,
           "name": "PVC Pipes",
           "kind": "products"
@@ -2176,7 +2176,7 @@
           "op": "create",
           "collection": "books_journal_entries",
           "id": "id0000000000108",
-          "body": "{\"date\":\"2026-11-29\",\"doc_type\":\"journal\",\"id\":\"id0000000000108\",\"memo\":\"QuickBooks import: opening balances\",\"origin\":\"opening_balance\",\"status\":\"draft\"}",
+          "body": "{\"date\":\"2026-12-02\",\"doc_type\":\"journal\",\"id\":\"id0000000000108\",\"memo\":\"QuickBooks import: opening balances\",\"origin\":\"opening_balance\",\"status\":\"draft\"}",
           "row": 6,
           "name": "QuickBooks import: opening balances",
           "kind": "balances"
@@ -2239,7 +2239,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000115",
-          "body": "{\"account\":\"id0000000000012\",\"credit\":15772,\"debit\":0,\"entry\":\"id0000000000108\",\"id\":\"id0000000000115\",\"position\":7}",
+          "body": "{\"account\":\"id0000000000012\",\"credit\":12372,\"debit\":0,\"entry\":\"id0000000000108\",\"id\":\"id0000000000115\",\"position\":7}",
           "row": 13,
           "name": "Mastercard",
           "kind": "balances"
@@ -2275,7 +2275,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000119",
-          "body": "{\"account\":\"id0000000000018\",\"credit\":0,\"debit\":829129,\"entry\":\"id0000000000108\",\"id\":\"id0000000000119\",\"position\":11}",
+          "body": "{\"account\":\"id0000000000018\",\"credit\":0,\"debit\":825729,\"entry\":\"id0000000000108\",\"id\":\"id0000000000119\",\"position\":11}",
           "row": 18,
           "name": "Opening Balance Equity",
           "kind": "balances"
@@ -2310,9 +2310,9 @@
           "op": "create",
           "collection": "books_journal_entries",
           "id": "id0000000000120",
-          "body": "{\"date\":\"2026-11-29\",\"doc_type\":\"journal\",\"id\":\"id0000000000120\",\"memo\":\"QuickBooks import: income and expenses through 2026-11-29\",\"origin\":\"manual\",\"status\":\"draft\"}",
+          "body": "{\"date\":\"2026-12-02\",\"doc_type\":\"journal\",\"id\":\"id0000000000120\",\"memo\":\"QuickBooks import: income and expenses through 2026-12-02\",\"origin\":\"manual\",\"status\":\"draft\"}",
           "row": 19,
-          "name": "QuickBooks import: income and expenses through 2026-11-29",
+          "name": "QuickBooks import: income and expenses through 2026-12-02",
           "kind": "balances"
         },
         {
@@ -2436,7 +2436,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000134",
-          "body": "{\"account\":\"id0000000000042\",\"credit\":0,\"debit\":11396,\"entry\":\"id0000000000120\",\"id\":\"id0000000000134\",\"position\":14}",
+          "body": "{\"account\":\"id0000000000042\",\"credit\":0,\"debit\":7996,\"entry\":\"id0000000000120\",\"id\":\"id0000000000134\",\"position\":14}",
           "row": 32,
           "name": "Automobile",
           "kind": "balances"
@@ -2616,7 +2616,7 @@
           "op": "create",
           "collection": "books_journal_lines",
           "id": "id0000000000154",
-          "body": "{\"account\":\"id0000000000018\",\"credit\":0,\"debit\":164246,\"entry\":\"id0000000000120\",\"id\":\"id0000000000154\",\"position\":34}",
+          "body": "{\"account\":\"id0000000000018\",\"credit\":0,\"debit\":167646,\"entry\":\"id0000000000120\",\"id\":\"id0000000000154\",\"position\":34}",
           "row": 51,
           "name": "Opening Balance Equity",
           "kind": "balances"
@@ -2638,7 +2638,7 @@
           "id": "id0000000000120",
           "body": "{\"revision\":2,\"status\":\"posted\"}",
           "row": 19,
-          "name": "QuickBooks import: income and expenses through 2026-11-29",
+          "name": "QuickBooks import: income and expenses through 2026-12-02",
           "kind": "balances"
         }
       ]
@@ -2656,7 +2656,7 @@
           "op": "create",
           "collection": "books_purchase_orders",
           "id": "id0000000000155",
-          "body": "{\"date\":\"2026-11-01\",\"id\":\"id0000000000155\",\"memo\":\"QuickBooks PO 1002\",\"status\":\"open\",\"vendor\":\"snapcutvendor01\"}",
+          "body": "{\"date\":\"2026-11-06\",\"id\":\"id0000000000155\",\"memo\":\"QuickBooks PO 1002\",\"status\":\"open\",\"vendor\":\"snapcutvendor01\"}",
           "row": 7,
           "name": "QuickBooks PO 1002",
           "kind": "purchase-orders"

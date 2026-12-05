@@ -65,7 +65,7 @@ func planOrders(r *run) {
 		}
 		all = append(all, o)
 		readOrderRow(r, s, o)
-		key := Fold(o.vendorName) + "\x00" + o.number
+		key := r.foldName(o.vendorName) + "\x00" + o.number
 		order, seen := byKey[key]
 		if !seen {
 			order = &purchaseOrder{number: o.number, vendorName: o.vendorName}
@@ -128,7 +128,13 @@ func readOrderRow(r *run, s sheet, o *orderRow) {
 		return
 	}
 	o.vendorID = vendorID
-	product, ok := r.products[Fold(o.product)]
+	// A Desktop row's group path ends with the item itself: its parents are
+	// the levels above it.
+	var parents []string
+	if n := len(o.row.Group); n > 0 {
+		parents = o.row.Group[:n-1]
+	}
+	product, ok := r.findReportItem(o.product, parents)
 	switch {
 	case !ok:
 		fail(fmt.Sprintf(msgNoProductF, o.product))
@@ -282,6 +288,10 @@ func planOrder(r *run, order *purchaseOrder, existing map[string]bool) {
 			}),
 			Row: o.row.Number, Name: memo, Kind: "purchase-orders",
 		})
+		// Books refuses a purchase order of an inactive vendor or product
+		// (../books/server/sales_documents.go:261,829-854).
+		r.use(o.vendorID)
+		r.use(o.productID)
 	}
 	r.addGroup(group)
 }

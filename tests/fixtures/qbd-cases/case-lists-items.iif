@@ -1,0 +1,23 @@
+!HDR	PROD	VER	REL	IIFVER	DATE	TIME	ACCNTNT	ACCNTNTSPLITTIME
+HDR	QuickBooks Premier	Version 30.0D	Release R17P	1	2026-12-01	1796165198	N	0
+!ACCNT	NAME	REFNUM	ACCNTTYPE	EXTRA	HIDDEN
+ACCNT	Construction Income	1	INC		N
+ACCNT	Job Costs	2	EXP		N
+ACCNT	Job Costs:Materials - Job	3	EXP		N
+ACCNT	Cost of Goods Sold	4	COGS		N
+ACCNT	*Inventory Asset	5	OCASSET	INVENTORYASSET	N
+!INVITEM	NAME	REFNUM	INVITEMTYPE	DESC	PURCHASEDESC	ACCNT	ASSETACCNT	COGSACCNT	QNTY	VALUE	PRICE	COST	HIDDEN
+INVITEM	Framing	10	SERV	Wall framing		Construction Income			0	0	55.00	0	N
+INVITEM	Permit Fee	11	SERV	City permit		Job Costs:Materials - Job			0	0	0	0	N
+INVITEM	Cabinet Pulls	12	INVENTORY	Pulls	Pulls bought	Construction Income	*Inventory Asset	Cost of Goods Sold	4	18.00	10.00	4.25	N
+INVITEM	Door Frame	13	INVENTORY	Frame		Construction Income	*Inventory Asset	Job Costs:Materials - Job	0	0	30.00	12.00	N
+INVITEM	Light Pine	14	INVENTORY	Pine		Cost of Goods Sold	*Inventory Asset	Cost of Goods Sold	0	0	8.00	3.00	N
+INVITEM	Freight	15	OTHC	Freight		Construction Income			0	0	20.00	0	N
+INVITEM	Kitchen Set	16	GRP	Set					0	0	0	0	N
+INVITEM	State Tax	17	STAX	Tax					0	0	0	0	N
+INVITEM	Odd	18	ZZZ						0	0	0	0	N
+INVITEM	Parent:Sub	19	SERV			Construction Income			0	0	0	0	N
+INVITEM	Other:Sub	20	SERV			Construction Income			0	0	0	0	N
+INVITEM	Hardware:Hinge	21	SERV			Construction Income			0	0	0	0	N
+INVITEM	Desk Kit	22	ASSEMBLY	Kit		Construction Income	*Inventory Asset	Cost of Goods Sold	0	0	90.00	40.00	N
+INVITEM	Paint	23	PART	Paint		Construction Income			0	0	15.00	0	N

@@ -1,0 +1,18 @@
+,"Date","Num","Name","Source Name","Memo","Deliv Date","Qty","Rcv'd","U/M","Backordered","Amount","Open Balance"
+"Inventory",,,,,,,,,,,,
+"Poly (6 MIL CLR)",,,,,,,,,,,,
+,"11/20/2026","12/22/25","Bob's 4"" Co","Bob's 4"" Co","6 MIL CLR","11/25/2026",3,0,"Roll",3,100.00,100.00
+"Total Poly (6 MIL CLR)",,,,,,,3,0,,3,100.00,100.00
+"Pads",,,,,,,,,,,,
+"Large",,,,,,,,,,,,
+,"11/20/2026","12/22/25","Bob's 4"" Co","Bob's 4"" Co","Large pad","11/25/2026",4,2,"ea",2,10.00,5.00
+"Total Large",,,,,,,4,2,,2,10.00,5.00
+"Total Pads",,,,,,,4,2,,2,10.00,5.00
+"Mats",,,,,,,,,,,,
+"Large",,,,,,,,,,,,
+,"11/21/2026","7","Hidden Supply","Hidden Supply","Large mat","11/25/2026",4,4,"ea",0,40.00,0.00
+,"11/22/2026","8","Hidden Supply","Hidden Supply","Large mat","11/28/2026",5,0,"ea",5,20.00,20.00
+"Total Large",,,,,,,9,4,,5,60.00,20.00
+"Total Mats",,,,,,,9,4,,5,60.00,20.00
+"Total Inventory",,,,,,,16,6,,10,170.00,125.00
+"TOTAL",,,,,,,16,6,,10,170.00,125.00

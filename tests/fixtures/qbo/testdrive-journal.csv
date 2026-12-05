@@ -4,596 +4,596 @@ All Dates,,,,,,,,
 
 ,Transaction date,Transaction type,Num,Name,Description,Account Name,Debit,Credit
 4,,,,,,,,
-,06/20/2026,Deposit,,,Opening Balance,Checking,"5,000.00",
-,06/20/2026,Deposit,,,,Opening Balance Equity,,"5,000.00"
+,06/25/2026,Deposit,,,Opening Balance,Checking,"5,000.00",
+,06/25/2026,Deposit,,,,Opening Balance Equity,,"5,000.00"
 Total for 4,,,,,,,"$5,000.00","$5,000.00"
 90,,,,,,,,
-,07/02/2026,Bill,,Pemberton & Associates,Legal fees for business setup,Accounts Payable (A/P),,300.00
-,07/02/2026,Bill,,Pemberton & Associates,,Legal & Professional Fees:Lawyer,300.00,
+,07/07/2026,Bill,,Pemberton & Associates,Legal fees for business setup,Accounts Payable (A/P),,300.00
+,07/07/2026,Bill,,Pemberton & Associates,,Legal & Professional Fees:Lawyer,300.00,
 Total for 90,,,,,,,$300.00,$300.00
 10,,,,,,,,
-,07/19/2026,Invoice,1002,Hank's Kayak Rentals,,Accounts Receivable (A/R),175.00,
-,07/19/2026,Invoice,1002,Hank's Kayak Rentals,Weekly Pool Cleaning Service,Pool Services,,140.00
-,07/19/2026,Invoice,1002,Hank's Kayak Rentals,Leak Detection Services,Leak Detection Services,,35.00
+,07/24/2026,Invoice,1002,Hank's Kayak Rentals,,Accounts Receivable (A/R),175.00,
+,07/24/2026,Invoice,1002,Hank's Kayak Rentals,Weekly Pool Cleaning Service,Pool Services,,140.00
+,07/24/2026,Invoice,1002,Hank's Kayak Rentals,Leak Detection Services,Leak Detection Services,,35.00
 Total for 10,,,,,,,$175.00,$175.00
 95,,,,,,,,
-,07/19/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),226.75,
-,07/19/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Weekly Pool Cleaning Service,Pool Services,,50.00
-,07/19/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Leak Detection Services,Leak Detection Services,,35.00
-,07/19/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Salt,Pool Services:Job Materials:Chemicals and Salt,,131.25
-,07/19/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,County Sales Tax Payable,,10.50
+,07/24/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),226.75,
+,07/24/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Weekly Pool Cleaning Service,Pool Services,,50.00
+,07/24/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Leak Detection Services,Leak Detection Services,,35.00
+,07/24/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Salt,Pool Services:Job Materials:Chemicals and Salt,,131.25
+,07/24/2026,Invoice,1030,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,County Sales Tax Payable,,10.50
 Total for 95,,,,,,,$226.75,$226.75
 91,,,,,,,,
-,08/01/2026,Bill Payment (Check),10,Pemberton & Associates,,Checking,,300.00
-,08/01/2026,Bill Payment (Check),10,Pemberton & Associates,,Accounts Payable (A/P),300.00,
+,08/06/2026,Bill Payment (Check),10,Pemberton & Associates,,Checking,,300.00
+,08/06/2026,Bill Payment (Check),10,Pemberton & Associates,,Accounts Payable (A/P),300.00,
 Total for 91,,,,,,,$300.00,$300.00
 76,,,,,,,,
-,08/09/2026,Payment,1053,Hank's Kayak Rentals,,Checking,175.00,
-,08/09/2026,Payment,1053,Hank's Kayak Rentals,,Accounts Receivable (A/R),,175.00
+,08/14/2026,Payment,1053,Hank's Kayak Rentals,,Checking,175.00,
+,08/14/2026,Payment,1053,Hank's Kayak Rentals,,Accounts Receivable (A/R),,175.00
 Total for 76,,,,,,,$175.00,$175.00
 97,,,,,,,,
-,08/09/2026,Payment,,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Undeposited Funds,226.75,
-,08/09/2026,Payment,,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,226.75
+,08/14/2026,Payment,,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Undeposited Funds,226.75,
+,08/14/2026,Payment,,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,226.75
 Total for 97,,,,,,,$226.75,$226.75
 96,,,,,,,,
-,08/19/2026,Invoice,1031,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),387.00,
-,08/19/2026,Invoice,1031,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Weekly Pool Cleaning Service,Pool Services,,90.00
-,08/19/2026,Invoice,1031,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
-,08/19/2026,Invoice,1031,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,County Sales Tax Payable,,22.00
+,08/24/2026,Invoice,1031,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),387.00,
+,08/24/2026,Invoice,1031,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Weekly Pool Cleaning Service,Pool Services,,90.00
+,08/24/2026,Invoice,1031,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
+,08/24/2026,Invoice,1031,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,County Sales Tax Payable,,22.00
 Total for 96,,,,,,,$387.00,$387.00
 107,,,,,,,,
-,08/23/2026,Expense,12,Pemberton & Associates,,Checking,,250.00
-,08/23/2026,Expense,12,Pemberton & Associates,,Legal & Professional Fees:Accounting,250.00,
+,08/28/2026,Expense,12,Pemberton & Associates,,Checking,,250.00
+,08/28/2026,Expense,12,Pemberton & Associates,,Legal & Professional Fees:Accounting,250.00,
 Total for 107,,,,,,,$250.00,$250.00
 70,,,,,,,,
-,08/26/2026,Invoice,1024,Blue Fern Cafe,,Accounts Receivable (A/R),156.00,
-,08/26/2026,Invoice,1024,Blue Fern Cafe,PVC Pipes,Pool Services:Job Materials:Pumps and Plumbing,,48.00
-,08/26/2026,Invoice,1024,Blue Fern Cafe,PVC Pipes,Pool Services:Job Materials:Pumps and Plumbing,,60.00
-,08/26/2026,Invoice,1024,Blue Fern Cafe,Waterline Tiles,Pool Services:Job Materials:Filters and Pool Lights,,48.00
+,08/31/2026,Invoice,1024,Blue Fern Cafe,,Accounts Receivable (A/R),156.00,
+,08/31/2026,Invoice,1024,Blue Fern Cafe,PVC Pipes,Pool Services:Job Materials:Pumps and Plumbing,,48.00
+,08/31/2026,Invoice,1024,Blue Fern Cafe,PVC Pipes,Pool Services:Job Materials:Pumps and Plumbing,,60.00
+,08/31/2026,Invoice,1024,Blue Fern Cafe,Waterline Tiles,Pool Services:Job Materials:Filters and Pool Lights,,48.00
 Total for 70,,,,,,,$156.00,$156.00
 85,,,,,,,,
-,08/30/2026,Expense,3,Rhea's Spa Shop,,Mastercard,,158.08
-,08/30/2026,Expense,3,Rhea's Spa Shop,,Job Expenses:Job Materials:Chemicals and Salt,158.08,
+,09/04/2026,Expense,3,Rhea's Spa Shop,,Mastercard,,158.08
+,09/04/2026,Expense,3,Rhea's Spa Shop,,Job Expenses:Job Materials:Chemicals and Salt,158.08,
 Total for 85,,,,,,,$158.08,$158.08
 57,,,,,,,,
-,09/14/2026,Check,4,Ortiz's Fuel Depot,,Checking,,54.55
-,09/14/2026,Check,4,Ortiz's Fuel Depot,,Automobile:Fuel,54.55,
+,09/19/2026,Check,4,Ortiz's Fuel Depot,,Checking,,54.55
+,09/19/2026,Check,4,Ortiz's Fuel Depot,,Automobile:Fuel,54.55,
 Total for 57,,,,,,,$54.55,$54.55
 60,,,,,,,,
-,09/15/2026,Invoice,1016,Muffins by Maria,,Accounts Receivable (A/R),75.00,
-,09/15/2026,Invoice,1016,Muffins by Maria,Weekly Pool Cleaning Service,Pool Services,,75.00
+,09/20/2026,Invoice,1016,Muffins by Maria,,Accounts Receivable (A/R),75.00,
+,09/20/2026,Invoice,1016,Muffins by Maria,Weekly Pool Cleaning Service,Pool Services,,75.00
 Total for 60,,,,,,,$75.00,$75.00
 71,,,,,,,,
-,09/16/2026,Invoice,1025,Ada's Orchid Gardens,,Accounts Receivable (A/R),205.00,
-,09/16/2026,Invoice,1025,Ada's Orchid Gardens,Weekly Pool Cleaning Service,Pool Services,,120.00
-,09/16/2026,Invoice,1025,Ada's Orchid Gardens,Leak Detection Services,Leak Detection Services,,35.00
-,09/16/2026,Invoice,1025,Ada's Orchid Gardens,Maintenance & Repair,Pool Services:Labor:Maintenance and Repair,,50.00
+,09/21/2026,Invoice,1025,Ada's Orchid Gardens,,Accounts Receivable (A/R),205.00,
+,09/21/2026,Invoice,1025,Ada's Orchid Gardens,Weekly Pool Cleaning Service,Pool Services,,120.00
+,09/21/2026,Invoice,1025,Ada's Orchid Gardens,Leak Detection Services,Leak Detection Services,,35.00
+,09/21/2026,Invoice,1025,Ada's Orchid Gardens,Maintenance & Repair,Pool Services:Labor:Maintenance and Repair,,50.00
 Total for 71,,,,,,,$205.00,$205.00
 75,,,,,,,,
-,09/16/2026,Invoice,1027,Hank's Kayak Rentals,,Accounts Receivable (A/R),85.00,
-,09/16/2026,Invoice,1027,Hank's Kayak Rentals,Weekly Pool Cleaning Service,Pool Services,,50.00
-,09/16/2026,Invoice,1027,Hank's Kayak Rentals,Leak Detection Services,Leak Detection Services,,35.00
+,09/21/2026,Invoice,1027,Hank's Kayak Rentals,,Accounts Receivable (A/R),85.00,
+,09/21/2026,Invoice,1027,Hank's Kayak Rentals,Weekly Pool Cleaning Service,Pool Services,,50.00
+,09/21/2026,Invoice,1027,Hank's Kayak Rentals,Leak Detection Services,Leak Detection Services,,35.00
 Total for 75,,,,,,,$85.00,$85.00
 92,,,,,,,,
-,09/16/2026,Invoice,1028,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),81.00,
-,09/16/2026,Invoice,1028,Hartley Outdoor Supply:81 Lark Lane,Weekly Pool Cleaning Service,Pool Services,,75.00
-,09/16/2026,Invoice,1028,Hartley Outdoor Supply:81 Lark Lane,,County Sales Tax Payable,,6.00
+,09/21/2026,Invoice,1028,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),81.00,
+,09/21/2026,Invoice,1028,Hartley Outdoor Supply:81 Lark Lane,Weekly Pool Cleaning Service,Pool Services,,75.00
+,09/21/2026,Invoice,1028,Hartley Outdoor Supply:81 Lark Lane,,County Sales Tax Payable,,6.00
 Total for 92,,,,,,,$81.00,$81.00
 93,,,,,,,,
-,09/16/2026,Invoice,1029,Hawks Volleyball Club,,Accounts Receivable (A/R),460.40,
-,09/16/2026,Invoice,1029,Hawks Volleyball Club,Plaster for pool resurfacing,Pool Services:Job Materials:Filters and Pool Lights,,75.00
-,09/16/2026,Invoice,1029,Hawks Volleyball Club,Waterline Tiles,Pool Services:Job Materials:Filters and Pool Lights,,72.00
-,09/16/2026,Invoice,1029,Hawks Volleyball Club,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
-,09/16/2026,Invoice,1029,Hawks Volleyball Club,,State Dept. of Revenue Payable,,29.96
-,09/16/2026,Invoice,1029,Hawks Volleyball Club,,State Dept. of Revenue Payable,,8.44
+,09/21/2026,Invoice,1029,Hawks Volleyball Club,,Accounts Receivable (A/R),460.40,
+,09/21/2026,Invoice,1029,Hawks Volleyball Club,Plaster for pool resurfacing,Pool Services:Job Materials:Filters and Pool Lights,,75.00
+,09/21/2026,Invoice,1029,Hawks Volleyball Club,Waterline Tiles,Pool Services:Job Materials:Filters and Pool Lights,,72.00
+,09/21/2026,Invoice,1029,Hawks Volleyball Club,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
+,09/21/2026,Invoice,1029,Hawks Volleyball Club,,State Dept. of Revenue Payable,,29.96
+,09/21/2026,Invoice,1029,Hawks Volleyball Club,,State Dept. of Revenue Payable,,8.44
 Total for 93,,,,,,,$460.40,$460.40
 105,,,,,,,,
-,09/18/2026,Bill,,Bay Telephone,,Accounts Payable (A/P),,56.50
-,09/18/2026,Bill,,Bay Telephone,,Utilities:Telephone,56.50,
+,09/23/2026,Bill,,Bay Telephone,,Accounts Payable (A/P),,56.50
+,09/23/2026,Bill,,Bay Telephone,,Utilities:Telephone,56.50,
 Total for 105,,,,,,,$56.50,$56.50
 78,,,,,,,,
-,09/19/2026,Bill,,NV&P,,Accounts Payable (A/P),,86.44
-,09/19/2026,Bill,,NV&P,,Utilities:Gas and Electric,86.44,
+,09/24/2026,Bill,,NV&P,,Accounts Payable (A/P),,86.44
+,09/24/2026,Bill,,NV&P,,Utilities:Gas and Electric,86.44,
 Total for 78,,,,,,,$86.44,$86.44
 123,,,,,,,,
-,09/20/2026,Sales Tax Payment,,,Q1 Payment,Checking,,38.40
-,09/20/2026,Sales Tax Payment,,,Q1 Payment,State Dept. of Revenue Payable,38.40,
+,09/25/2026,Sales Tax Payment,,,Q1 Payment,Checking,,38.40
+,09/25/2026,Sales Tax Payment,,,Q1 Payment,State Dept. of Revenue Payable,38.40,
 Total for 123,,,,,,,$38.40,$38.40
 124,,,,,,,,
-,09/20/2026,Sales Tax Payment,,,Q1 Payment,Checking,,38.50
-,09/20/2026,Sales Tax Payment,,,Q1 Payment,County Sales Tax Payable,38.50,
+,09/25/2026,Sales Tax Payment,,,Q1 Payment,Checking,,38.50
+,09/25/2026,Sales Tax Payment,,,Q1 Payment,County Sales Tax Payable,38.50,
 Total for 124,,,,,,,$38.50,$38.50
 86,,,,,,,,
-,09/23/2026,Expense,9,Rhea's Spa Shop,,Checking,,89.09
-,09/23/2026,Expense,9,Rhea's Spa Shop,Pool Salt and Chlorine,Job Expenses:Job Materials:Chemicals and Salt,89.09,
+,09/28/2026,Expense,9,Rhea's Spa Shop,,Checking,,89.09
+,09/28/2026,Expense,9,Rhea's Spa Shop,Pool Salt and Chlorine,Job Expenses:Job Materials:Chemicals and Salt,89.09,
 Total for 86,,,,,,,$89.09,$89.09
 109,,,,,,,,
-,09/23/2026,Check,12,Pens by Patrice,,Checking,,55.00
-,09/23/2026,Check,12,Pens by Patrice,,Legal & Professional Fees:Bookkeeper,55.00,
+,09/28/2026,Check,12,Pens by Patrice,,Checking,,55.00
+,09/28/2026,Check,12,Pens by Patrice,,Legal & Professional Fees:Bookkeeper,55.00,
 Total for 109,,,,,,,$55.00,$55.00
 14,,,,,,,,
-,09/25/2026,Invoice,1006,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),86.40,
-,09/25/2026,Invoice,1006,Hartley Outdoor Supply:81 Lark Lane,Weekly Pool Cleaning Service,Pool Services,,80.00
-,09/25/2026,Invoice,1006,Hartley Outdoor Supply:81 Lark Lane,,County Sales Tax Payable,,6.40
+,09/30/2026,Invoice,1006,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),86.40,
+,09/30/2026,Invoice,1006,Hartley Outdoor Supply:81 Lark Lane,Weekly Pool Cleaning Service,Pool Services,,80.00
+,09/30/2026,Invoice,1006,Hartley Outdoor Supply:81 Lark Lane,,County Sales Tax Payable,,6.40
 Total for 14,,,,,,,$86.40,$86.40
 2,,,,,,,,
-,09/27/2026,Bill,,Doyle Hardware,Opening Balance,Accounts Payable (A/P),,250.00
-,09/27/2026,Bill,,Doyle Hardware,,Miscellaneous,250.00,
+,10/02/2026,Bill,,Doyle Hardware,Opening Balance,Accounts Payable (A/P),,250.00
+,10/02/2026,Bill,,Doyle Hardware,,Miscellaneous,250.00,
 Total for 2,,,,,,,$250.00,$250.00
 58,,,,,,,,
-,09/29/2026,Check,5,Ortiz's Fuel Depot,,Checking,,62.01
-,09/29/2026,Check,5,Ortiz's Fuel Depot,,Automobile:Fuel,62.01,
+,10/04/2026,Check,5,Ortiz's Fuel Depot,,Checking,,62.01
+,10/04/2026,Check,5,Ortiz's Fuel Depot,,Automobile:Fuel,62.01,
 Total for 58,,,,,,,$62.01,$62.01
 87,,,,,,,,
-,09/30/2026,Expense,15,Rhea's Spa Shop,,Checking,,108.09
-,09/30/2026,Expense,15,Rhea's Spa Shop,,Job Expenses,108.09,
+,10/05/2026,Expense,15,Rhea's Spa Shop,,Checking,,108.09
+,10/05/2026,Expense,15,Rhea's Spa Shop,,Job Expenses,108.09,
 Total for 87,,,,,,,$108.09,$108.09
 94,,,,,,,,
-,10/07/2026,Payment,,Hawks Volleyball Club,,Undeposited Funds,460.40,
-,10/07/2026,Payment,,Hawks Volleyball Club,,Accounts Receivable (A/R),,460.40
+,10/12/2026,Payment,,Hawks Volleyball Club,,Undeposited Funds,460.40,
+,10/12/2026,Payment,,Hawks Volleyball Club,,Accounts Receivable (A/R),,460.40
 Total for 94,,,,,,,$460.40,$460.40
 15,,,,,,,,
-,10/09/2026,Payment,5664,Hartley Outdoor Supply:81 Lark Lane,,Checking,86.40,
-,10/09/2026,Payment,5664,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,86.40
+,10/14/2026,Payment,5664,Hartley Outdoor Supply:81 Lark Lane,,Checking,86.40,
+,10/14/2026,Payment,5664,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,86.40
 Total for 15,,,,,,,$86.40,$86.40
 16,,,,,,,,
-,10/09/2026,Invoice,1007,Paul Hensey,,Accounts Receivable (A/R),750.00,
-,10/09/2026,Invoice,1007,Paul Hensey,Custom pool plan,Consulting income,,750.00
+,10/14/2026,Invoice,1007,Paul Hensey,,Accounts Receivable (A/R),750.00,
+,10/14/2026,Invoice,1007,Paul Hensey,Custom pool plan,Consulting income,,750.00
 Total for 16,,,,,,,$750.00,$750.00
 17,,,,,,,,
-,10/09/2026,Sales Receipt,1008,Lucy Farrow,,Checking,225.00,
-,10/09/2026,Sales Receipt,1008,Lucy Farrow,Custom pool plan,Consulting income,,225.00
+,10/14/2026,Sales Receipt,1008,Lucy Farrow,,Checking,225.00,
+,10/14/2026,Sales Receipt,1008,Lucy Farrow,Custom pool plan,Consulting income,,225.00
 Total for 17,,,,,,,$225.00,$225.00
 72,,,,,,,,
-,10/11/2026,Payment,,Ada's Orchid Gardens,Ada says the leak test was not done,Checking,105.00,
-,10/11/2026,Payment,,Ada's Orchid Gardens,,Accounts Receivable (A/R),,105.00
+,10/16/2026,Payment,,Ada's Orchid Gardens,Ada says the leak test was not done,Checking,105.00,
+,10/16/2026,Payment,,Ada's Orchid Gardens,,Accounts Receivable (A/R),,105.00
 Total for 72,,,,,,,$105.00,$105.00
 67,,,,,,,,
-,10/12/2026,Invoice,1021,Ada's Orchid Gardens,,Accounts Receivable (A/R),459.00,
-,10/12/2026,Invoice,1021,Ada's Orchid Gardens,25 lb. bucket,Pool Services:Job Materials:Chemicals and Salt,,150.00
-,10/12/2026,Invoice,1021,Ada's Orchid Gardens,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
-,10/12/2026,Invoice,1021,Ada's Orchid Gardens,,County Sales Tax Payable,,34.00
+,10/17/2026,Invoice,1021,Ada's Orchid Gardens,,Accounts Receivable (A/R),459.00,
+,10/17/2026,Invoice,1021,Ada's Orchid Gardens,25 lb. bucket,Pool Services:Job Materials:Chemicals and Salt,,150.00
+,10/17/2026,Invoice,1021,Ada's Orchid Gardens,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
+,10/17/2026,Invoice,1021,Ada's Orchid Gardens,,County Sales Tax Payable,,34.00
 Total for 67,,,,,,,$459.00,$459.00
 68,,,,,,,,
-,10/12/2026,Invoice,1022,Ray's Roadsters,,Accounts Receivable (A/R),81.00,
-,10/12/2026,Invoice,1022,Ray's Roadsters,Weekly Pool Cleaning Service,Pool Services,,75.00
-,10/12/2026,Invoice,1022,Ray's Roadsters,,County Sales Tax Payable,,6.00
+,10/17/2026,Invoice,1022,Ray's Roadsters,,Accounts Receivable (A/R),81.00,
+,10/17/2026,Invoice,1022,Ray's Roadsters,Weekly Pool Cleaning Service,Pool Services,,75.00
+,10/17/2026,Invoice,1022,Ray's Roadsters,,County Sales Tax Payable,,6.00
 Total for 68,,,,,,,$81.00,$81.00
 79,,,,,,,,
-,10/13/2026,Bill Payment (Check),7,Doyle Hardware,,Checking,,250.00
-,10/13/2026,Bill Payment (Check),7,Doyle Hardware,,Accounts Payable (A/P),250.00,
+,10/18/2026,Bill Payment (Check),7,Doyle Hardware,,Checking,,250.00
+,10/18/2026,Bill Payment (Check),7,Doyle Hardware,,Accounts Payable (A/P),250.00,
 Total for 79,,,,,,,$250.00,$250.00
 80,,,,,,,,
-,10/16/2026,Expense,8,Doyle Hardware,,Checking,,24.36
-,10/16/2026,Expense,8,Doyle Hardware,,Pool Services:Job Materials:Chemicals and Salt,24.36,
+,10/21/2026,Expense,8,Doyle Hardware,,Checking,,24.36
+,10/21/2026,Expense,8,Doyle Hardware,,Pool Services:Job Materials:Chemicals and Salt,24.36,
 Total for 80,,,,,,,$24.36,$24.36
 73,,,,,,,,
-,10/17/2026,Credit Memo,1026,Ada's Orchid Gardens,,Accounts Receivable (A/R),,100.00
-,10/17/2026,Credit Memo,1026,Ada's Orchid Gardens,Leak Detection Services,Leak Detection Services,100.00,
+,10/22/2026,Credit Memo,1026,Ada's Orchid Gardens,,Accounts Receivable (A/R),,100.00
+,10/22/2026,Credit Memo,1026,Ada's Orchid Gardens,Leak Detection Services,Leak Detection Services,100.00,
 Total for 73,,,,,,,$100.00,$100.00
 74,,,,,,,,
-,10/17/2026,Payment,,Ada's Orchid Gardens,Created by QB Online to link credits to charges.,,$0.00,
-,10/17/2026,Payment,,Ada's Orchid Gardens,,Accounts Receivable (A/R),$0.00,
+,10/22/2026,Payment,,Ada's Orchid Gardens,Created by QB Online to link credits to charges.,,$0.00,
+,10/22/2026,Payment,,Ada's Orchid Gardens,,Accounts Receivable (A/R),$0.00,
 Total for 74,,,,,,,$0.00,$0.00
 6,,,,,,,,
-,10/18/2026,Journal Entry,,,Opening Balance,Service Van:Original Cost,"13,495.00",
-,10/18/2026,Journal Entry,,,Opening Balance,Opening Balance Equity,,"13,495.00"
+,10/23/2026,Journal Entry,,,Opening Balance,Service Van:Original Cost,"13,495.00",
+,10/23/2026,Journal Entry,,,Opening Balance,Opening Balance Equity,,"13,495.00"
 Total for 6,,,,,,,"$13,495.00","$13,495.00"
 21,,,,,,,,
-,10/18/2026,Bill,,Bay Telephone,,Accounts Payable (A/P),,74.36
-,10/18/2026,Bill,,Bay Telephone,Monthly Telephone Bill,Utilities:Telephone,74.36,
+,10/23/2026,Bill,,Bay Telephone,,Accounts Payable (A/P),,74.36
+,10/23/2026,Bill,,Bay Telephone,Monthly Telephone Bill,Utilities:Telephone,74.36,
 Total for 21,,,,,,,$74.36,$74.36
 24,,,,,,,,
-,10/18/2026,Bill,,Vale Properties,,Accounts Payable (A/P),,900.00
-,10/18/2026,Bill,,Vale Properties,Shop Lease,Rent or Lease,900.00,
+,10/23/2026,Bill,,Vale Properties,,Accounts Payable (A/P),,900.00
+,10/23/2026,Bill,,Vale Properties,Shop Lease,Rent or Lease,900.00,
 Total for 24,,,,,,,$900.00,$900.00
 35,,,,,,,,
-,10/18/2026,Bill,,NV&P,,Accounts Payable (A/P),,114.09
-,10/18/2026,Bill,,NV&P,,Utilities:Gas and Electric,114.09,
+,10/23/2026,Bill,,NV&P,,Accounts Payable (A/P),,114.09
+,10/23/2026,Bill,,NV&P,,Utilities:Gas and Electric,114.09,
 Total for 35,,,,,,,$114.09,$114.09
 63,,,,,,,,
-,10/18/2026,Invoice,1017,Tacos by Florencia,,Accounts Receivable (A/R),80.00,
-,10/18/2026,Invoice,1017,Tacos by Florencia,Weekly Pool Cleaning Service,Pool Services,,80.00
+,10/23/2026,Invoice,1017,Tacos by Florencia,,Accounts Receivable (A/R),80.00,
+,10/23/2026,Invoice,1017,Tacos by Florencia,Weekly Pool Cleaning Service,Pool Services,,80.00
 Total for 63,,,,,,,$80.00,$80.00
 3,,,,,,,,
-,10/19/2026,Bill,,Ken Albers Masonry,Opening Balance,Accounts Payable (A/P),,666.00
-,10/19/2026,Bill,,Ken Albers Masonry,,Miscellaneous,666.00,
+,10/24/2026,Bill,,Ken Albers Masonry,Opening Balance,Accounts Payable (A/P),,666.00
+,10/24/2026,Bill,,Ken Albers Masonry,,Miscellaneous,666.00,
 Total for 3,,,,,,,$666.00,$666.00
 59,,,,,,,,
-,10/19/2026,Expense,1,Ortiz's Fuel Depot,,Mastercard,,65.00
-,10/19/2026,Expense,1,Ortiz's Fuel Depot,,Automobile:Fuel,65.00,
+,10/24/2026,Expense,1,Ortiz's Fuel Depot,,Mastercard,,65.00
+,10/24/2026,Expense,1,Ortiz's Fuel Depot,,Automobile:Fuel,65.00,
 Total for 59,,,,,,,$65.00,$65.00
 18,,,,,,,,
-,10/20/2026,Bill,,Pens by Patrice,,Accounts Payable (A/P),,75.00
-,10/20/2026,Bill,,Pens by Patrice,,Legal & Professional Fees:Accounting,75.00,
+,10/25/2026,Bill,,Pens by Patrice,,Accounts Payable (A/P),,75.00
+,10/25/2026,Bill,,Pens by Patrice,,Legal & Professional Fees:Accounting,75.00,
 Total for 18,,,,,,,$75.00,$75.00
 39,,,,,,,,
-,10/20/2026,Invoice,1012,Nadia Colburn:Colburn Studio,,Accounts Receivable (A/R),274.50,
-,10/20/2026,Invoice,1012,Nadia Colburn:Colburn Studio,Return Jets,Pool Services:Job Materials:Pumps and Plumbing,,30.00
-,10/20/2026,Invoice,1012,Nadia Colburn:Colburn Studio,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
-,10/20/2026,Invoice,1012,Nadia Colburn:Colburn Studio,Discount,Discounts given,30.50,
+,10/25/2026,Invoice,1012,Nadia Colburn:Colburn Studio,,Accounts Receivable (A/R),274.50,
+,10/25/2026,Invoice,1012,Nadia Colburn:Colburn Studio,Return Jets,Pool Services:Job Materials:Pumps and Plumbing,,30.00
+,10/25/2026,Invoice,1012,Nadia Colburn:Colburn Studio,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
+,10/25/2026,Invoice,1012,Nadia Colburn:Colburn Studio,Discount,Discounts given,30.50,
 Total for 39,,,,,,,$305.00,$305.00
 12,,,,,,,,
-,10/22/2026,Invoice,1004,Fast Vans,,Accounts Receivable (A/R),"2,369.52",
-,10/22/2026,Invoice,1004,Fast Vans,Return Jets,Sales of Product Income,,20.00
-,10/22/2026,Invoice,1004,Fast Vans,PVC Pipes,Sales of Product Income,,24.00
-,10/22/2026,Invoice,1004,Fast Vans,Salt,Pool Services:Job Materials:Chemicals and Salt,,"1,750.00"
-,10/22/2026,Invoice,1004,Fast Vans,Equipment Install Hours,Services,,400.00
-,10/22/2026,Invoice,1004,Fast Vans,,County Sales Tax Payable,,175.52
+,10/27/2026,Invoice,1004,Fast Vans,,Accounts Receivable (A/R),"2,369.52",
+,10/27/2026,Invoice,1004,Fast Vans,Return Jets,Sales of Product Income,,20.00
+,10/27/2026,Invoice,1004,Fast Vans,PVC Pipes,Sales of Product Income,,24.00
+,10/27/2026,Invoice,1004,Fast Vans,Salt,Pool Services:Job Materials:Chemicals and Salt,,"1,750.00"
+,10/27/2026,Invoice,1004,Fast Vans,Equipment Install Hours,Services,,400.00
+,10/27/2026,Invoice,1004,Fast Vans,,County Sales Tax Payable,,175.52
 Total for 12,,,,,,,"$2,369.52","$2,369.52"
 42,,,,,,,,
-,10/22/2026,Invoice,1013,Derek Ashforth,,Accounts Receivable (A/R),81.00,
-,10/22/2026,Invoice,1013,Derek Ashforth,Weekly Pool Cleaning Service,Pool Services,,75.00
-,10/22/2026,Invoice,1013,Derek Ashforth,,County Sales Tax Payable,,6.00
+,10/27/2026,Invoice,1013,Derek Ashforth,,Accounts Receivable (A/R),81.00,
+,10/27/2026,Invoice,1013,Derek Ashforth,Weekly Pool Cleaning Service,Pool Services,,75.00
+,10/27/2026,Invoice,1013,Derek Ashforth,,County Sales Tax Payable,,6.00
 Total for 42,,,,,,,$81.00,$81.00
 81,,,,,,,,
-,10/22/2026,Expense,1,Doyle Hardware,,Mastercard,,88.09
-,10/22/2026,Expense,1,Doyle Hardware,,Job Expenses:Job Materials:Decks and Coping,88.09,
+,10/27/2026,Expense,1,Doyle Hardware,,Mastercard,,88.09
+,10/27/2026,Expense,1,Doyle Hardware,,Job Expenses:Job Materials:Decks and Coping,88.09,
 Total for 81,,,,,,,$88.09,$88.09
 88,,,,,,,,
-,10/24/2026,Expense,22,Rhea's Spa Shop,,Mastercard,,54.92
-,10/24/2026,Expense,22,Rhea's Spa Shop,,Pool Services:Job Materials:Chemicals and Salt,54.92,
+,10/29/2026,Expense,22,Rhea's Spa Shop,,Mastercard,,54.92
+,10/29/2026,Expense,22,Rhea's Spa Shop,,Pool Services:Job Materials:Chemicals and Salt,54.92,
 Total for 88,,,,,,,$54.92,$54.92
 13,,,,,,,,
-,10/25/2026,Invoice,1005,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),54.00,
-,10/25/2026,Invoice,1005,Hartley Outdoor Supply:81 Lark Lane,Weekly Pool Cleaning Service,Pool Services,,50.00
-,10/25/2026,Invoice,1005,Hartley Outdoor Supply:81 Lark Lane,,County Sales Tax Payable,,4.00
+,10/30/2026,Invoice,1005,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),54.00,
+,10/30/2026,Invoice,1005,Hartley Outdoor Supply:81 Lark Lane,Weekly Pool Cleaning Service,Pool Services,,50.00
+,10/30/2026,Invoice,1005,Hartley Outdoor Supply:81 Lark Lane,,County Sales Tax Payable,,4.00
 Total for 13,,,,,,,$54.00,$54.00
 64,,,,,,,,
-,10/25/2026,Invoice,1018,Tacos by Florencia,,Accounts Receivable (A/R),80.00,
-,10/25/2026,Invoice,1018,Tacos by Florencia,Weekly Pool Cleaning Service,Pool Services,,80.00
+,10/30/2026,Invoice,1018,Tacos by Florencia,,Accounts Receivable (A/R),80.00,
+,10/30/2026,Invoice,1018,Tacos by Florencia,Weekly Pool Cleaning Service,Pool Services,,80.00
 Total for 64,,,,,,,$80.00,$80.00
 84,,,,,,,,
-,10/25/2026,Check,,Eric Halvorsen,,Checking,,100.00
-,10/25/2026,Check,,Eric Halvorsen,Consulting,Legal & Professional Fees:Lawyer,100.00,
+,10/30/2026,Check,,Eric Halvorsen,,Checking,,100.00
+,10/30/2026,Check,,Eric Halvorsen,Consulting,Legal & Professional Fees:Lawyer,100.00,
 Total for 84,,,,,,,$100.00,$100.00
 135,,,,,,,,
-,10/25/2026,Cash Expense,,Sal's Noodle House,,Checking,,5.66
-,10/25/2026,Cash Expense,,Sal's Noodle House,,Meals and Entertainment,5.66,
+,10/30/2026,Cash Expense,,Sal's Noodle House,,Checking,,5.66
+,10/30/2026,Cash Expense,,Sal's Noodle House,,Meals and Entertainment,5.66,
 Total for 135,,,,,,,$5.66,$5.66
 136,,,,,,,,
-,10/25/2026,Cash Expense,,Bubbles Clean Car Wash,,Checking,,19.99
-,10/25/2026,Cash Expense,,Bubbles Clean Car Wash,,Automobile,19.99,
+,10/30/2026,Cash Expense,,Bubbles Clean Car Wash,,Checking,,19.99
+,10/30/2026,Cash Expense,,Bubbles Clean Car Wash,,Automobile,19.99,
 Total for 136,,,,,,,$19.99,$19.99
 132,,,,,,,,
-,10/26/2026,Cash Expense,,Ortiz's Fuel Depot,,Checking,,52.14
-,10/26/2026,Cash Expense,,Ortiz's Fuel Depot,,Automobile:Fuel,52.14,
+,10/31/2026,Cash Expense,,Ortiz's Fuel Depot,,Checking,,52.14
+,10/31/2026,Cash Expense,,Ortiz's Fuel Depot,,Automobile:Fuel,52.14,
 Total for 132,,,,,,,$52.14,$52.14
 133,,,,,,,,
-,10/26/2026,Check,70,Ortiz's Fuel Depot,,Checking,,185.00
-,10/26/2026,Check,70,Ortiz's Fuel Depot,,Maintenance and Repair,185.00,
+,10/31/2026,Check,70,Ortiz's Fuel Depot,,Checking,,185.00
+,10/31/2026,Check,70,Ortiz's Fuel Depot,,Maintenance and Repair,185.00,
 Total for 133,,,,,,,$185.00,$185.00
 1,,,,,,,,
-,10/27/2026,Bill,,Whitcombe Assurance Groups,Opening Balance,Accounts Payable (A/P),,"2,000.00"
-,10/27/2026,Bill,,Whitcombe Assurance Groups,,Miscellaneous,"2,000.00",
+,11/01/2026,Bill,,Whitcombe Assurance Groups,Opening Balance,Accounts Payable (A/P),,"2,000.00"
+,11/01/2026,Bill,,Whitcombe Assurance Groups,,Miscellaneous,"2,000.00",
 Total for 1,,,,,,,"$2,000.00","$2,000.00"
 19,,,,,,,,
-,10/27/2026,Bill,,Whitcombe Assurance Groups,,Accounts Payable (A/P),,241.23
-,10/27/2026,Bill,,Whitcombe Assurance Groups,,Insurance,241.23,
+,11/01/2026,Bill,,Whitcombe Assurance Groups,,Accounts Payable (A/P),,241.23
+,11/01/2026,Bill,,Whitcombe Assurance Groups,,Insurance,241.23,
 Total for 19,,,,,,,$241.23,$241.23
 61,,,,,,,,
-,10/27/2026,Payment,1886,Fast Vans,,Checking,694.00,
-,10/27/2026,Payment,1886,Fast Vans,,Accounts Receivable (A/R),,694.00
+,11/01/2026,Payment,1886,Fast Vans,,Checking,694.00,
+,11/01/2026,Payment,1886,Fast Vans,,Accounts Receivable (A/R),,694.00
 Total for 61,,,,,,,$694.00,$694.00
 104,,,,,,,,
-,10/27/2026,Bill Payment (Check),11,Vale Properties,,Checking,,900.00
-,10/27/2026,Bill Payment (Check),11,Vale Properties,,Accounts Payable (A/P),900.00,
+,11/01/2026,Bill Payment (Check),11,Vale Properties,,Checking,,900.00
+,11/01/2026,Bill Payment (Check),11,Vale Properties,,Accounts Payable (A/P),900.00,
 Total for 104,,,,,,,$900.00,$900.00
 36,,,,,,,,
-,10/28/2026,Check,2,Garrity Cups,,Checking,,18.08
-,10/28/2026,Check,2,Garrity Cups,Office paper and toner,Office Expenses,18.08,
+,11/02/2026,Check,2,Garrity Cups,,Checking,,18.08
+,11/02/2026,Check,2,Garrity Cups,Office paper and toner,Office Expenses,18.08,
 Total for 36,,,,,,,$18.08,$18.08
 56,,,,,,,,
-,10/28/2026,Expense,50,Rhea's Spa Shop,,Mastercard,,82.45
-,10/28/2026,Expense,50,Rhea's Spa Shop,,Job Expenses:Job Materials:Chemicals and Salt,82.45,
+,11/02/2026,Expense,50,Rhea's Spa Shop,,Mastercard,,82.45
+,11/02/2026,Expense,50,Rhea's Spa Shop,,Job Expenses:Job Materials:Chemicals and Salt,82.45,
 Total for 56,,,,,,,$82.45,$82.45
 83,,,,,,,,
-,10/28/2026,Expense,13,Doyle Hardware,,Checking,,215.66
-,10/28/2026,Expense,13,Doyle Hardware,,Job Expenses:Job Materials:Pumps and Plumbing,215.66,
+,11/02/2026,Expense,13,Doyle Hardware,,Checking,,215.66
+,11/02/2026,Expense,13,Doyle Hardware,,Job Expenses:Job Materials:Pumps and Plumbing,215.66,
 Total for 83,,,,,,,$215.66,$215.66
 11,,,,,,,,
-,10/29/2026,Sales Receipt,1003,Owen Brightwell,,Checking,337.50,
-,10/29/2026,Sales Receipt,1003,Owen Brightwell,Custom pool plan,Consulting income,,337.50
+,11/03/2026,Sales Receipt,1003,Owen Brightwell,,Checking,337.50,
+,11/03/2026,Sales Receipt,1003,Owen Brightwell,Custom pool plan,Consulting income,,337.50
 Total for 11,,,,,,,$337.50,$337.50
 5,,,,,,,,
-,10/30/2026,Deposit,,,Opening Balance,Savings,600.00,
-,10/30/2026,Deposit,,,,Opening Balance Equity,,600.00
+,11/04/2026,Deposit,,,Opening Balance,Savings,600.00,
+,11/04/2026,Deposit,,,,Opening Balance Equity,,600.00
 Total for 5,,,,,,,$600.00,$600.00
 47,,,,,,,,
-,10/30/2026,Sales Receipt,1014,Andres Delvalle,,Undeposited Funds,140.00,
-,10/30/2026,Sales Receipt,1014,Andres Delvalle,Weekly Pool Cleaning Service,Pool Services,,140.00
+,11/04/2026,Sales Receipt,1014,Andres Delvalle,,Undeposited Funds,140.00,
+,11/04/2026,Sales Receipt,1014,Andres Delvalle,Weekly Pool Cleaning Service,Pool Services,,140.00
 Total for 47,,,,,,,$140.00,$140.00
 116,,,,,,,,
-,10/30/2026,Payment,,Tacos by Florencia,,Undeposited Funds,80.00,
-,10/30/2026,Payment,,Tacos by Florencia,,Accounts Receivable (A/R),,80.00
+,11/04/2026,Payment,,Tacos by Florencia,,Undeposited Funds,80.00,
+,11/04/2026,Payment,,Tacos by Florencia,,Accounts Receivable (A/R),,80.00
 Total for 116,,,,,,,$80.00,$80.00
 137,,,,,,,,
-,10/30/2026,Cash Expense,,Sal's Noodle House,,Checking,,3.86
-,10/30/2026,Cash Expense,,Sal's Noodle House,,Meals and Entertainment,3.86,
+,11/04/2026,Cash Expense,,Sal's Noodle House,,Checking,,3.86
+,11/04/2026,Cash Expense,,Sal's Noodle House,,Meals and Entertainment,3.86,
 Total for 137,,,,,,,$3.86,$3.86
 7,,,,,,,,
-,10/31/2026,Journal Entry,,,Opening Balance,Loan Payable,,"4,000.00"
-,10/31/2026,Journal Entry,,,Opening Balance,Opening Balance Equity,"4,000.00",
+,11/05/2026,Journal Entry,,,Opening Balance,Loan Payable,,"4,000.00"
+,11/05/2026,Journal Entry,,,Opening Balance,Opening Balance Equity,"4,000.00",
 Total for 7,,,,,,,"$4,000.00","$4,000.00"
 8,,,,,,,,
-,10/31/2026,Journal Entry,,,Opening Balance,Notes Payable,,"25,000.00"
-,10/31/2026,Journal Entry,,,Opening Balance,Opening Balance Equity,"25,000.00",
+,11/05/2026,Journal Entry,,,Opening Balance,Notes Payable,,"25,000.00"
+,11/05/2026,Journal Entry,,,Opening Balance,Opening Balance Equity,"25,000.00",
 Total for 8,,,,,,,"$25,000.00","$25,000.00"
 9,,,,,,,,
-,10/31/2026,Invoice,1001,Ada's Orchid Gardens,"Main pool, spa, and deck drains",Accounts Receivable (A/R),108.00,
-,10/31/2026,Invoice,1001,Ada's Orchid Gardens,Weekly Pool Cleaning Service,Pool Services,,100.00
-,10/31/2026,Invoice,1001,Ada's Orchid Gardens,,County Sales Tax Payable,,8.00
+,11/05/2026,Invoice,1001,Ada's Orchid Gardens,"Main pool, spa, and deck drains",Accounts Receivable (A/R),108.00,
+,11/05/2026,Invoice,1001,Ada's Orchid Gardens,Weekly Pool Cleaning Service,Pool Services,,100.00
+,11/05/2026,Invoice,1001,Ada's Orchid Gardens,,County Sales Tax Payable,,8.00
 Total for 9,,,,,,,$108.00,$108.00
 22,,,,,,,,
-,10/31/2026,Bill Payment (Check),1,Whitcombe Assurance Groups,,Checking,,"2,000.00"
-,10/31/2026,Bill Payment (Check),1,Whitcombe Assurance Groups,,Accounts Payable (A/P),"2,000.00",
+,11/05/2026,Bill Payment (Check),1,Whitcombe Assurance Groups,,Checking,,"2,000.00"
+,11/05/2026,Bill Payment (Check),1,Whitcombe Assurance Groups,,Accounts Payable (A/P),"2,000.00",
 Total for 22,,,,,,,"$2,000.00","$2,000.00"
 25,,,,,,,,
-,10/31/2026,Bill,,Kessler Timber and Building Supplies,,Accounts Payable (A/P),,103.55
-,10/31/2026,Bill,,Kessler Timber and Building Supplies,Decking boards,Job Expenses:Job Materials:Decks and Coping,103.55,
+,11/05/2026,Bill,,Kessler Timber and Building Supplies,,Accounts Payable (A/P),,103.55
+,11/05/2026,Bill,,Kessler Timber and Building Supplies,Decking boards,Job Expenses:Job Materials:Decks and Coping,103.55,
 Total for 25,,,,,,,$103.55,$103.55
 27,,,,,,,,
-,10/31/2026,Invoice,1009,Derek Ashforth,,Accounts Receivable (A/R),103.55,
-,10/31/2026,Invoice,1009,Derek Ashforth,Decking boards,Services,,103.55
+,11/05/2026,Invoice,1009,Derek Ashforth,,Accounts Receivable (A/R),103.55,
+,11/05/2026,Invoice,1009,Derek Ashforth,Decking boards,Services,,103.55
 Total for 27,,,,,,,$103.55,$103.55
 99,,,,,,,,
-,10/31/2026,Invoice,1032,Derek Ashforth,,Accounts Receivable (A/R),414.72,
-,10/31/2026,Invoice,1032,Derek Ashforth,Salt,Pool Services:Job Materials:Chemicals and Salt,,300.00
-,10/31/2026,Invoice,1032,Derek Ashforth,Waterline Tiles,Pool Services:Job Materials:Filters and Pool Lights,,84.00
-,10/31/2026,Invoice,1032,Derek Ashforth,,County Sales Tax Payable,,30.72
+,11/05/2026,Invoice,1032,Derek Ashforth,,Accounts Receivable (A/R),414.72,
+,11/05/2026,Invoice,1032,Derek Ashforth,Salt,Pool Services:Job Materials:Chemicals and Salt,,300.00
+,11/05/2026,Invoice,1032,Derek Ashforth,Waterline Tiles,Pool Services:Job Materials:Filters and Pool Lights,,84.00
+,11/05/2026,Invoice,1032,Derek Ashforth,,County Sales Tax Payable,,30.72
 Total for 99,,,,,,,$414.72,$414.72
 31,,,,,,,,
-,11/01/2026,Payment,6552,Ada's Orchid Gardens,,Undeposited Funds,108.00,
-,11/01/2026,Payment,6552,Ada's Orchid Gardens,,Accounts Receivable (A/R),,108.00
+,11/06/2026,Payment,6552,Ada's Orchid Gardens,,Undeposited Funds,108.00,
+,11/06/2026,Payment,6552,Ada's Orchid Gardens,,Accounts Receivable (A/R),,108.00
 Total for 31,,,,,,,$108.00,$108.00
 32,,,,,,,,
-,11/01/2026,Payment,5421,Paul Hensey,,Undeposited Funds,300.00,
-,11/01/2026,Payment,5421,Paul Hensey,,Accounts Receivable (A/R),,300.00
+,11/06/2026,Payment,5421,Paul Hensey,,Undeposited Funds,300.00,
+,11/06/2026,Payment,5421,Paul Hensey,,Accounts Receivable (A/R),,300.00
 Total for 32,,,,,,,$300.00,$300.00
 33,,,,,,,,
-,11/01/2026,Payment,,Hartley Outdoor Supply:81 Lark Lane,,Checking,50.00,
-,11/01/2026,Payment,,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,50.00
+,11/06/2026,Payment,,Hartley Outdoor Supply:81 Lark Lane,,Checking,50.00,
+,11/06/2026,Payment,,Hartley Outdoor Supply:81 Lark Lane,,Accounts Receivable (A/R),,50.00
 Total for 33,,,,,,,$50.00,$50.00
 34,,,,,,,,
-,11/01/2026,Invoice,1010,Lindgren Consulting,,Accounts Receivable (A/R),375.00,
-,11/01/2026,Invoice,1010,Lindgren Consulting,Custom pool plan,Consulting income,,375.00
+,11/06/2026,Invoice,1010,Lindgren Consulting,,Accounts Receivable (A/R),375.00,
+,11/06/2026,Invoice,1010,Lindgren Consulting,Custom pool plan,Consulting income,,375.00
 Total for 34,,,,,,,$375.00,$375.00
 37,,,,,,,,
-,11/01/2026,Bill Payment (Check),3,Pens by Patrice,,Checking,,75.00
-,11/01/2026,Bill Payment (Check),3,Pens by Patrice,,Accounts Payable (A/P),75.00,
+,11/06/2026,Bill Payment (Check),3,Pens by Patrice,,Checking,,75.00
+,11/06/2026,Bill Payment (Check),3,Pens by Patrice,,Accounts Payable (A/P),75.00,
 Total for 37,,,,,,,$75.00,$75.00
 38,,,,,,,,
-,11/01/2026,Sales Receipt,1011,Ivo's Bagel,,Undeposited Funds,78.75,
-,11/01/2026,Sales Receipt,1011,Ivo's Bagel,Leak Detection Services,Leak Detection Services,,87.50
-,11/01/2026,Sales Receipt,1011,Ivo's Bagel,Discount,Discounts given,8.75,
+,11/06/2026,Sales Receipt,1011,Ivo's Bagel,,Undeposited Funds,78.75,
+,11/06/2026,Sales Receipt,1011,Ivo's Bagel,Leak Detection Services,Leak Detection Services,,87.50
+,11/06/2026,Sales Receipt,1011,Ivo's Bagel,Discount,Discounts given,8.75,
 Total for 38,,,,,,,$87.50,$87.50
 40,,,,,,,,
-,11/01/2026,Payment,2064,Derek Ashforth,,Checking,103.55,
-,11/01/2026,Payment,2064,Derek Ashforth,,Accounts Receivable (A/R),,103.55
+,11/06/2026,Payment,2064,Derek Ashforth,,Checking,103.55,
+,11/06/2026,Payment,2064,Derek Ashforth,,Accounts Receivable (A/R),,103.55
 Total for 40,,,,,,,$103.55,$103.55
 44,,,,,,,,
-,11/01/2026,Bill,,Marco's Speedy Collision Shop,,Accounts Payable (A/P),,755.00
-,11/01/2026,Bill,,Marco's Speedy Collision Shop,Repairs on the service van,Maintenance and Repair:Equipment Repairs,755.00,
+,11/06/2026,Bill,,Marco's Speedy Collision Shop,,Accounts Payable (A/P),,755.00
+,11/06/2026,Bill,,Marco's Speedy Collision Shop,Repairs on the service van,Maintenance and Repair:Equipment Repairs,755.00,
 Total for 44,,,,,,,$755.00,$755.00
 49,,,,,,,,
-,11/01/2026,Invoice,1015,Brandt Dental Laboratory,,Accounts Receivable (A/R),954.75,
-,11/01/2026,Invoice,1015,Brandt Dental Laboratory,Custom pool plan,Consulting income,,300.00
-,11/01/2026,Invoice,1015,Brandt Dental Laboratory,Installation of pool equipment,Pool Services:Labor:Installation,,250.00
-,11/01/2026,Invoice,1015,Brandt Dental Laboratory,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
-,11/01/2026,Invoice,1015,Brandt Dental Laboratory,Waterline Tiles,Pool Services:Job Materials:Filters and Pool Lights,,180.00
-,11/01/2026,Invoice,1015,Brandt Dental Laboratory,Discount,Discounts given,50.25,
+,11/06/2026,Invoice,1015,Brandt Dental Laboratory,,Accounts Receivable (A/R),954.75,
+,11/06/2026,Invoice,1015,Brandt Dental Laboratory,Custom pool plan,Consulting income,,300.00
+,11/06/2026,Invoice,1015,Brandt Dental Laboratory,Installation of pool equipment,Pool Services:Labor:Installation,,250.00
+,11/06/2026,Invoice,1015,Brandt Dental Laboratory,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
+,11/06/2026,Invoice,1015,Brandt Dental Laboratory,Waterline Tiles,Pool Services:Job Materials:Filters and Pool Lights,,180.00
+,11/06/2026,Invoice,1015,Brandt Dental Laboratory,Discount,Discounts given,50.25,
 Total for 49,,,,,,,"$1,005.00","$1,005.00"
 50,,,,,,,,
-,11/01/2026,Bill Payment (Credit Card),1,Bay Telephone,,Mastercard,,74.36
-,11/01/2026,Bill Payment (Credit Card),1,Bay Telephone,,Accounts Payable (A/P),74.36,
+,11/06/2026,Bill Payment (Credit Card),1,Bay Telephone,,Mastercard,,74.36
+,11/06/2026,Bill Payment (Credit Card),1,Bay Telephone,,Accounts Payable (A/P),74.36,
 Total for 50,,,,,,,$74.36,$74.36
 51,,,,,,,,
-,11/01/2026,Expense,1,Quinn Machinery Rental,,Mastercard,,112.00
-,11/01/2026,Expense,1,Quinn Machinery Rental,Pump rental for 5 days,Equipment Rental,112.00,
+,11/06/2026,Expense,1,Quinn Machinery Rental,,Mastercard,,112.00
+,11/06/2026,Expense,1,Quinn Machinery Rental,Pump rental for 5 days,Equipment Rental,112.00,
 Total for 51,,,,,,,$112.00,$112.00
 55,,,,,,,,
-,11/01/2026,Expense,,Fox Advertising,,Mastercard,,74.86
-,11/01/2026,Expense,,Fox Advertising,,Advertising,74.86,
+,11/06/2026,Expense,,Fox Advertising,,Mastercard,,74.86
+,11/06/2026,Expense,,Fox Advertising,,Advertising,74.86,
 Total for 55,,,,,,,$74.86,$74.86
 62,,,,,,,,
-,11/01/2026,Deposit,,,,Checking,218.75,
-,11/01/2026,Deposit,,,,Undeposited Funds,,140.00
-,11/01/2026,Deposit,,,,Undeposited Funds,,78.75
+,11/06/2026,Deposit,,,,Checking,218.75,
+,11/06/2026,Deposit,,,,Undeposited Funds,,140.00
+,11/06/2026,Deposit,,,,Undeposited Funds,,78.75
 Total for 62,,,,,,,$218.75,$218.75
 65,,,,,,,,
-,11/01/2026,Invoice,1019,Tacos by Florencia,,Accounts Receivable (A/R),80.00,
-,11/01/2026,Invoice,1019,Tacos by Florencia,Weekly Pool Cleaning Service,Pool Services,,80.00
+,11/06/2026,Invoice,1019,Tacos by Florencia,,Accounts Receivable (A/R),80.00,
+,11/06/2026,Invoice,1019,Tacos by Florencia,Weekly Pool Cleaning Service,Pool Services,,80.00
 Total for 65,,,,,,,$80.00,$80.00
 66,,,,,,,,
-,11/01/2026,Refund,1020,Ivo's Bagel,,Checking,,87.50
-,11/01/2026,Refund,1020,Ivo's Bagel,Refund - Leak repair did not hold,Leak Detection Services,87.50,
+,11/06/2026,Refund,1020,Ivo's Bagel,,Checking,,87.50
+,11/06/2026,Refund,1020,Ivo's Bagel,Refund - Leak repair did not hold,Leak Detection Services,87.50,
 Total for 66,,,,,,,$87.50,$87.50
 69,,,,,,,,
-,11/01/2026,Invoice,1023,Blue Fern Cafe,,Accounts Receivable (A/R),70.00,
-,11/01/2026,Invoice,1023,Blue Fern Cafe,Leak Detection Services,Leak Detection Services,,70.00
+,11/06/2026,Invoice,1023,Blue Fern Cafe,,Accounts Receivable (A/R),70.00,
+,11/06/2026,Invoice,1023,Blue Fern Cafe,Leak Detection Services,Leak Detection Services,,70.00
 Total for 69,,,,,,,$70.00,$70.00
 138,,,,,,,,
-,11/01/2026,Check,Debit,Bubbles Clean Car Wash,,Checking,,19.99
-,11/01/2026,Check,Debit,Bubbles Clean Car Wash,,Automobile,19.99,
+,11/06/2026,Check,Debit,Bubbles Clean Car Wash,,Checking,,19.99
+,11/06/2026,Check,Debit,Bubbles Clean Car Wash,,Automobile,19.99,
 Total for 138,,,,,,,$19.99,$19.99
 77,,,,,,,,
-,11/02/2026,Bill Payment (Check),6,NV&P,,Checking,,114.09
-,11/02/2026,Bill Payment (Check),6,NV&P,,Accounts Payable (A/P),114.09,
+,11/07/2026,Bill Payment (Check),6,NV&P,,Checking,,114.09
+,11/07/2026,Bill Payment (Check),6,NV&P,,Accounts Payable (A/P),114.09,
 Total for 77,,,,,,,$114.09,$114.09
 82,,,,,,,,
-,11/02/2026,Bill Payment (Check),45,Ken Albers Masonry,,Checking,,666.00
-,11/02/2026,Bill Payment (Check),45,Ken Albers Masonry,,Accounts Payable (A/P),666.00,
+,11/07/2026,Bill Payment (Check),45,Ken Albers Masonry,,Checking,,666.00
+,11/07/2026,Bill Payment (Check),45,Ken Albers Masonry,,Accounts Payable (A/P),666.00,
 Total for 82,,,,,,,$666.00,$666.00
 89,,,,,,,,
-,11/02/2026,Expense,108,Rhea's Spa Shop,,Checking,,46.98
-,11/02/2026,Expense,108,Rhea's Spa Shop,,Job Expenses,46.98,
+,11/07/2026,Expense,108,Rhea's Spa Shop,,Checking,,46.98
+,11/07/2026,Expense,108,Rhea's Spa Shop,,Job Expenses,46.98,
 Total for 89,,,,,,,$46.98,$46.98
 98,,,,,,,,
-,11/02/2026,Payment,,Derek Ashforth,,Undeposited Funds,81.00,
-,11/02/2026,Payment,,Derek Ashforth,,Accounts Receivable (A/R),,81.00
+,11/07/2026,Payment,,Derek Ashforth,,Undeposited Funds,81.00,
+,11/07/2026,Payment,,Derek Ashforth,,Accounts Receivable (A/R),,81.00
 Total for 98,,,,,,,$81.00,$81.00
 101,,,,,,,,
-,11/02/2026,Payment,,Ada's Orchid Gardens,,Undeposited Funds,220.00,
-,11/02/2026,Payment,,Ada's Orchid Gardens,,Accounts Receivable (A/R),,220.00
+,11/07/2026,Payment,,Ada's Orchid Gardens,,Undeposited Funds,220.00,
+,11/07/2026,Payment,,Ada's Orchid Gardens,,Accounts Receivable (A/R),,220.00
 Total for 101,,,,,,,$220.00,$220.00
 102,,,,,,,,
-,11/02/2026,Deposit,,,,Checking,408.00,
-,11/02/2026,Deposit,,,,Undeposited Funds,,108.00
-,11/02/2026,Deposit,,,,Undeposited Funds,,300.00
+,11/07/2026,Deposit,,,,Checking,408.00,
+,11/07/2026,Deposit,,,,Undeposited Funds,,108.00
+,11/07/2026,Deposit,,,,Undeposited Funds,,300.00
 Total for 102,,,,,,,$408.00,$408.00
 103,,,,,,,,
-,11/02/2026,Invoice,1033,Priya Ramanathan,,Accounts Receivable (A/R),629.10,
-,11/02/2026,Invoice,1033,Priya Ramanathan,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
-,11/02/2026,Invoice,1033,Priya Ramanathan,Custom pool plan,Consulting income,,262.50
-,11/02/2026,Invoice,1033,Priya Ramanathan,Circulation Pump,Pool Services:Job Materials:Filters and Pool Lights,,45.00
-,11/02/2026,Invoice,1033,Priya Ramanathan,,County Sales Tax Payable,,46.60
+,11/07/2026,Invoice,1033,Priya Ramanathan,,Accounts Receivable (A/R),629.10,
+,11/07/2026,Invoice,1033,Priya Ramanathan,Sand Filter,Pool Services:Job Materials:Filters and Pool Lights,,275.00
+,11/07/2026,Invoice,1033,Priya Ramanathan,Custom pool plan,Consulting income,,262.50
+,11/07/2026,Invoice,1033,Priya Ramanathan,Circulation Pump,Pool Services:Job Materials:Filters and Pool Lights,,45.00
+,11/07/2026,Invoice,1033,Priya Ramanathan,,County Sales Tax Payable,,46.60
 Total for 103,,,,,,,$629.10,$629.10
 106,,,,,,,,
-,11/02/2026,Invoice,1034,Halvorsen Fish and Bread,,Accounts Receivable (A/R),78.60,
-,11/02/2026,Invoice,1034,Halvorsen Fish and Bread,Surface Skimming Service,Pool Services,,30.00
-,11/02/2026,Invoice,1034,Halvorsen Fish and Bread,Underwater Lights,Pool Services:Job Materials:Filters and Pool Lights,,45.00
-,11/02/2026,Invoice,1034,Halvorsen Fish and Bread,,County Sales Tax Payable,,3.60
+,11/07/2026,Invoice,1034,Halvorsen Fish and Bread,,Accounts Receivable (A/R),78.60,
+,11/07/2026,Invoice,1034,Halvorsen Fish and Bread,Surface Skimming Service,Pool Services,,30.00
+,11/07/2026,Invoice,1034,Halvorsen Fish and Bread,Underwater Lights,Pool Services:Job Materials:Filters and Pool Lights,,45.00
+,11/07/2026,Invoice,1034,Halvorsen Fish and Bread,,County Sales Tax Payable,,3.60
 Total for 106,,,,,,,$78.60,$78.60
 131,,,,,,,,
-,11/02/2026,Cash Expense,,Ortiz's Fuel Depot,,Checking,,63.15
-,11/02/2026,Cash Expense,,Ortiz's Fuel Depot,,Automobile:Fuel,63.15,
+,11/07/2026,Cash Expense,,Ortiz's Fuel Depot,,Checking,,63.15
+,11/07/2026,Cash Expense,,Ortiz's Fuel Depot,,Automobile:Fuel,63.15,
 Total for 131,,,,,,,$63.15,$63.15
 108,,,,,,,,
-,11/03/2026,Bill,,Pemberton & Associates,,Accounts Payable (A/P),,315.00
-,11/03/2026,Bill,,Pemberton & Associates,,Legal & Professional Fees:Accounting,315.00,
+,11/08/2026,Bill,,Pemberton & Associates,,Accounts Payable (A/P),,315.00
+,11/08/2026,Bill,,Pemberton & Associates,,Legal & Professional Fees:Accounting,315.00,
 Total for 108,,,,,,,$315.00,$315.00
 110,,,,,,,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Pump,Opening Balance Equity,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Pump,Inventory Asset,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Pump,Inventory Asset,160.00,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Pump,Opening Balance Equity,,160.00
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Pump,Opening Balance Equity,,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Pump,Inventory Asset,,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Pump,Inventory Asset,160.00,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Pump,Opening Balance Equity,,160.00
 Total for 110,,,,,,,$160.00,$160.00
 111,,,,,,,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Return Jets,Opening Balance Equity,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Return Jets,Inventory Asset,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Return Jets,Inventory Asset,7.50,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Return Jets,Opening Balance Equity,,7.50
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Return Jets,Opening Balance Equity,,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Return Jets,Inventory Asset,,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Return Jets,Inventory Asset,7.50,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Return Jets,Opening Balance Equity,,7.50
 Total for 111,,,,,,,$7.50,$7.50
 112,,,,,,,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for PVC Pipes,Opening Balance Equity,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for PVC Pipes,Inventory Asset,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for PVC Pipes,Inventory Asset,25.00,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for PVC Pipes,Opening Balance Equity,,25.00
+,11/08/2026,Inventory Adjust,START,,Opening inventory for PVC Pipes,Opening Balance Equity,,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for PVC Pipes,Inventory Asset,,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for PVC Pipes,Inventory Asset,25.00,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for PVC Pipes,Opening Balance Equity,,25.00
 Total for 112,,,,,,,$25.00,$25.00
 113,,,,,,,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Sand Filter,Opening Balance Equity,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Sand Filter,Inventory Asset,,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Sand Filter,Inventory Asset,375.00,
-,11/03/2026,Inventory Adjust,START,,Opening inventory for Sand Filter,Opening Balance Equity,,375.00
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Sand Filter,Opening Balance Equity,,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Sand Filter,Inventory Asset,,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Sand Filter,Inventory Asset,375.00,
+,11/08/2026,Inventory Adjust,START,,Opening inventory for Sand Filter,Opening Balance Equity,,375.00
 Total for 113,,,,,,,$375.00,$375.00
 115,,,,,,,,
-,11/03/2026,Check,75,Doyle Hardware,,Checking,,228.75
-,11/03/2026,Check,75,Doyle Hardware,Sand Filter,Inventory Asset,125.00,
-,11/03/2026,Check,75,Doyle Hardware,Return Jets,Inventory Asset,11.25,
-,11/03/2026,Check,75,Doyle Hardware,PVC Pipes,Inventory Asset,62.50,
-,11/03/2026,Check,75,Doyle Hardware,Circulation Pump,Inventory Asset,30.00,
+,11/08/2026,Check,75,Doyle Hardware,,Checking,,228.75
+,11/08/2026,Check,75,Doyle Hardware,Sand Filter,Inventory Asset,125.00,
+,11/08/2026,Check,75,Doyle Hardware,Return Jets,Inventory Asset,11.25,
+,11/08/2026,Check,75,Doyle Hardware,PVC Pipes,Inventory Asset,62.50,
+,11/08/2026,Check,75,Doyle Hardware,Circulation Pump,Inventory Asset,30.00,
 Total for 115,,,,,,,$228.75,$228.75
 117,,,,,,,,
-,11/03/2026,Bill Payment (Credit Card),1,Bay Telephone,,Mastercard,,56.50
-,11/03/2026,Bill Payment (Credit Card),1,Bay Telephone,,Accounts Payable (A/P),56.50,
+,11/08/2026,Bill Payment (Credit Card),1,Bay Telephone,,Mastercard,,56.50
+,11/08/2026,Bill Payment (Credit Card),1,Bay Telephone,,Accounts Payable (A/P),56.50,
 Total for 117,,,,,,,$56.50,$56.50
 118,,,,,,,,
-,11/03/2026,Bill Payment (Credit Card),1,Kessler Timber and Building Supplies,,Mastercard,,103.55
-,11/03/2026,Bill Payment (Credit Card),1,Kessler Timber and Building Supplies,,Accounts Payable (A/P),103.55,
+,11/08/2026,Bill Payment (Credit Card),1,Kessler Timber and Building Supplies,,Mastercard,,103.55
+,11/08/2026,Bill Payment (Credit Card),1,Kessler Timber and Building Supplies,,Accounts Payable (A/P),103.55,
 Total for 118,,,,,,,$103.55,$103.55
 119,,,,,,,,
-,11/03/2026,Invoice,1035,Alan Yee,,Accounts Receivable (A/R),314.28,
-,11/03/2026,Invoice,1035,Alan Yee,Sand Filter,Sales of Product Income,,275.00
-,11/03/2026,Invoice,1035,Alan Yee,Sand Filter,Inventory Asset,,125.00
-,11/03/2026,Invoice,1035,Alan Yee,Sand Filter,Cost of Goods Sold,125.00,
-,11/03/2026,Invoice,1035,Alan Yee,PVC Pipes,Sales of Product Income,,16.00
-,11/03/2026,Invoice,1035,Alan Yee,PVC Pipes,Inventory Asset,,10.00
-,11/03/2026,Invoice,1035,Alan Yee,PVC Pipes,Cost of Goods Sold,10.00,
-,11/03/2026,Invoice,1035,Alan Yee,,County Sales Tax Payable,,23.28
+,11/08/2026,Invoice,1035,Alan Yee,,Accounts Receivable (A/R),314.28,
+,11/08/2026,Invoice,1035,Alan Yee,Sand Filter,Sales of Product Income,,275.00
+,11/08/2026,Invoice,1035,Alan Yee,Sand Filter,Inventory Asset,,125.00
+,11/08/2026,Invoice,1035,Alan Yee,Sand Filter,Cost of Goods Sold,125.00,
+,11/08/2026,Invoice,1035,Alan Yee,PVC Pipes,Sales of Product Income,,16.00
+,11/08/2026,Invoice,1035,Alan Yee,PVC Pipes,Inventory Asset,,10.00
+,11/08/2026,Invoice,1035,Alan Yee,PVC Pipes,Cost of Goods Sold,10.00,
+,11/08/2026,Invoice,1035,Alan Yee,,County Sales Tax Payable,,23.28
 Total for 119,,,,,,,$449.28,$449.28
 120,,,,,,,,
-,11/03/2026,Payment,,Fast Vans,,Undeposited Funds,"1,675.52",
-,11/03/2026,Payment,,Fast Vans,,Accounts Receivable (A/R),,"1,675.52"
+,11/08/2026,Payment,,Fast Vans,,Undeposited Funds,"1,675.52",
+,11/08/2026,Payment,,Fast Vans,,Accounts Receivable (A/R),,"1,675.52"
 Total for 120,,,,,,,"$1,675.52","$1,675.52"
 121,,,,,,,,
-,11/03/2026,Deposit,,,,Checking,868.15,
-,11/03/2026,Deposit,,,,Undeposited Funds,,226.75
-,11/03/2026,Deposit,,,,Undeposited Funds,,460.40
-,11/03/2026,Deposit,,,,Undeposited Funds,,80.00
-,11/03/2026,Deposit,,,,Undeposited Funds,,81.00
-,11/03/2026,Deposit,,,,Undeposited Funds,,220.00
-,11/03/2026,Deposit,,,Transfer to savings,Savings,200.00,
+,11/08/2026,Deposit,,,,Checking,868.15,
+,11/08/2026,Deposit,,,,Undeposited Funds,,226.75
+,11/08/2026,Deposit,,,,Undeposited Funds,,460.40
+,11/08/2026,Deposit,,,,Undeposited Funds,,80.00
+,11/08/2026,Deposit,,,,Undeposited Funds,,81.00
+,11/08/2026,Deposit,,,,Undeposited Funds,,220.00
+,11/08/2026,Deposit,,,Transfer to savings,Savings,200.00,
 Total for 121,,,,,,,"$1,068.15","$1,068.15"
 122,,,,,,,,
-,11/03/2026,Expense,1,Ortiz's Fuel Depot,,Mastercard,,52.56
-,11/03/2026,Expense,1,Ortiz's Fuel Depot,,Automobile:Fuel,52.56,
+,11/08/2026,Expense,1,Ortiz's Fuel Depot,,Mastercard,,52.56
+,11/08/2026,Expense,1,Ortiz's Fuel Depot,,Automobile:Fuel,52.56,
 Total for 122,,,,,,,$52.56,$52.56
 126,,,,,,,,
-,11/03/2026,Bill,,Kessler Timber and Building Supplies,,Accounts Payable (A/P),,205.00
-,11/03/2026,Bill,,Kessler Timber and Building Supplies,Circulation Pump,Inventory Asset,80.00,
-,11/03/2026,Bill,,Kessler Timber and Building Supplies,Sand Filter,Inventory Asset,125.00,
+,11/08/2026,Bill,,Kessler Timber and Building Supplies,,Accounts Payable (A/P),,205.00
+,11/08/2026,Bill,,Kessler Timber and Building Supplies,Circulation Pump,Inventory Asset,80.00,
+,11/08/2026,Bill,,Kessler Timber and Building Supplies,Sand Filter,Inventory Asset,125.00,
 Total for 126,,,,,,,$205.00,$205.00
 127,,,,,,,,
-,11/03/2026,Expense,76,Joy Arden,,Checking,,75.00
-,11/03/2026,Expense,76,Joy Arden,Legal advice,Legal & Professional Fees,75.00,
+,11/08/2026,Expense,76,Joy Arden,,Checking,,75.00
+,11/08/2026,Expense,76,Joy Arden,Legal advice,Legal & Professional Fees,75.00,
 Total for 127,,,,,,,$75.00,$75.00
 128,,,,,,,,
-,11/03/2026,Payment,,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Undeposited Funds,387.00,
-,11/03/2026,Payment,,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,387.00
+,11/08/2026,Payment,,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Undeposited Funds,387.00,
+,11/08/2026,Payment,,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),,387.00
 Total for 128,,,,,,,$387.00,$387.00
 129,,,,,,,,
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),477.50,
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Salt,Pool Services:Job Materials:Chemicals and Salt,,50.00
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,25 lb. bucket,Pool Services:Job Materials:Chemicals and Salt,,50.00
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Weekly Pool Cleaning Service,Pool Services,,87.50
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Sand Filter,Sales of Product Income,,275.00
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Sand Filter,Inventory Asset,,125.00
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Sand Filter,Cost of Goods Sold,125.00,
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Circulation Pump,Sales of Product Income,,15.00
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Circulation Pump,Inventory Asset,,10.00
-,11/03/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Circulation Pump,Cost of Goods Sold,10.00,
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,,Accounts Receivable (A/R),477.50,
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Salt,Pool Services:Job Materials:Chemicals and Salt,,50.00
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,25 lb. bucket,Pool Services:Job Materials:Chemicals and Salt,,50.00
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Weekly Pool Cleaning Service,Pool Services,,87.50
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Sand Filter,Sales of Product Income,,275.00
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Sand Filter,Inventory Asset,,125.00
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Sand Filter,Cost of Goods Sold,125.00,
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Circulation Pump,Sales of Product Income,,15.00
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Circulation Pump,Inventory Asset,,10.00
+,11/08/2026,Invoice,1036,Hartley Outdoor Supply:0412 Harbor Ridge Ln,Circulation Pump,Cost of Goods Sold,10.00,
 Total for 129,,,,,,,$612.50,$612.50
 130,,,,,,,,
-,11/03/2026,Invoice,1037,Rosenberger Family Market,,Accounts Receivable (A/R),362.07,
-,11/03/2026,Invoice,1037,Rosenberger Family Market,Sand Filter,Sales of Product Income,,275.00
-,11/03/2026,Invoice,1037,Rosenberger Family Market,Sand Filter,Inventory Asset,,125.00
-,11/03/2026,Invoice,1037,Rosenberger Family Market,Sand Filter,Cost of Goods Sold,125.00,
-,11/03/2026,Invoice,1037,Rosenberger Family Market,Circulation Pump,Sales of Product Income,,12.75
-,11/03/2026,Invoice,1037,Rosenberger Family Market,Circulation Pump,Inventory Asset,,10.00
-,11/03/2026,Invoice,1037,Rosenberger Family Market,Circulation Pump,Cost of Goods Sold,10.00,
-,11/03/2026,Invoice,1037,Rosenberger Family Market,Plaster for pool resurfacing,Pool Services:Job Materials:Filters and Pool Lights,,47.50
-,11/03/2026,Invoice,1037,Rosenberger Family Market,,County Sales Tax Payable,,26.82
+,11/08/2026,Invoice,1037,Rosenberger Family Market,,Accounts Receivable (A/R),362.07,
+,11/08/2026,Invoice,1037,Rosenberger Family Market,Sand Filter,Sales of Product Income,,275.00
+,11/08/2026,Invoice,1037,Rosenberger Family Market,Sand Filter,Inventory Asset,,125.00
+,11/08/2026,Invoice,1037,Rosenberger Family Market,Sand Filter,Cost of Goods Sold,125.00,
+,11/08/2026,Invoice,1037,Rosenberger Family Market,Circulation Pump,Sales of Product Income,,12.75
+,11/08/2026,Invoice,1037,Rosenberger Family Market,Circulation Pump,Inventory Asset,,10.00
+,11/08/2026,Invoice,1037,Rosenberger Family Market,Circulation Pump,Cost of Goods Sold,10.00,
+,11/08/2026,Invoice,1037,Rosenberger Family Market,Plaster for pool resurfacing,Pool Services:Job Materials:Filters and Pool Lights,,47.50
+,11/08/2026,Invoice,1037,Rosenberger Family Market,,County Sales Tax Payable,,26.82
 Total for 130,,,,,,,$497.07,$497.07
 134,,,,,,,,
-,11/06/2026,Cash Expense,,Rhea's Spa Shop,,Checking,,23.50
-,11/06/2026,Cash Expense,,Rhea's Spa Shop,,Job Expenses:Job Materials:Chemicals and Salt,23.50,
+,11/11/2026,Cash Expense,,Rhea's Spa Shop,,Checking,,23.50
+,11/11/2026,Cash Expense,,Rhea's Spa Shop,,Job Expenses:Job Materials:Chemicals and Salt,23.50,
 Total for 134,,,,,,,$23.50,$23.50
 140,,,,,,,,
-,11/08/2026,Credit Card Expense,,Sal's Noodle House,Lunch for service crew 102,Mastercard,,18.97
-,11/08/2026,Credit Card Expense,,Sal's Noodle House,,Meals and Entertainment,18.97,
+,11/13/2026,Credit Card Expense,,Sal's Noodle House,Lunch for service crew 102,Mastercard,,18.97
+,11/13/2026,Credit Card Expense,,Sal's Noodle House,,Meals and Entertainment,18.97,
 Total for 140,,,,,,,$18.97,$18.97
 141,,,,,,,,
-,11/08/2026,Credit Card Expense,,Bubbles Clean Car Wash,,Mastercard,,19.99
-,11/08/2026,Credit Card Expense,,Bubbles Clean Car Wash,,Automobile,19.99,
+,11/13/2026,Credit Card Expense,,Bubbles Clean Car Wash,,Mastercard,,19.99
+,11/13/2026,Credit Card Expense,,Bubbles Clean Car Wash,,Automobile,19.99,
 Total for 141,,,,,,,$19.99,$19.99
 143,,,,,,,,
-,11/09/2026,Credit Card Expense,,Doyle Hardware,,Mastercard,,42.40
-,11/09/2026,Credit Card Expense,,Doyle Hardware,,Job Expenses:Job Materials:Decks and Coping,42.40,
+,11/14/2026,Credit Card Expense,,Doyle Hardware,,Mastercard,,42.40
+,11/14/2026,Credit Card Expense,,Doyle Hardware,,Job Expenses:Job Materials:Decks and Coping,42.40,
 Total for 143,,,,,,,$42.40,$42.40
 142,,,,,,,,
-,11/15/2026,Credit Card Expense,,Bubbles Clean Car Wash,,Mastercard,,19.99
-,11/15/2026,Credit Card Expense,,Bubbles Clean Car Wash,,Automobile,19.99,
+,11/20/2026,Credit Card Expense,,Bubbles Clean Car Wash,,Mastercard,,19.99
+,11/20/2026,Credit Card Expense,,Bubbles Clean Car Wash,,Automobile,19.99,
 Total for 142,,,,,,,$19.99,$19.99
 139,,,,,,,,
-,11/17/2026,Credit Card Credit,,,Monthly Payment,Mastercard,900.00,
-,11/17/2026,Credit Card Credit,,,,Checking,,900.00
+,11/22/2026,Credit Card Credit,,,Monthly Payment,Mastercard,900.00,
+,11/22/2026,Credit Card Credit,,,,Checking,,900.00
 Total for 139,,,,,,,$900.00,$900.00
 144,,,,,,,,
-,11/28/2026,Credit Card Expense,,,,Mastercard,,34.00
-,11/28/2026,Credit Card Expense,,,,Automobile,34.00,
+,12/03/2026,Credit Card Expense,,,,Mastercard,,34.00
+,12/03/2026,Credit Card Expense,,,,Automobile,34.00,
 Total for 144,,,,,,,$34.00,$34.00
 TOTAL,,,,,,,"$80,890.15","$80,890.15"
 
 
 
-" Monday, November 30, 2026 01:49 AM GMTZ",,,,,,,,
+" Friday, December 04, 2026 04:33 AM GMTZ",,,,,,,,
