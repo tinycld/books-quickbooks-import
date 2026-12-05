@@ -88,7 +88,7 @@ Only with **Include history** on. Run the **A/P Aging Detail** report (**Reports
 
 ## Export the files from QuickBooks Desktop
 
-Export one file for each kind of data. QuickBooks Desktop gives the chart of accounts, the customers, the vendors and the items in one Lists file. It gives the other kinds as reports: run each report, then export it as CSV or Excel. The import reads `.csv`, `.xlsx` and `.xls` report files. Run each report as its section says.
+Export one file for each kind of data. QuickBooks Desktop gives the chart of accounts, the customers, the vendors and the items in one Lists file. It gives the other kinds as reports: run each report, then export it as CSV or Excel. The import reads the Lists file as an `.iif` file, and the report files as `.csv`, `.xlsx` or `.xls` files. Run each report as its section says.
 
 QuickBooks Desktop cuts a CSV report export at 32,768 rows and gives no warning. The import refuses a cut file: see the section on a long Journal below.
 

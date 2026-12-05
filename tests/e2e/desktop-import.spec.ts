@@ -123,6 +123,10 @@ test.describe('desktop-import: the Source choice', () => {
 // The counts of desktop-lists.iif (server/api TestInspect_Lists), spec 9.2 word for word.
 const LISTS_COUNTS = '237 accounts, 884 customers, 1,033 vendors, 161 items'
 
+// The constraints line of the upload area, word for word.
+const UPLOAD_LINE =
+    'CSV, Excel or IIF (.csv, .xlsx, .xls, .iif). Add them all at once: the import tells them apart.'
+
 // The four files of a Desktop cutover (server/qbo plan_desktop_cutover_test.go).
 const DESKTOP_CUTOVER_FILES = [
     'desktop-lists.iif',
@@ -173,7 +177,7 @@ test.describe('desktop-import: the Lists file', () => {
         await expect
             .poll(async () => (await chooser.element().getAttribute('accept')) ?? '')
             .toContain('.iif')
-        await expect(page.getByTestId('qbo-import-drop')).toContainText('.iif')
+        await expect(page.getByTestId('qbo-import-drop')).toContainText(UPLOAD_LINE)
 
         await chooser.setFiles(filePath('desktop-lists.iif'))
         await expectFilesRead(page, ['desktop-lists.iif'])
