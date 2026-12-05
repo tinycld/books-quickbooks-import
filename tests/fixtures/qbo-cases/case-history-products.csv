@@ -1,0 +1,2 @@
+"Product/Service Name","Variant Name","Quantity on hand","Item type","Single,parent or variant?","Category","SKU","Taxable","Price","Cost","Income Account","Expense Account","Inventory asset account","Sales Description","Purchase Description","Reorder Point","Preferred Supplier"
+"QBO hist Pump","QBO hist Pump",5,"Inventory","Single","QBO hist Parts","H100-01","Yes",20,10,"QBO hist Sales","QBO hist COGS","QBO hist Stock","QBO hist pump","QBO hist pump",,""

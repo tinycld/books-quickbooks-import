@@ -1,0 +1,80 @@
+{
+  "name": "testdrive-journal.csv",
+  "kind": "history",
+  "fields": [
+    {
+      "id": "date",
+      "label": "Date",
+      "required": true,
+      "is_date": true
+    },
+    {
+      "id": "type",
+      "label": "Transaction type",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "number",
+      "label": "Number",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "name",
+      "label": "Name",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "description",
+      "label": "Description",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "account",
+      "label": "Account",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "debit",
+      "label": "Debit",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "credit",
+      "label": "Credit",
+      "required": true,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "Transaction date",
+    "Transaction type",
+    "Num",
+    "Name",
+    "Description",
+    "Account Name",
+    "Debit",
+    "Credit"
+  ],
+  "mapping": {
+    "account": 6,
+    "credit": 8,
+    "date": 1,
+    "debit": 7,
+    "description": 5,
+    "name": 4,
+    "number": 3,
+    "type": 2
+  },
+  "date_format": "M/D/YYYY",
+  "row_count": 335,
+  "as_of": "",
+  "problem": "",
+  "refused": false
+}

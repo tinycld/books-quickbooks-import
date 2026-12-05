@@ -32,11 +32,13 @@ const (
 	msgTooManyLinesF    = "Books takes at most 1,000 lines in one entry; the file has %d."
 )
 
+const typeEquity = "equity"
+
 // balanceSheetTypes are the Books types whose rows go to the opening balance
 // entry; the rows of the other types go to the income and expenses entry.
 var balanceSheetTypes = map[string]bool{
 	"bank": true, "accounts_receivable": true, "other_current_asset": true, "fixed_asset": true, "other_asset": true,
-	"accounts_payable": true, "credit_card": true, "other_current_liability": true, "long_term_liability": true, "equity": true,
+	"accounts_payable": true, "credit_card": true, "other_current_liability": true, "long_term_liability": true, typeEquity: true,
 }
 
 // balanceRow is one row of the trial balance.
@@ -67,7 +69,9 @@ type entryPart struct {
 
 func planBalances(r *run) {
 	s, ok := r.sheets["balances"]
-	if !ok {
+	// With Include history on the history brings every balance, and the
+	// Trial Balance is a check (planHistoryBalances).
+	if !ok || r.req.History {
 		return
 	}
 	rows := readBalanceRows(r, s)

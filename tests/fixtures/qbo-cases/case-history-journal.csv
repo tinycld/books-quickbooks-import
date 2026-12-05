@@ -1,0 +1,26 @@
+QBO case History Company,,,,,,,,
+Journal,,,,,,,,
+All Dates,,,,,,,,
+
+,Transaction date,Transaction type,Num,Name,Description,Account Name,Debit,Credit
+9001,,,,,,,,
+,11/02/2026,Deposit,,,QBO hist first deposit,QBO hist Checking,"1,000.00",
+,11/02/2026,Deposit,,,,QBO hist Sales,,"1,000.00"
+Total for 9001,,,,,,,"$1,000.00","$1,000.00"
+9002,,,,,,,,
+,11/03/2026,Inventory Adjust,START,,Opening inventory for QBO hist Pump,QBO hist Stock,50.00,
+,11/03/2026,Inventory Adjust,START,,Opening inventory for QBO hist Pump,QBO hist Checking,,50.00
+Total for 9002,,,,,,,$50.00,$50.00
+9003,,,,,,,,
+,11/04/2026,Invoice,9101,QBO hist Customer,,QBO hist Receivable,120.00,
+,11/04/2026,Invoice,9101,QBO hist Customer,QBO hist service,QBO hist Sales,,120.00
+Total for 9003,,,,,,,$120.00,$120.00
+9004,,,,,,,,
+,11/05/2026,Bill,,QBO hist Vendor,QBO hist rent,QBO hist Payable,,80.00
+,11/05/2026,Bill,,QBO hist Vendor,,QBO hist Rent,80.00,
+Total for 9004,,,,,,,$80.00,$80.00
+9005,,,,,,,,
+,12/05/2026,Check,9102,,QBO hist late rent,QBO hist Rent,10.00,
+,12/05/2026,Check,9102,,,QBO hist Checking,,10.00
+Total for 9005,,,,,,,$10.00,$10.00
+TOTAL,,,,,,,"$1,260.00","$1,260.00"

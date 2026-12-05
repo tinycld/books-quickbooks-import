@@ -4,6 +4,7 @@ import {
     chooseFiles,
     dropFiles,
     expectCurrentStep,
+    expectNoSidewaysScroll,
     IMPORT_PATH,
     isImportScreenAccessRead,
     openImport,
@@ -293,14 +294,7 @@ test.describe('qbo-cutover-import: files and columns', () => {
         const pick = page.getByTestId('qbo-map-products-name-pick')
         await expect(pick).toBeVisible()
         await expect.poll(() => labelIsAbovePicker(label, pick)).toBe(true)
-        await expect
-            .poll(() =>
-                page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <= document.documentElement.clientWidth
-                )
-            )
-            .toBe(true)
+        await expectNoSidewaysScroll(page)
 
         const steps = page.getByTestId('qbo-import-steps')
         await expect(steps.getByText('Map', { exact: true })).toBeVisible()

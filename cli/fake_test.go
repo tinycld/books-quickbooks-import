@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"tinycld.org/cli/client"
+	"tinycld.org/packages/books-quickbooks-import/api"
 )
 
 // The fake server of the import commands: an httptest.Server that records each
@@ -203,27 +204,31 @@ func recordID(path string) string {
 	return id
 }
 
-// list answers a list read. The journal entries are read by two filters (the
-// opening balance entry, and the income and expenses entries by their memo),
-// so the fake answers each with its own rows; every other list is answered
-// whole.
+// list answers a list read. A read whose filter holds the history marker
+// gets the rows that are not void and whose memo holds the marker, and for
+// the journal entries only the manual ones. The journal entries are read by
+// two more filters (the opening balance entry, and the income and expenses
+// entries by their memo), so the fake answers each with its own rows; every
+// other list is answered whole.
 func (f *fakeQBO) list(collection, filter string) []map[string]any {
-	rows := f.rows[collection]
-	if collection != "books_journal_entries" {
-		return append([]map[string]any{}, rows...)
-	}
 	out := []map[string]any{}
-	for _, row := range rows {
+	for _, row := range f.rows[collection] {
 		memo, _ := row["memo"].(string)
+		keep := true
 		switch {
-		case strings.Contains(filter, "origin"):
-			if row["origin"] == "opening_balance" {
-				out = append(out, row)
-			}
+		case strings.Contains(filter, api.MemoHistoryMarker):
+			keep = strings.Contains(memo, api.MemoHistoryMarker) && row["status"] != "void" &&
+				(collection != "books_journal_entries" || row["origin"] == "manual")
+		case collection != "books_journal_entries":
+		case strings.Contains(filter, "opening_balance"):
+			keep = row["origin"] == "opening_balance"
 		case strings.Contains(filter, "memo"):
-			if strings.HasPrefix(memo, fakeIncomeMemoPrefix) {
-				out = append(out, row)
-			}
+			keep = strings.HasPrefix(memo, fakeIncomeMemoPrefix)
+		default:
+			keep = false
+		}
+		if keep {
+			out = append(out, row)
 		}
 	}
 	return out

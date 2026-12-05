@@ -4,27 +4,19 @@ import type {
     BooksAccessRow,
     BooksAccountRow,
     BooksCustomerRow,
+    BooksHistoryRecordRow,
     BooksJournalEntryRow,
     BooksProductRow,
     BooksPurchaseOrderRow,
     BooksSettingsRow,
     BooksVendorRow,
 } from '../types'
+import { WRITTEN_COLLECTIONS, type WrittenCollectionName } from './written-collections'
 
 // The Books collections the import reads or writes. `useStore('books_…')` does not
 // typecheck in an assembly without Books (CI checks the package that way), so each is
 // found by name at run time: undefined when Books is not installed.
-export type BooksCollectionName =
-    | 'books_access'
-    | 'books_accounts'
-    | 'books_customers'
-    | 'books_vendors'
-    | 'books_products'
-    | 'books_settings'
-    | 'books_journal_entries'
-    | 'books_journal_lines'
-    | 'books_purchase_orders'
-    | 'books_purchase_order_lines'
+export type BooksCollectionName = 'books_access' | 'books_settings' | WrittenCollectionName
 
 // A row the import does not read field by field: it has its id and nothing more.
 interface BooksRecord {
@@ -43,6 +35,12 @@ interface BooksRows {
     books_journal_lines: BooksRecord
     books_purchase_orders: BooksPurchaseOrderRow
     books_purchase_order_lines: BooksRecord
+    books_inventory_adjustments: BooksHistoryRecordRow
+    books_inventory_adjustment_lines: BooksRecord
+    books_invoices: BooksHistoryRecordRow
+    books_invoice_lines: BooksRecord
+    books_bills: BooksHistoryRecordRow
+    books_bill_lines: BooksRecord
 }
 
 export type BooksCollection<N extends BooksCollectionName> = Collection<BooksRows[N], string>
@@ -51,17 +49,8 @@ export type BooksCollection<N extends BooksCollectionName> = Collection<BooksRow
 // so the package knows only the id.
 export type RecordBody = { id: string } & Record<string, unknown>
 
-// The collections a plan writes (spec "Data", the table of writes).
-const WRITTEN: readonly BooksCollectionName[] = [
-    'books_accounts',
-    'books_customers',
-    'books_vendors',
-    'books_products',
-    'books_journal_entries',
-    'books_journal_lines',
-    'books_purchase_orders',
-    'books_purchase_order_lines',
-]
+// The collections a plan writes (lib/written-collections.ts).
+const WRITTEN: readonly BooksCollectionName[] = WRITTEN_COLLECTIONS
 
 // The one cast of a Books collection in the package: core types a collection found by
 // name as the union of every registered collection, and the local row interface is what

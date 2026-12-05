@@ -1,0 +1,9 @@
+QBO case History Company,,,,,,
+Open Invoices Report,,,,,,
+"As of Nov 29, 2026",,,,,,
+
+,Date,Transaction type,Num,Term,Due date,Open balance
+QBO hist Customer,,,,,,
+,11/04/2026,Invoice,9101,Net 30,12/04/2026,120.00
+Total for QBO hist Customer,,,,,,$120.00
+TOTAL,,,,,,$120.00

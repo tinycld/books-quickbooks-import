@@ -39,6 +39,7 @@ export interface BooksAccountRow {
 export interface BooksCustomerRow {
     id: string
     display_name: string
+    inactive?: boolean
     parent?: string
 }
 
@@ -72,8 +73,21 @@ export interface BooksJournalEntryRow {
     id: string
     date: string
     status: string
+    number?: string
     memo?: string
     origin: string
+}
+
+/**
+ * What the history reads take from a row of books_journal_entries,
+ * books_inventory_adjustments, books_invoices or books_bills: `status` is draft, posted
+ * or void.
+ */
+export interface BooksHistoryRecordRow {
+    id: string
+    status: string
+    number?: string
+    memo?: string
 }
 
 /** One row of books_purchase_orders. */

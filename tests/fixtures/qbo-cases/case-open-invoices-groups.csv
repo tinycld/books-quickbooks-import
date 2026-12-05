@@ -1,0 +1,25 @@
+Case Company,,,,,,
+Open Invoices Report,,,,,,
+"As of Nov 29, 2026",,,,,,
+
+,Date,Transaction type,Num,Term,Due date,Open balance
+Parent Co,,,,,,
+,10/01/2026,Invoice,2001,Net 30,10/31/2026,10.00
+Total for Parent Co,,,,,,$10.00
+Branch,,,,,,
+,10/02/2026,Invoice,2002,Net 30,11/01/2026,20.00
+Total for Branch,,,,,,$20.00
+Parent Co,,,,,,
+,10/03/2026,Invoice,2003,Net 30,11/02/2026,30.00
+Total for Parent Co,,,,,,$30.00
+Total for Parent Co with sub-customers,,,,,,$60.00
+Solo,,,,,,
+,10/04/2026,Invoice,2004,Net 30,11/03/2026,40.00
+Total for Solo,,,,,,$40.00
+Roofers with sub-contractors,,,,,,
+,10/05/2026,Invoice,2005,Net 30,11/04/2026,50.00
+Total for Roofers with sub-contractors,,,,,,$50.00
+Last,,,,,,
+,10/06/2026,Invoice,2006,Net 30,11/05/2026,60.00
+Total for Last,,,,,,$60.00
+TOTAL,,,,,,$210.00

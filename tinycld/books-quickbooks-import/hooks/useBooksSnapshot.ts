@@ -10,6 +10,7 @@ import { recoverLiveQueries } from '@tinycld/core/lib/recover-live-queries'
 import { useMemo } from 'react'
 import { booksCollection } from '../lib/books-collections'
 import { useImportStore } from '../stores/import-store'
+import { useHistorySnapshot } from './useHistorySnapshot'
 
 // The memos of the records an import made are server/api's, which the planner writes.
 const PO_MEMO_PATTERN = `${MemoOrderPrefix}%`
@@ -35,12 +36,15 @@ export interface BooksSnapshot {
  * access. The reads run on the Review and Import steps only. They stay live through the
  * run: the post of an opening entry and of the income and expenses entry is an update of
  * a row this client inserted, and pbtsdb updates only a row its store holds, so these
- * reads hold both entries.
+ * reads hold both entries. With "Include history" on, the reads of an earlier full
+ * history are made too (hooks/useHistorySnapshot.ts).
  */
 export function useBooksSnapshot(): BooksSnapshot {
     const step = useImportStore(s => s.step)
     const date = useImportStore(s => s.date)
+    const includeHistory = useImportStore(s => s.includeHistory)
     const isActive = step === 'review' || step === 'import'
+    const history = useHistorySnapshot(isActive && includeHistory)
 
     const accountsCollection = booksCollection('books_accounts')
     const customersCollection = booksCollection('books_customers')
@@ -72,6 +76,7 @@ export function useBooksSnapshot(): BooksSnapshot {
             return q.from({ customer: customersCollection }).select(({ customer }) => ({
                 id: customer.id,
                 display_name: customer.display_name,
+                inactive: customer.inactive,
                 parent: customer.parent,
             }))
         },
@@ -166,11 +171,12 @@ export function useBooksSnapshot(): BooksSnapshot {
         income,
         orders,
     ]
-    const isError = reads.some(read => read.isError)
+    const isError = reads.some(read => read.isError) || history.isError
     const isLoaded = reads.every(read => read.isEnabled && read.isReady)
+    const historyLists = history.lists
 
     const snapshot = useMemo(() => {
-        if (!isLoaded) return null
+        if (!isLoaded || !historyLists) return null
         const openingEntry = opening.data?.[0]
         const incomeEntry = income.data?.[0]
         const setting = settings.data?.[0]
@@ -187,6 +193,7 @@ export function useBooksSnapshot(): BooksSnapshot {
             customers: (customers.data ?? []).map(row => ({
                 id: row.id,
                 display_name: row.display_name,
+                inactive: row.inactive === true,
                 parent: row.parent ?? '',
             })),
             vendors: (vendors.data ?? []).map(row => ({
@@ -216,10 +223,12 @@ export function useBooksSnapshot(): BooksSnapshot {
                 vendor: row.vendor,
                 memo: row.memo ?? '',
             })),
+            ...historyLists,
         }
         return built
     }, [
         isLoaded,
+        historyLists,
         accounts.data,
         customers.data,
         vendors.data,
@@ -250,11 +259,12 @@ export function useBooksSnapshot(): BooksSnapshot {
                 opening.collection,
                 income.collection,
                 orders.collection,
+                ...history.queries,
             ],
-            sources,
+            sources: [...sources, ...history.sources],
             onError: err => log.error('books-quickbooks-import.snapshot', err),
         })
     }
 
-    return { snapshot, isLoading: isActive && !isLoaded && !isError, isError, retry }
+    return { snapshot, isLoading: isActive && snapshot === null && !isError, isError, retry }
 }

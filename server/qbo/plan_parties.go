@@ -133,7 +133,9 @@ func planCustomers(r *run) {
 	if !ok {
 		return
 	}
-	r.note(noteOpenBalances)
+	if !r.req.History {
+		r.note(noteOpenBalances)
+	}
 	snapshot := r.req.Snapshot.Customers
 	displayOf := map[string]string{}
 	for _, c := range snapshot {
@@ -193,6 +195,11 @@ func planCustomers(r *run) {
 	}
 	r.addGroups("customers", partyGroupSize, writes)
 	for _, p := range rows {
+		// A row that is Ready or matched a Books customer is a customer a
+		// history line or an open invoice can name.
+		if p.id != "" {
+			r.customers[Fold(p.fullName)] = p.id
+		}
 		r.addRow("customers", rowOf(p.row, p.fullName, p.details, p.status, p.reason))
 	}
 }
@@ -242,7 +249,9 @@ func planVendors(r *run) {
 	if !ok {
 		return
 	}
-	r.note(noteOpenBalances)
+	if !r.req.History {
+		r.note(noteOpenBalances)
+	}
 	byKey := firstRows{}
 	var writes []pendingWrite
 	var rows []*partyRow

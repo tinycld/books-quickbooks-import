@@ -1,0 +1,89 @@
+{
+  "name": "testdrive-inventory-valuation-detail.csv",
+  "kind": "inventory-history",
+  "fields": [
+    {
+      "id": "date",
+      "label": "Date",
+      "required": true,
+      "is_date": true
+    },
+    {
+      "id": "product",
+      "label": "Product",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "type",
+      "label": "Transaction type",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "number",
+      "label": "Number",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "name",
+      "label": "Name",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "quantity",
+      "label": "Quantity",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "value",
+      "label": "Inventory cost",
+      "required": true,
+      "is_date": false
+    },
+    {
+      "id": "quantity_after",
+      "label": "Quantity on hand",
+      "required": false,
+      "is_date": false
+    },
+    {
+      "id": "value_after",
+      "label": "Asset value",
+      "required": false,
+      "is_date": false
+    }
+  ],
+  "headings": [
+    "",
+    "Product/Service",
+    "Transaction date",
+    "Transaction type",
+    "Num",
+    "Name",
+    "Qty",
+    "Rate",
+    "Inventory cost",
+    "Qty on hand",
+    "Asset value"
+  ],
+  "mapping": {
+    "date": 2,
+    "name": 5,
+    "number": 4,
+    "product": 1,
+    "quantity": 6,
+    "quantity_after": 9,
+    "type": 3,
+    "value": 8,
+    "value_after": 10
+  },
+  "date_format": "M/D/YYYY",
+  "row_count": 16,
+  "as_of": "",
+  "problem": "",
+  "refused": false
+}

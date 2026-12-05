@@ -53,12 +53,22 @@ const KIND_IDS = [
     'inventory',
     'balances',
     'purchase-orders',
+    'history',
+    'inventory-history',
+    'open-invoices',
+    'unpaid-bills',
 ]
 
 // The JSON of the fenced ```json blocks, which may be indented under a list item.
 const jsonExamples = [...body.matchAll(/^[ \t]*```json[ \t]*\n([\s\S]*?)^[ \t]*```/gm)].map(
     match => match[1]
 )
+
+// The Go sources of the mode and of the input key, which the topic must name.
+function cliSource(name: string): string {
+    const file = path.join(root, 'cli', name)
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+}
 
 describe('help/command-line.md', () => {
     it('is declared by the manifest', () => {
@@ -117,6 +127,45 @@ describe('help/command-line.md', () => {
         for (const kind of Object.keys(input.files)) {
             expect(KIND_IDS, kind).toContain(kind)
         }
+    })
+
+    it('names the full-history mode that sources lists', () => {
+        expect(cliSource('sources.go')).toContain('"full-history"')
+        expect(body).toContain('`full-history`')
+        expect(body).toMatch(/in the `cutover` and `full-history` modes/)
+    })
+
+    it('shows an input document of a full history', () => {
+        expect(cliSource('cutover_input.go')).toContain('json:"history,omitempty"')
+        const documents = jsonExamples.map(example => JSON.parse(example))
+        const input = documents.find(doc => doc.history === true)
+        expect(input, 'a ```json block with "history": true').toBeDefined()
+        // The Journal file is required with the history on.
+        expect(Object.keys(input.files)).toContain('history')
+        for (const kind of Object.keys(input.files)) {
+            expect(KIND_IDS, kind).toContain(kind)
+        }
+    })
+
+    it('names the key and the four kinds of a full history', () => {
+        expect(body).toMatch(/^- `history` is optional/m)
+        for (const kind of ['history', 'inventory-history', 'open-invoices', 'unpaid-bills']) {
+            expect(body, kind).toContain(`\`${kind}\``)
+        }
+        expect(body).toContain('(help://books-quickbooks-import:include-history)')
+        // The four reports and the rules of a full history, in user terms (spec 10).
+        for (const report of [
+            'Journal',
+            'Inventory Valuation Detail',
+            'Open Invoices',
+            'Unpaid Bills',
+        ]) {
+            expect(body, report).toContain(report)
+        }
+        expect(body).toMatch(/Trial Balance file \(`balances`\) is a check only/)
+        expect(body).toMatch(/stock comes from the Inventory Valuation Detail report/)
+        expect(body).toMatch(/document for its open balance/)
+        expect(body).toMatch(/part-paid invoice or bill comes in for its open balance only/)
     })
 
     it('shows the alias and --json', () => {

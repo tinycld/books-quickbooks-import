@@ -14,6 +14,10 @@ const (
 	openingEntriesFilter = "origin = 'opening_balance' && status != 'void'"
 	incomeEntriesFilter  = "memo ~ '" + api.MemoIncomeExpensesPrefix + "%' && status != 'void'"
 	importedOrdersFilter = "memo ~ '" + api.MemoOrderPrefix + "%'"
+	// The records of an earlier full history: not void, and the memo holds
+	// the marker of the tail ("[QB "). The journal entries are manual ones.
+	historyRecordsFilter = "status != 'void' && memo ~ '" + api.MemoHistoryMarker + "'"
+	historyEntriesFilter = "origin = 'manual' && " + historyRecordsFilter
 )
 
 type snapshotSettings struct {
@@ -32,8 +36,10 @@ type snapshotEntry struct {
 // loadSnapshot reads the Books data the plan needs, under the caller's access:
 // the same records and fields as the app's snapshot (hooks/useBooksSnapshot.ts).
 // The income and expenses entry is the one whose memo names date exactly: an
-// entry of another starting date is not this run's.
-func loadSnapshot(ctx context.Context, c *client.Client, date string) (api.Snapshot, error) {
+// entry of another starting date is not this run's. With history, the
+// snapshot holds the entries, adjustments, invoices and bills of an earlier
+// full history too; a cutover does not read them.
+func loadSnapshot(ctx context.Context, c *client.Client, date string, history bool) (api.Snapshot, error) {
 	snap := api.Snapshot{}
 	var err error
 	if snap.Accounts, err = client.ListAll[api.SnapshotAccount](ctx, c, "books_accounts", "", ""); err != nil {
@@ -80,6 +86,32 @@ func loadSnapshot(ctx context.Context, c *client.Client, date string) (api.Snaps
 			snap.IncomeExpensesStatus = entry.Status
 			snap.IncomeExpensesEntry = true
 			break
+		}
+	}
+	// Empty, not nil, so the request holds [] and not null, as the screen's.
+	snap.HistoryEntries = []api.HistoryEntryRef{}
+	snap.HistoryAdjustments = []api.HistoryEntryRef{}
+	snap.HistoryInvoices = []api.HistoryEntryRef{}
+	snap.HistoryBills = []api.HistoryEntryRef{}
+	if !history {
+		return snap, nil
+	}
+	if snap.HistoryEntries, err = client.ListAll[api.HistoryEntryRef](ctx, c, "books_journal_entries", historyEntriesFilter, ""); err != nil {
+		return snap, err
+	}
+	if snap.HistoryAdjustments, err = client.ListAll[api.HistoryEntryRef](ctx, c, "books_inventory_adjustments", historyRecordsFilter, ""); err != nil {
+		return snap, err
+	}
+	if snap.HistoryInvoices, err = client.ListAll[api.HistoryEntryRef](ctx, c, "books_invoices", historyRecordsFilter, ""); err != nil {
+		return snap, err
+	}
+	if snap.HistoryBills, err = client.ListAll[api.HistoryEntryRef](ctx, c, "books_bills", historyRecordsFilter, ""); err != nil {
+		return snap, err
+	}
+	// A read that finds no rows gives nil: the request still holds [].
+	for _, list := range []*[]api.HistoryEntryRef{&snap.HistoryEntries, &snap.HistoryAdjustments, &snap.HistoryInvoices, &snap.HistoryBills} {
+		if *list == nil {
+			*list = []api.HistoryEntryRef{}
 		}
 	}
 	return snap, nil

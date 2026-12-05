@@ -167,7 +167,7 @@ func TestCutoverPlanSendsTheFilesAndTheSnapshotAndWritesNothing(t *testing.T) {
 		want map[string]any
 	}{
 		{"accounts", map[string]any{"id": "acctchecking001", "number": "1000", "full_name": "Checking", "type": "asset", "detail_type": "bank", "inactive": true, "parent": ""}},
-		{"customers", map[string]any{"id": "custacme0000001", "display_name": "Acme Supply", "parent": "custparent00001"}},
+		{"customers", map[string]any{"id": "custacme0000001", "display_name": "Acme Supply", "parent": "custparent00001", "inactive": false}},
 		{"vendors", map[string]any{"id": "vendpaper000001", "display_name": "Paper Mill", "inactive": true}},
 		{"products", map[string]any{"id": "prodwidget00001", "name": "Widget", "type": "inventory", "inactive": true, "opening_value": 125000.0, "asset_account": "acctinventory01"}},
 		{"purchase_orders", map[string]any{"vendor": "vendpaper000001", "memo": "QuickBooks PO 1001"}},

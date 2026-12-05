@@ -22,8 +22,8 @@ var twoSources = []source{
 	{ID: "quickbooks-desktop", Name: "QuickBooks Desktop", Formats: []string{"iif"}, Modes: []string{"cutover", "full-history"}},
 }
 
-// This version imports a cutover of QuickBooks Online from CSV, .xlsx and
-// .xls files.
+// This version imports a cutover and a full history of QuickBooks Online from
+// CSV, .xlsx and .xls files.
 func TestSourcesListsQuickBooksOnline(t *testing.T) {
 	out, errOut, err := runCmd(t, nil, "", groupName, "sources", "--json")
 	if err != nil {
@@ -33,7 +33,7 @@ func TestSourcesListsQuickBooksOnline(t *testing.T) {
 	if jsonErr := json.Unmarshal([]byte(out), &doc); jsonErr != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", jsonErr, out)
 	}
-	want := source{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: []string{"csv", "xlsx", "xls"}, Modes: []string{"cutover"}}
+	want := source{ID: "quickbooks-online", Name: "QuickBooks Online", Formats: []string{"csv", "xlsx", "xls"}, Modes: []string{"cutover", "full-history"}}
 	if len(doc.Sources) != 1 || !reflect.DeepEqual(doc.Sources[0], want) {
 		t.Errorf("sources = %+v, want exactly %+v", doc.Sources, want)
 	}

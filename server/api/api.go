@@ -45,7 +45,24 @@ const (
 	// MemoOrderPrefix is the memo of an imported purchase order, before its
 	// QuickBooks order number.
 	MemoOrderPrefix = "QuickBooks PO "
+	// MemoHistoryMarker starts the tail of the memo of a record of a full
+	// history: "[QB 131]", "[QB 131 open stock]". The text after it is
+	// QuickBooks' id of the transaction, then the flags.
+	MemoHistoryMarker = "[QB "
 )
+
+// The names of the clearing accounts a full history import makes. The journal
+// entry of a transaction and its adjustment, invoice or bill each post one
+// side to a clearing account, so each has a balance of 0 when the files agree.
+const (
+	ClearingInventoryName = "QuickBooks inventory clearing"
+	ClearingInvoicesName  = "QuickBooks open invoices clearing"
+	ClearingBillsName     = "QuickBooks unpaid bills clearing"
+)
+
+// OpenBalanceProductName is the Service product of the line of an imported
+// open invoice. Its income account is the open invoices clearing account.
+const OpenBalanceProductName = "QuickBooks open balance"
 
 // KindIncomeExpenses is the write group of the income and expenses entry,
 // which is no file kind of its own.
@@ -102,6 +119,40 @@ var Kinds = []struct{ ID, Name string }{
 	{KindPurchaseOrders, KindPurchaseOrdersName},
 }
 
+// The ids of the four kinds of file of a full history. HistoryKinds lists them
+// in order. They come after the seven kinds of a cutover.
+const (
+	KindHistory          = "history"
+	KindInventoryHistory = "inventory-history"
+	KindOpenInvoices     = "open-invoices"
+	KindUnpaidBills      = "unpaid-bills"
+)
+
+// The name of each history kind on the screen and in the command line's output.
+const (
+	KindHistoryName          = "History"
+	KindInventoryHistoryName = "Inventory history"
+	KindOpenInvoicesName     = "Open invoices"
+	KindUnpaidBillsName      = "Unpaid bills"
+)
+
+// The QuickBooks Online export of each history kind.
+const (
+	KindHistoryExport          = "Journal report, All Dates"
+	KindInventoryHistoryExport = "Inventory Valuation Detail report, All Dates"
+	KindOpenInvoicesExport     = "Open Invoices report, as of the starting date"
+	KindUnpaidBillsExport      = "Unpaid Bills report, All Dates"
+)
+
+// HistoryKinds are the four kinds of a full history, in the order of the
+// full history design's Terms table. A plan reads them only with History on.
+var HistoryKinds = []struct{ ID, Name string }{
+	{KindHistory, KindHistoryName},
+	{KindInventoryHistory, KindInventoryHistoryName},
+	{KindOpenInvoices, KindOpenInvoicesName},
+	{KindUnpaidBills, KindUnpaidBillsName},
+}
+
 // The date formats of a date column. DateFormats lists them.
 const (
 	FormatMDY = "M/D/YYYY"
@@ -154,6 +205,8 @@ type SnapshotCustomer struct {
 	ID          string `json:"id"`
 	DisplayName string `json:"display_name"`
 	Parent      string `json:"parent"`
+	// Inactive is true for a customer that Books refuses on a journal line.
+	Inactive bool `json:"inactive"`
 }
 
 // SnapshotVendor is one Books vendor of the snapshot.
@@ -182,6 +235,17 @@ type SnapshotOrder struct {
 	Memo   string `json:"memo"`
 }
 
+// HistoryEntryRef is one Books record that an earlier full history import
+// made: its memo holds MemoHistoryMarker.
+type HistoryEntryRef struct {
+	ID string `json:"id"`
+	// Number is the Books number of a posted record, "" for a draft.
+	Number string `json:"number"`
+	Memo   string `json:"memo"`
+	// Status is draft or posted.
+	Status string `json:"status"`
+}
+
 // Snapshot is what the client reads from Books and sends with the files.
 type Snapshot struct {
 	Accounts           []SnapshotAccount  `json:"accounts"`
@@ -202,6 +266,16 @@ type Snapshot struct {
 	// IncomeExpensesEntry is true when IncomeExpensesID is set.
 	IncomeExpensesEntry bool            `json:"income_expenses_entry"`
 	PurchaseOrders      []SnapshotOrder `json:"purchase_orders"`
+	// HistoryEntries are the manual journal entries that are not void and
+	// whose memo holds MemoHistoryMarker.
+	HistoryEntries []HistoryEntryRef `json:"history_entries"`
+	// HistoryAdjustments are the inventory adjustments that are not void and
+	// whose memo holds MemoHistoryMarker.
+	HistoryAdjustments []HistoryEntryRef `json:"history_adjustments"`
+	// HistoryInvoices and HistoryBills are the invoices and the bills that
+	// are not void and whose memo holds MemoHistoryMarker.
+	HistoryInvoices []HistoryEntryRef `json:"history_invoices"`
+	HistoryBills    []HistoryEntryRef `json:"history_bills"`
 }
 
 // PlanFile is the mapping of one uploaded file of a plan request.
@@ -218,7 +292,10 @@ type PlanRequest struct {
 	Date              string     `json:"date"`
 	Files             []PlanFile `json:"files"`
 	IncomeAndExpenses bool       `json:"income_and_expenses"`
-	Snapshot          Snapshot   `json:"snapshot"`
+	// History is the "Include history" choice: the plan reads the four
+	// history kinds and brings every transaction through the starting date.
+	History  bool     `json:"history"`
+	Snapshot Snapshot `json:"snapshot"`
 }
 
 // PlanRow is one data row of a file with its status.

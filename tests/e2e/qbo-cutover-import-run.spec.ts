@@ -9,13 +9,16 @@ import {
     toReview,
 } from './qbo-helpers'
 
-// The Import step. Exactly one test of the feature stores records from the real
-// QuickBooks files: "imports the QuickBooks files, and a second run imports nothing".
-// It stores a permanent opening balance entry, so this spec runs only with this
-// package's specs, never in one run with Books specs. The refusal tests use
-// case-stop-accounts.csv and fake the batch answer, so its rows are never stored.
-// The lost-answer-after-commit test stores the two rows of case-lost-accounts.csv;
-// no other test uses that file.
+// The Import step. Two tests store records, and their order in this file is a rule.
+// First "imports a full history, and a second run imports nothing" stores the hand-built
+// set case-history-*.csv (every name starts with "QBO hist"). Then "imports the
+// QuickBooks files, and a second run imports nothing" stores the real QuickBooks files
+// and a permanent opening balance entry. With an opening balance entry in Books every
+// history transaction is an Error, so the full history must be first; Playwright runs
+// the tests of one file in their order. This spec runs only with this package's specs,
+// never in one run with Books specs. The refusal tests use case-stop-accounts.csv and
+// fake the batch answer, so its rows are never stored. The lost-answer-after-commit
+// test stores the two rows of case-lost-accounts.csv; no other test uses that file.
 
 const REAL_FILES = [
     'testdrive-accounts.csv',
@@ -128,6 +131,122 @@ const BATCH_REFUSAL = {
         },
     },
 }
+
+// The hand-built full history (tests/fixtures/qbo-cases; server/qbo's
+// plan_history_case_test.go holds the same counts).
+const HISTORY_FILES = [
+    'case-history-accounts.csv',
+    'case-history-customers.csv',
+    'case-history-vendors.csv',
+    'case-history-products.csv',
+    'case-history-journal.csv',
+    'case-history-inventory-detail.csv',
+    'case-history-open-invoices.csv',
+    'case-history-unpaid-bills.csv',
+]
+
+// The Ready rows of each kind on the first run.
+const HISTORY_READY: Record<string, number> = {
+    accounts: 7,
+    customers: 1,
+    vendors: 1,
+    products: 1,
+    history: 4,
+    'inventory-history': 1,
+    'open-invoices': 1,
+    'unpaid-bills': 1,
+}
+
+// The rows of each history tab that exist already on the second run. The history tab's
+// fifth row is after the starting date, so it never exists.
+const HISTORY_EXISTING: Record<string, number> = {
+    history: 4,
+    'inventory-history': 1,
+    'open-invoices': 1,
+    'unpaid-bills': 1,
+}
+
+const HISTORY_KIND_IDS = ['history', 'inventory-history', 'open-invoices', 'unpaid-bills']
+
+// The Files step with "Include history" on and the hand-built set, then the Review step.
+async function historyToReview(page: Page): Promise<void> {
+    const toggle = page.getByTestId('qbo-include-history')
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await chooseFiles(page, HISTORY_FILES)
+    await expectFilesRead(page, HISTORY_FILES)
+    for (const kind of HISTORY_KIND_IDS) {
+        await expect(page.getByTestId(`qbo-kind-${kind}`)).not.toContainText('No file')
+    }
+    await page.getByTestId('qbo-starting-date').fill('2026-11-29')
+    await continueToReview(page)
+}
+
+test.describe('qbo-full-history: run', () => {
+    test('imports a full history, and a second run imports nothing', async ({ page }) => {
+        await openImport(page)
+        await historyToReview(page)
+
+        // Every tab of the eight files shows whole, with its counts.
+        for (const [kind, ready] of Object.entries(HISTORY_READY)) {
+            const tab = page.getByTestId(`qbo-review-tab-${kind}`)
+            await expect(tab).toBeInViewport({ ratio: 1 })
+            await expect(tab, kind).toContainText(`${ready} ready`)
+            await expect(tab, kind).toContainText('0 error')
+        }
+        // The transaction of 12/05/2026 is after the starting date.
+        const historyTab = page.getByTestId('qbo-review-tab-history')
+        await expect(historyTab).toContainText('1 skipped')
+        await historyTab.click()
+        await expect(reviewRows(page)).toHaveCount(5)
+        await expect(reviewRows(page).filter({ hasText: 'after the starting date' })).toHaveCount(1)
+
+        expect(await importCount(page)).toBeGreaterThan(0)
+        await page.getByTestId('qbo-import-run').click()
+
+        await expect(page.getByText('The import is finished', { exact: true })).toBeVisible()
+        expect(await importedCount(page, 'history')).toBe(4)
+        await expect(page.getByTestId('qbo-run-history')).toContainText('4 imported, 1 skipped')
+        for (const kind of ['inventory-history', 'open-invoices', 'unpaid-bills']) {
+            expect(await importedCount(page, kind), kind).toBe(1)
+        }
+        expect(await importedCount(page, 'accounts')).toBe(7)
+
+        // "Import more files" starts again with the choice off and both columns shown.
+        await page.getByTestId('qbo-import-more').click()
+        await expect(page.getByTestId('qbo-include-history')).toHaveAttribute(
+            'aria-checked',
+            'false'
+        )
+        await expect(page.getByTestId('qbo-history-off')).toBeVisible()
+        await expect(page.getByTestId('qbo-history-on')).toBeVisible()
+        for (const kind of HISTORY_KIND_IDS) {
+            await expect(page.getByTestId(`qbo-kind-${kind}`)).toHaveCount(0)
+        }
+
+        // The second run: each record exists and is posted, so no row is Ready. A draft
+        // that the first run did not post would be Ready here.
+        await historyToReview(page)
+        await expect(page.getByTestId('qbo-import-run')).toBeDisabled()
+        await expect(
+            page.getByText('Nothing to import: every row exists already or has an error.', {
+                exact: true,
+            })
+        ).toBeVisible()
+        for (const kind of Object.keys(HISTORY_READY)) {
+            const tab = page.getByTestId(`qbo-review-tab-${kind}`)
+            await expect(tab, kind).toContainText('0 ready')
+            await expect(tab, kind).toContainText('0 error')
+        }
+        for (const [kind, existing] of Object.entries(HISTORY_EXISTING)) {
+            await page.getByTestId(`qbo-review-tab-${kind}`).click()
+            const exist = reviewRows(page).filter({ hasText: 'already exists' })
+            await expect(exist, kind).toHaveCount(existing)
+            await expect(exist.filter({ hasText: 'Skipped' }), kind).toHaveCount(existing)
+        }
+    })
+})
 
 test.describe('qbo-cutover-import: run', () => {
     test('imports the QuickBooks files, and a second run imports nothing', async ({ page }) => {

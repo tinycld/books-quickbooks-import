@@ -64,8 +64,9 @@ function prepared(write: RecordWrite) {
     }
     const collection = booksWriteCollection(write.collection)
     if (!collection) throw refused(write, `Books has no collection ${write.collection}.`)
-    // pbtsdb updates a row of its store only; the snapshot reads hold the entries the run
-    // posts (hooks/useBooksSnapshot.ts).
+    // pbtsdb updates a row of its store only; the snapshot reads hold the entries, the
+    // adjustments, the invoices and the bills the run posts (hooks/useBooksSnapshot.ts,
+    // hooks/useHistorySnapshot.ts).
     if (write.op === OpUpdate && !collection.has(write.id)) {
         throw refused(write, 'The record to update is not loaded. Import again.')
     }

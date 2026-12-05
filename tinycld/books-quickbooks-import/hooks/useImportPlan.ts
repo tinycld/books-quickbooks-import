@@ -41,6 +41,7 @@ export function useImportPlan(): ImportPlan {
     const date = useImportStore(s => s.date)
     const files = useImportStore(s => s.files)
     const incomeAndExpenses = useImportStore(s => s.incomeAndExpenses)
+    const includeHistory = useImportStore(s => s.includeHistory)
     const isRunning = useImportStore(s => s.isRunning)
     const plan = useImportStore(s => s.plan)
     // After a lost answer, the plan waits for the lost group's collections to be read again
@@ -50,7 +51,7 @@ export function useImportPlan(): ImportPlan {
     const snapshot = books.snapshot
 
     const query = useQuery({
-        queryKey: ['books-quickbooks-import.plan', incomeAndExpenses],
+        queryKey: ['books-quickbooks-import.plan', incomeAndExpenses, includeHistory],
         queryFn: async ({ signal }) => {
             if (!snapshot) throw new Error('The snapshot is not loaded.')
             useImportStore.getState().setPlan(null)
@@ -61,6 +62,7 @@ export function useImportPlan(): ImportPlan {
                     date,
                     files: usable,
                     incomeAndExpenses,
+                    includeHistory,
                     snapshot,
                     signal,
                 })

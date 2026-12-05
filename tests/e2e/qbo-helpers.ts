@@ -116,6 +116,29 @@ export async function toReview(page: Page, names: string[], date?: string): Prom
     await continueToReview(page)
 }
 
+// How far the import screen's content reaches past its right edge, in pixels (0 = none).
+// The whole step is inside the screen's ScrollView, and a vertical ScrollView hides
+// sideways overflow from the document, so the document's scrollWidth cannot show it:
+// measure the scroller's own overflow and the right edge of everything inside it.
+async function sidewaysOverflow(page: Page): Promise<number> {
+    return page.evaluate(() => {
+        const screen = document.querySelector('[data-testid="qbo-import-screen"]')
+        if (!screen) return Number.POSITIVE_INFINITY
+        const reach = screen.getBoundingClientRect().right
+        let overflow = Math.max(0, screen.scrollWidth - screen.clientWidth)
+        for (const element of screen.querySelectorAll('*')) {
+            const box = element.getBoundingClientRect()
+            if (box.width > 0) overflow = Math.max(overflow, box.right - reach)
+        }
+        return Math.round(overflow)
+    })
+}
+
+// Nothing on the import screen reaches past its right edge, so nothing scrolls sideways.
+export async function expectNoSidewaysScroll(page: Page): Promise<void> {
+    await expect.poll(() => sidewaysOverflow(page)).toBe(0)
+}
+
 // The step the step row marks as current.
 export async function expectCurrentStep(page: Page, label: string): Promise<void> {
     const current = page.getByTestId('qbo-import-steps').locator('[aria-current="step"]')

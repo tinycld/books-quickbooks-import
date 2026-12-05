@@ -1,11 +1,11 @@
 ---
 title: Import from QuickBooks
-summary: Move a company from QuickBooks Online into Books in one run - the chart of accounts, customers, vendors, products and services, inventory, opening balances and open purchase orders.
-tags: [quickbooks, import, cutover, opening balances, chart of accounts, customers, vendors, products, inventory, purchase orders]
+summary: Move a company from QuickBooks Online into Books in one run - the chart of accounts, customers, vendors, products and services, inventory, opening balances and open purchase orders, with or without the history before the starting date.
+tags: [quickbooks, import, cutover, full history, history, journal, opening balances, chart of accounts, customers, vendors, products, inventory, purchase orders, open invoices, unpaid bills]
 order: 1
 ---
 
-To move a company from QuickBooks Online into Books, export its lists and reports from QuickBooks Online, then give the files to the import in Books. The import brings the lists, the inventory, the opening balances as of a starting date and the open purchase orders in one run.
+To move a company from QuickBooks Online into Books, export its lists and reports from QuickBooks Online, then give the files to the import in Books. The import brings the lists, the inventory, the opening balances as of a starting date and the open purchase orders in one run. With **Include history** on, it brings every transaction before the starting date too.
 
 Only a Books admin can import. To open the import, open Books and select **Import from QuickBooks** in the sidebar.
 
@@ -14,6 +14,15 @@ Only a Books admin can import. To open the import, open Books and select **Impor
 Choose the **starting date**: the last day that you keep in QuickBooks. The balances and the stock come in as of the end of that day. Run each report below to that day, as its section says.
 
 Every file is optional. The import uses the files you give it. A row that needs a record of a file you did not give uses the record in Books, or it is an error that names what is missing.
+
+## Include history: on or off
+
+The Files step has the **Include history** switch. It is off at first.
+
+- **Off** starts Books on the starting date. The balances come from the Trial Balance, and Books has no transactions before that date.
+- **On** brings every QuickBooks transaction through the starting date as a posted journal entry, the stock with its history, and the open invoices and unpaid bills as documents. It needs the Journal report, and Books must have no opening balances yet.
+
+The Files step shows the two choices side by side. For the full comparison, the rules of the history and the clearing accounts, see [Include history: on or off](help://books-quickbooks-import:include-history).
 
 ## Export the files from QuickBooks Online
 
@@ -41,11 +50,15 @@ Go to **Sales → Products & services** and select **Export table**. QuickBooks 
 
 Run the **Inventory Valuation Summary** report as of the starting date, then select **Export to Excel** or **Export as CSV**. The import takes the opening quantity and the opening value of each Inventory item from this file. Without it, an Inventory item gets the quantity on hand of the products file at its purchase cost.
 
+With Include history on, the history brings the stock, and each row of this file is skipped.
+
 This report exists only when inventory tracking is on (**Settings → Account and settings → Sales → Track inventory quantity on hand**). A company without inventory tracking skips this file.
 
 ### Opening balances
 
 Run the **Trial Balance** report with **Report period** set to **Custom**, from the first day of the fiscal year to the starting date, and the **Accrual** method. Then export it to Excel or as CSV. With a shorter period, the income and expense rows hold only part of the year. The asset, liability and equity rows become one opening balance entry dated the starting date. The income and expense rows of this fiscal year become one journal entry with the memo "QuickBooks import: income and expenses through" and the date.
+
+With Include history on, the Trial Balance is a check only. The import writes no opening balance entry and no income and expenses entry. For each asset and liability account, the history must give the amount of the Trial Balance; a difference is an error of that row.
 
 ### Open purchase orders
 
@@ -53,12 +66,29 @@ Run the **Open Purchase Order Detail** report with a period that holds every ope
 
 This report exists only when purchase orders are on (**Settings → Account and settings → Expenses → Use purchase orders**). A company without purchase orders skips this file.
 
+### History
+
+Only with **Include history** on. Run the **Journal** report with **Report period** set to **All Dates**, then export it. Each QuickBooks transaction dated on or before the starting date becomes one posted journal entry, with the QuickBooks type, number, name and memo. A later transaction is skipped. With Include history on, this file is required.
+
+### Inventory history
+
+Only with **Include history** on. Run the **Inventory Valuation Detail** report with **Report period** set to **All Dates**, then export it. Each stock movement becomes an inventory adjustment at the quantity and the value of QuickBooks. Without this file, the Inventory items come in without stock.
+
+### Open invoices
+
+Only with **Include history** on. Run the **Open Invoices** report as of the starting date, then export it. Each open invoice becomes a Books invoice for its open balance, which you can collect.
+
+### Unpaid bills
+
+Only with **Include history** on. Run the **Unpaid Bills** report with **Report period** set to **All Dates**, then export it. Each unpaid bill becomes a Books bill for its open balance, which you can pay.
+
 ## Step 1: Files
 
 1. Type the **Starting date**. When the date is empty, the Trial Balance file fills it with the date of the report.
-2. Select **Choose files** and choose all your files at once. On the web you can also drop the files onto the upload area.
-3. The import recognises each file by its column headings and shows it in the block of its kind, with its row count. A file that it does not recognise shows under **Not recognised**: use its **Use as** picker to give it a kind. A file over 10 MB, a file with more than 20 000 rows, a file that is not CSV, `.xlsx` or `.xls`, and a file that cannot be read are refused, with the reason. An `.xls` file with a password, or one from Excel 4.0 or older, is refused too: remove the password, or save the file as `.xlsx`, then add it again.
-4. Select **Continue** (⌘↵).
+2. To bring the history before the starting date, turn on **Include history**. Four more blocks show: History, Inventory history, Open invoices and Unpaid bills. The text under the switch compares the two choices; its help icon opens the full text.
+3. Select **Choose files** and choose all your files at once. On the web you can also drop the files onto the upload area.
+4. The import recognises each file by its column headings and shows it in the block of its kind, with its row count. A file that it does not recognise shows under **Not recognised**: use its **Use as** picker to give it a kind. A file over 10 MB, a file with more than 20 000 rows, a file that is not CSV, `.xlsx` or `.xls`, and a file that cannot be read are refused, with the reason. An `.xls` file with a password, or one from Excel 4.0 or older, is refused too: remove the password, or save the file as `.xlsx`, then add it again.
+5. Select **Continue** (⌘↵).
 
 ## Step 2: Map columns
 
@@ -78,11 +108,15 @@ Use the chips over the list to show All, Ready, Skipped or Error rows. The **Not
 
 With a Trial Balance file, the switch **Bring this fiscal year's income and expenses** is on at first. Turn it off to leave the income and expense rows out.
 
+With **Include history** on, the review has a tab for each history file too. One transaction of the Journal is one row. When there is no Journal file, the Notes say so, and nothing of the history is imported. With Include history off, each row of a history file is skipped.
+
 To change a column, select **Back**. When the rows are right, select **Import N records** (⌘↵). When no row is Ready, the button is off, and the step says "Nothing to import: every row exists already or has an error."
 
 ## Step 4: Import
 
 The import writes the Ready rows in this order: accounts, customers, vendors, products and services, opening balances, income and expenses, purchase orders. Each kind shows how many of its records are written. Keep the screen open until the import is finished.
+
+With Include history on, the import writes the accounts, the customers, the vendors, the products and services and the clearing accounts first. Then it writes the journal entries, the inventory adjustments, the invoices and the bills, day by day.
 
 When the import is finished, each kind shows how many records were imported and how many were skipped. Select **Open Books** to see them, or **Import more files** to start again with an empty Files step.
 
@@ -90,16 +124,17 @@ When Books refuses a record, the import stops and shows the row, its name, the r
 
 ## What is not imported
 
-- Open balances of customers and vendors. Accounts receivable and Accounts payable come in as one total each, in the opening balance entry.
+- Open balances of customers and vendors, with Include history off. Accounts receivable and Accounts payable come in as one total each, in the opening balance entry. With Include history on, the open invoices and the unpaid bills come in as documents.
 - Bundles. QuickBooks does not export the parts of a bundle, so a bundle row is skipped: create the bundle in Books.
-- History before the starting date: invoices, bills, payments and other transactions. The opening balances hold their totals.
+- History before the starting date, with Include history off: invoices, bills, payments and other transactions. The opening balances hold their totals.
+- Documents of the history, with Include history on: closed invoices and bills, payments, credit memos, vendor credits and sales receipts come in as journal entries, not as documents. Closed purchase orders do not come in.
 - Changes to records that exist. An account, customer, vendor or product that Books has already is never changed.
 - Opening balances, when Books has an opening balance entry already. To replace it, use the Books Opening balances screen.
 - Opening stock, when Books has an opening balance entry already: the items get no opening stock. The Inventory value rows of items that are not in Books yet are errors, and those items come in without stock. Import the inventory in the same run as the Trial Balance.
 
 ## Run the import again
 
-You can run the import again with the same files: rows that exist are skipped, so a second run imports only what the first run did not. After a run that stopped, fix the file and import again; the records of the first run are not written twice.
+You can run the import again with the same files: rows that exist are skipped, so a second run imports only what the first run did not. After a run that stopped, fix the file and import again; the records of the first run are not written twice. With Include history on, a journal entry, an adjustment, an invoice or a bill that an earlier run posted is skipped too. When an earlier run left a journal entry, an adjustment, an invoice or a bill as a draft, the draft is posted. When a journal entry of an earlier run must now carry an open invoice, an unpaid bill or a stock move that it did not carry, the row is an Error: void the entry (or delete the draft) in Books, then import again. A draft that carries an open invoice, an unpaid bill or a stock move that the file no longer has is an Error too: delete the draft in Books, then import again.
 
 ## From the command line
 
