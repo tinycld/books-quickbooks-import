@@ -937,14 +937,20 @@ func (h *historyStock) finish(r *run) {
 	var unshown []string
 	sums := map[string]int64{}
 	for _, k := range h.keys {
-		if k.outside || k.problem != "" {
+		if k.outside {
 			continue
 		}
+		// A key that matched keeps its unshown lines also when a later rule
+		// makes it an Error: spec 7.8 has a note for each such item, so the
+		// user learns of it before the transaction comes in.
 		for _, line := range k.unshown {
 			if _, known := sums[line.item]; !known {
 				unshown = append(unshown, line.item)
 			}
 			sums[line.item] += line.cents
+		}
+		if k.problem != "" {
+			continue
 		}
 		for i, part := range k.parts {
 			if part.exists {
@@ -959,8 +965,6 @@ func (h *historyStock) finish(r *run) {
 			r.docs = append(r.docs, r.adjustmentDoc(k, i))
 		}
 	}
-	// Only a key that is matched in the end leaves its lines on the account:
-	// the lines of a key with an Error are not written.
 	for _, item := range unshown {
 		r.note(fmt.Sprintf(noteInactiveItemF, item, centsText(sums[item])))
 	}

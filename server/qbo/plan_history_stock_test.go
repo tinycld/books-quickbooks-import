@@ -1236,6 +1236,25 @@ func TestInactiveItem_Notes(t *testing.T) {
 	}
 }
 
+// Spec 7.8 has one note for each item that the Detail does not show, also
+// when the key of its lines is an Error after the match (here the close date):
+// the user must learn of the item before the transaction comes in.
+func TestInactiveItem_NotesOfAKeyWithAnError(t *testing.T) {
+	resp := testPlanDH(t, api.Snapshot{CloseDate: "2026-11-05"}, testInactiveCase(t, "", "")...)
+	stock := testKind(t, resp, api.KindInventoryHistory)
+	for _, row := range []int{testInactiveRowOther, testInactiveRowShown, testInactiveRowShownBill} {
+		testStatus(t, stock, row, api.StatusError, fmt.Sprintf(msgClosedF, "2026-11-05"))
+	}
+	for _, note := range []string{
+		fmt.Sprintf(noteInactiveItemF, "Inactive case Hidden", "52.00"),
+		fmt.Sprintf(noteInactiveItemF, "Inactive case Broken", "54.00"),
+	} {
+		if !slices.Contains(resp.Notes, note) {
+			t.Errorf("notes %q, want %q", resp.Notes, note)
+		}
+	}
+}
+
 // journalItemOf takes the name before the descriptions, leaves a shown item
 // out, and names no item when a step finds two.
 func TestInactiveItem_NameBeforeDescription(t *testing.T) {
