@@ -223,17 +223,25 @@ func TestInspect_Golden(t *testing.T) {
 func TestInspect_JournalDates(t *testing.T) {
 	cases := []struct {
 		dir, name, first, last string
+		rows                   int
 	}{
-		{testRealDir, "testdrive-journal.csv", "2026-06-25", "2026-12-03"},
-		{testCasesDir, "case-history-journal.csv", "2026-11-02", "2026-12-05"},
-		{testDesktopCasesDir, testCaseJournal, "2026-03-05", "2026-03-20"},
-		{testRealDir, "testdrive-accounts.csv", "", ""},
+		{testRealDir, "testdrive-journal.csv", "2026-06-25", "2026-12-03", 335},
+		{testCasesDir, "case-history-journal.csv", "2026-11-02", "2026-12-05", 18},
+		{testDesktopCasesDir, testCaseJournal, "2026-03-05", "2026-03-20", 11},
+		// The two halves of case-journal.csv; tests/e2e/desktop-import.spec.ts shows their
+		// days and rows.
+		{testDesktopCasesDir, "case-journal-part-1.csv", "2026-03-05", "2026-03-10", 5},
+		{testDesktopCasesDir, "case-journal-part-2.csv", "2026-03-12", "2026-03-20", 6},
+		{testRealDir, "testdrive-accounts.csv", "", "", 89},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got := Inspect(c.name, fileBytes(t, c.dir, c.name), "")
 			if got.FirstDate != c.first || got.LastDate != c.last {
 				t.Errorf("dates = %q..%q, want %q..%q", got.FirstDate, got.LastDate, c.first, c.last)
+			}
+			if got.RowCount != c.rows {
+				t.Errorf("rows = %d, want %d", got.RowCount, c.rows)
 			}
 		})
 	}

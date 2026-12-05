@@ -1,10 +1,16 @@
-import { KindLists } from '@tinycld/app-generated/books-quickbooks-import-api'
+import {
+    KindHistory,
+    KindLists,
+    SourceDesktop,
+} from '@tinycld/app-generated/books-quickbooks-import-api'
 import { useThemeColor } from '@tinycld/core/lib/use-app-theme'
-import { Check, X } from 'lucide-react-native'
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { listsCountsText, rowsText } from '../lib/file-lines'
 import type { KindDef } from '../lib/kinds'
 import { type ImportFile, useImportStore } from '../stores/import-store'
+import { DesktopJournalNote } from './DesktopJournalNote'
+import { FileLine, RemoveButton, SuccessCheck } from './FileParts'
+import { JournalFileList } from './JournalFileList'
 
 function KindIcon({ kind }: { kind: KindDef }) {
     const color = useThemeColor('muted-foreground')
@@ -13,39 +19,6 @@ function KindIcon({ kind }: { kind: KindDef }) {
         <View className="h-9 w-9 items-center justify-center rounded-lg bg-secondary">
             <Icon size={18} color={color} />
         </View>
-    )
-}
-
-export function RemoveButton({
-    name,
-    testID,
-    onPress,
-}: {
-    name: string
-    testID?: string
-    onPress: () => void
-}) {
-    const color = useThemeColor('muted-foreground')
-    return (
-        <Pressable
-            testID={testID}
-            accessibilityRole="button"
-            accessibilityLabel={`Remove ${name}`}
-            onPress={onPress}
-            className="items-center justify-center rounded-md"
-            style={{ minHeight: 44, minWidth: 44 }}
-        >
-            <X size={16} color={color} />
-        </Pressable>
-    )
-}
-
-function FileLine({ text, tone, testID }: { text: string | null; tone: string; testID?: string }) {
-    if (!text) return null
-    return (
-        <Text testID={testID} className={`text-xs ${tone}`}>
-            {text}
-        </Text>
     )
 }
 
@@ -91,12 +64,6 @@ function FileState({ file }: { file?: ImportFile }) {
     )
 }
 
-function SuccessCheck({ isVisible }: { isVisible: boolean }) {
-    const color = useThemeColor('success')
-    if (!isVisible) return null
-    return <Check size={16} color={color} />
-}
-
 function BlockActions({ kind, file }: { kind: KindDef; file?: ImportFile }) {
     const removeFile = useImportStore(s => s.removeFile)
     if (!file) return null
@@ -113,8 +80,18 @@ function BlockActions({ kind, file }: { kind: KindDef; file?: ImportFile }) {
     )
 }
 
-// One kind of the cutover: its name, the export it comes from, and its file.
-export function KindBlock({ kind, file }: { kind: KindDef; file?: ImportFile }) {
+// The History kind lists each Journal file with its own Remove; every other kind has one file.
+function BlockFiles({ kind, files }: { kind: KindDef; files: ImportFile[] }) {
+    if (kind.id === KindHistory) return <JournalFileList files={files} />
+    return <FileState file={files[0]} />
+}
+
+// One kind of the cutover: its name, the export it comes from, and its files.
+export function KindBlock({ kind, files }: { kind: KindDef; files: ImportFile[] }) {
+    const source = useImportStore(s => s.source)
+    const isHistory = kind.id === KindHistory
+    const singleFile = isHistory ? undefined : files[0]
+    const showsJournalNote = isHistory && source === SourceDesktop
     return (
         <View
             testID={`qbo-kind-${kind.id}`}
@@ -127,10 +104,11 @@ export function KindBlock({ kind, file }: { kind: KindDef; file?: ImportFile }) 
                     <Text className="text-xs text-muted-foreground" numberOfLines={2}>
                         {kind.exportName}
                     </Text>
+                    <DesktopJournalNote isVisible={showsJournalNote} />
                 </View>
-                <FileState file={file} />
+                <BlockFiles kind={kind} files={files} />
             </View>
-            <BlockActions kind={kind} file={file} />
+            <BlockActions kind={kind} file={singleFile} />
         </View>
     )
 }

@@ -70,8 +70,8 @@ function BlockSpacer({ isVisible }: { isVisible: boolean }) {
     return <View className="flex-1 border border-transparent p-3" />
 }
 
-function fileOf(files: ImportFile[], kind: KindDef) {
-    return files.find(file => file.kind === kind.id)
+function filesOf(files: ImportFile[], kind: KindDef) {
+    return files.filter(file => file.kind === kind.id)
 }
 
 // The kinds of the source in its fixed order, then the history kinds and the kinds with a
@@ -87,7 +87,7 @@ function KindBlocks({ columns }: { columns: number }) {
     )
     const rows = inRows(kinds, columns).map(row => {
         const blocks = row.map(kind => (
-            <KindBlock key={kind.id} kind={kind} file={fileOf(files, kind)} />
+            <KindBlock key={kind.id} kind={kind} files={filesOf(files, kind)} />
         ))
         return (
             <View key={row[0].id} className="flex-row gap-3">

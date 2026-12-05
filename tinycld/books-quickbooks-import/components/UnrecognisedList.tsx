@@ -4,7 +4,7 @@ import { Text, View } from 'react-native'
 import { useImportFiles } from '../hooks/useImportFiles'
 import { USE_AS_KINDS } from '../lib/kinds'
 import { type UnrecognisedFile, useImportStore } from '../stores/import-store'
-import { RemoveButton } from './KindBlock'
+import { RemoveButton } from './FileParts'
 
 interface RowProps {
     entry: UnrecognisedFile

@@ -6,6 +6,7 @@ import {
     expectFilesRead,
     expectNoSidewaysScroll,
     filePath,
+    fillHistoryStart,
     openImport,
     sourceRadio,
 } from './qbo-helpers'
@@ -216,6 +217,120 @@ test.describe('desktop-import: the Lists file', () => {
         await counts.scrollIntoViewIfNeeded()
         await expect(counts).toBeInViewport({ ratio: 1 })
         await expect(counts).toHaveText(LISTS_COUNTS)
+        await expectNoSidewaysScroll(page)
+    })
+})
+
+// The two halves of qbd-cases/case-journal.csv, with the days and the rows that the inspect
+// reads (server/qbo TestInspect_JournalDates).
+const JOURNAL_PART_1 = {
+    name: 'case-journal-part-1.csv',
+    first: '2026-03-05',
+    line: '2026-03-05 to 2026-03-10 · 5 rows',
+}
+const JOURNAL_PART_2 = {
+    name: 'case-journal-part-2.csv',
+    last: '2026-03-20',
+    line: '2026-03-12 to 2026-03-20 · 6 rows',
+}
+
+// Spec 9.8 word for word.
+const DESKTOP_JOURNAL_NOTE =
+    'QuickBooks Desktop cuts a report export at 32,768 rows and gives no warning. For a long Journal, export one file for each year and add all the files.'
+
+const DESKTOP_JOURNAL_TOPIC = 'QuickBooks Desktop: a long Journal in more than one file'
+
+async function desktopWithHistory(page: Page): Promise<void> {
+    await openImport(page)
+    await chooseSource(page, 'QuickBooks Desktop')
+    const toggle = page.getByTestId('qbo-include-history')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+}
+
+// Part 2 first, so the order of adding is not the order of the dates.
+async function addJournalHalves(page: Page): Promise<void> {
+    await chooseFiles(page, [JOURNAL_PART_2.name])
+    await expectFilesRead(page, [JOURNAL_PART_2.name])
+    await chooseFiles(page, [JOURNAL_PART_1.name])
+    await expectFilesRead(page, [JOURNAL_PART_1.name])
+}
+
+function historyFile(page: Page, index: number) {
+    return page.getByTestId(`qbo-history-file-${index}`)
+}
+
+test.describe('desktop-import: the Journal files', () => {
+    test('two Journal files show in the History block with their dates and row counts', async ({
+        page,
+    }) => {
+        await desktopWithHistory(page)
+        await addJournalHalves(page)
+        await expect(historyFile(page, 0)).toContainText(JOURNAL_PART_1.name)
+        await expect(historyFile(page, 0)).toContainText(JOURNAL_PART_1.line)
+        await expect(historyFile(page, 1)).toContainText(JOURNAL_PART_2.name)
+        await expect(historyFile(page, 1)).toContainText(JOURNAL_PART_2.line)
+
+        await fillHistoryStart(page, JOURNAL_PART_1.first)
+        await page.getByTestId('qbo-starting-date').fill(JOURNAL_PART_2.last)
+        await page.getByTestId('qbo-import-continue').click()
+        await expectCurrentStep(page, 'Map columns')
+        // The keys are given in the order of adding.
+        await expect(page.getByTestId('qbo-map-history-1')).toContainText(JOURNAL_PART_2.name)
+        await expect(page.getByTestId('qbo-map-history-2')).toContainText(JOURNAL_PART_1.name)
+
+        await page.getByTestId('qbo-import-back').click()
+        await expectCurrentStep(page, 'Files')
+        await page.getByTestId('qbo-history-file-0-remove').click()
+        await expect(historyFile(page, 0)).toContainText(JOURNAL_PART_2.name)
+        await expect(historyFile(page, 1)).toHaveCount(0)
+    })
+
+    test('on a phone the Journal files of the History block fit', async ({ page }) => {
+        await desktopWithHistory(page)
+        await addJournalHalves(page)
+        await page.setViewportSize({ width: 390, height: 844 })
+        for (const index of [0, 1]) {
+            const row = historyFile(page, index)
+            await row.scrollIntoViewIfNeeded()
+            await expect(row).toBeInViewport()
+            const remove = page.getByTestId(`qbo-history-file-${index}-remove`)
+            await expect.poll(() => heightOf(remove)).toBeGreaterThanOrEqual(44)
+        }
+        await expectNoSidewaysScroll(page)
+    })
+
+    test('the Desktop Journal note shows in the History block with Source Desktop', async ({
+        page,
+    }) => {
+        await desktopWithHistory(page)
+        const note = kindBlock(page, 'history').getByTestId('qbo-desktop-journal-note')
+        await expect(note).toContainText(DESKTOP_JOURNAL_NOTE)
+
+        await note
+            .getByTestId('qbo-desktop-journal-help')
+            .getByRole('button', { name: 'Open help' })
+            .click()
+        await expect(page.getByText(DESKTOP_JOURNAL_TOPIC, { exact: true })).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(page.getByText(DESKTOP_JOURNAL_TOPIC, { exact: true })).toBeHidden()
+
+        await chooseSource(page, 'QuickBooks Online')
+        await expect(kindBlock(page, 'history')).toBeVisible()
+        await expect(page.getByTestId('qbo-desktop-journal-note')).toHaveCount(0)
+    })
+
+    test('on a phone the Desktop Journal note shows', async ({ page }) => {
+        await openImport(page)
+        await page.setViewportSize({ width: 390, height: 844 })
+        await chooseSource(page, 'QuickBooks Desktop')
+        const toggle = page.getByTestId('qbo-include-history')
+        await toggle.click()
+        await expect(toggle).toHaveAttribute('aria-checked', 'true')
+        const note = page.getByTestId('qbo-desktop-journal-note')
+        await note.scrollIntoViewIfNeeded()
+        await expect(note).toBeInViewport({ ratio: 1 })
+        await expect(note.getByText(DESKTOP_JOURNAL_NOTE, { exact: true })).toBeVisible()
         await expectNoSidewaysScroll(page)
     })
 })
