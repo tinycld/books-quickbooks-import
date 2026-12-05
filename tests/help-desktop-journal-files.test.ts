@@ -33,10 +33,15 @@ const KEY_MANY_CORRECTION =
     'Give the transactions a number (Num) in QuickBooks, then export the Journal and the report again.'
 // The no-fit Error with the help's placeholder words in place of each %s, in order.
 const KEY_NONE_WORDS = ['<type> <num> · <name>', '<date>', 'Accounts receivable', '<open balance>']
-const KEY_NONE_SENTENCE = goConstText('server/qbo/plan_history_open.go', 'msgOpenKeyNoneF').replace(
-    /%s/g,
-    () => KEY_NONE_WORDS.shift() ?? '%s'
-)
+const KEY_NONE = goConstText('server/qbo/plan_history_open.go', 'msgOpenKeyNoneF')
+const KEY_NONE_FILLED = fillInOrder(KEY_NONE, KEY_NONE_WORDS)
+const KEY_NONE_PAYABLE_NOTE = '(or the Accounts payable amount, for a bill)'
+
+// Fills each %s of a Go text with the next word; leaves the words list as it is.
+function fillInOrder(template: string, words: string[]) {
+    let next = 0
+    return template.replace(/%s/g, () => words[next++] ?? '%s')
+}
 // The section on transactions with no number, up to the next section.
 const noNumber = said.split('## Transactions with no number')[1]?.split('\n## ')[0] ?? ''
 // The screen's text.
@@ -127,8 +132,10 @@ describe('help/desktop-journal-files.md', () => {
     })
 
     it('the section on transactions with no number quotes the no-fit text of the Go source', () => {
-        expect(KEY_NONE_SENTENCE).not.toContain('%s')
-        expect(noNumber).toContain(KEY_NONE_SENTENCE)
+        expect(KEY_NONE.match(/%s/g)).toHaveLength(KEY_NONE_WORDS.length)
+        expect(KEY_NONE_FILLED).not.toContain('%s')
+        expect(noNumber).toContain(KEY_NONE_FILLED)
+        expect(noNumber).toContain(KEY_NONE_PAYABLE_NOTE)
     })
 
     it('links the import topic', () => {
