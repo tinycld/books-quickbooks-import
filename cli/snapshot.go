@@ -18,7 +18,16 @@ const (
 	// the marker of the tail ("[QB "). The journal entries are manual ones.
 	historyRecordsFilter = "status != 'void' && memo ~ '" + api.MemoHistoryMarker + "'"
 	historyEntriesFilter = "origin = 'manual' && " + historyRecordsFilter
+	// The lines with a party of the history entries: the import puts a party
+	// only on A/R and A/P lines, and a line that settles needs one.
+	historyLinesFilter = "(customer != '' || vendor != '') && entry.origin = 'manual' && entry.status != 'void' && entry.memo ~ '" + api.MemoHistoryMarker + "'"
+	// The posted entries that reverse a history entry.
+	historyReversedFilter = "status = 'posted' && reverses != '' && reverses.origin = 'manual' && reverses.status != 'void' && reverses.memo ~ '" + api.MemoHistoryMarker + "'"
 )
+
+type snapshotReversal struct {
+	Reverses string `json:"reverses"`
+}
 
 type snapshotSettings struct {
 	CloseDate     string `json:"close_date"`
@@ -38,7 +47,8 @@ type snapshotEntry struct {
 // The income and expenses entry is the one whose memo names date exactly: an
 // entry of another starting date is not this run's. With history, the
 // snapshot holds the entries, adjustments, invoices and bills of an earlier
-// full history too; a cutover does not read them.
+// full history too, with the party lines of its entries and the ids of its
+// entries that a posted entry reverses; a cutover does not read them.
 func loadSnapshot(ctx context.Context, c *client.Client, date string, history bool) (api.Snapshot, error) {
 	snap := api.Snapshot{}
 	var err error
@@ -93,6 +103,8 @@ func loadSnapshot(ctx context.Context, c *client.Client, date string, history bo
 	snap.HistoryAdjustments = []api.HistoryEntryRef{}
 	snap.HistoryInvoices = []api.HistoryEntryRef{}
 	snap.HistoryBills = []api.HistoryEntryRef{}
+	snap.HistoryLines = []api.HistoryLineRef{}
+	snap.HistoryReversed = []string{}
 	if !history {
 		return snap, nil
 	}
@@ -114,5 +126,31 @@ func loadSnapshot(ctx context.Context, c *client.Client, date string, history bo
 			*list = []api.HistoryEntryRef{}
 		}
 	}
+	if snap.HistoryLines, err = client.ListAll[api.HistoryLineRef](ctx, c, "books_journal_lines", historyLinesFilter, ""); err != nil {
+		return snap, err
+	}
+	if snap.HistoryLines == nil {
+		snap.HistoryLines = []api.HistoryLineRef{}
+	}
+	reversals, err := client.ListAll[snapshotReversal](ctx, c, "books_journal_entries", historyReversedFilter, "")
+	if err != nil {
+		return snap, err
+	}
+	snap.HistoryReversed = reversedIDs(reversals)
 	return snap, nil
+}
+
+// reversedIDs are the reversed entries of the reversals, each one time, in
+// the order of the rows. Two reversals of one entry give its id once.
+func reversedIDs(reversals []snapshotReversal) []string {
+	ids := []string{}
+	seen := map[string]bool{}
+	for _, reversal := range reversals {
+		if reversal.Reverses == "" || seen[reversal.Reverses] {
+			continue
+		}
+		seen[reversal.Reverses] = true
+		ids = append(ids, reversal.Reverses)
+	}
+	return ids
 }

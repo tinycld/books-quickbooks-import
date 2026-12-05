@@ -53,7 +53,7 @@ func TestCaseHistory_Plan(t *testing.T) {
 		{api.KindCustomers, 1, 0, 0},
 		{api.KindVendors, 1, 0, 0},
 		{api.KindProducts, 1, 0, 0},
-		{api.KindHistory, 4, 1, 0},
+		{api.KindHistory, 8, 1, 0},
 		{api.KindInventoryHistory, 1, 0, 0},
 		{api.KindOpenInvoices, 1, 0, 0},
 		{api.KindUnpaidBills, 1, 0, 0},
@@ -71,7 +71,7 @@ func TestCaseHistory_Plan(t *testing.T) {
 	}
 }
 
-// One record of each document kind is created, and four journal entries.
+// One record of each document kind is created, and eight journal entries.
 func TestCaseHistory_Creates(t *testing.T) {
 	resp := testPlanHistory(t, api.Snapshot{}, testCaseHistorySet(t)...)
 	creates := map[string]int{}
@@ -84,15 +84,15 @@ func TestCaseHistory_Creates(t *testing.T) {
 	}
 	// Ten accounts: the seven of the file and the three clearing accounts (the
 	// inventory, invoice and bill records each name one). Two products: the
-	// Pump and "QuickBooks open balance". Four entries (9001 to 9004; 9005 is
-	// after the starting date) of two lines each.
+	// Pump and "QuickBooks open balance". Eight entries (9001 to 9004 and 9006
+	// to 9009; 9005 is after the starting date) of two lines each.
 	want := map[string]int{
 		"books_accounts":                   10,
 		"books_customers":                  1,
 		"books_vendors":                    1,
 		"books_products":                   2,
-		"books_journal_entries":            4,
-		"books_journal_lines":              8,
+		"books_journal_entries":            8,
+		"books_journal_lines":              16,
 		"books_inventory_adjustments":      1,
 		"books_inventory_adjustment_lines": 1,
 		"books_invoices":                   1,
@@ -102,5 +102,68 @@ func TestCaseHistory_Creates(t *testing.T) {
 	}
 	if !maps.Equal(creates, want) {
 		t.Errorf("creates by collection = %v, want %v", creates, want)
+	}
+}
+
+func historyCaseText(b map[string]any, key string) string {
+	s, _ := b[key].(string)
+	return s
+}
+
+func historyCaseAmount(b map[string]any, key string) float64 {
+	n, _ := b[key].(float64)
+	return n
+}
+
+// The two pairs of the set are invoice 9103 and its payment (17500) and bill
+// 9008 and its payment (6000). Invoice 9101 and bill 9004 are open, so their
+// lines go to the clearing account and settle nothing.
+func TestCaseHistory_EachPaymentSettlesItsInvoiceOrBill(t *testing.T) {
+	resp := testPlanHistory(t, api.Snapshot{}, testCaseHistorySet(t)...)
+	lines := testLineWrites(t, resp)
+	var settling []int
+	for i, l := range lines {
+		if historyCaseText(l, "settles") != "" {
+			settling = append(settling, i)
+		}
+	}
+	if len(lines) != 16 || len(settling) != 2 {
+		t.Fatalf("%d lines, %d with settles; want 16 and 2\nlines: %v", len(lines), len(settling), lines)
+	}
+	wants := []struct {
+		party, side, target string
+		amount              float64
+	}{
+		{"customer", "credit", "debit", 17500},
+		{"vendor", "debit", "credit", 6000},
+	}
+	for _, w := range wants {
+		var found bool
+		for _, i := range settling {
+			s := lines[i]
+			if historyCaseText(s, w.party) == "" || historyCaseAmount(s, w.side) != w.amount {
+				continue
+			}
+			found = true
+			var target map[string]any
+			for _, earlier := range lines[:i] {
+				if earlier["id"] == s["settles"] {
+					target = earlier
+				}
+			}
+			if target == nil {
+				t.Errorf("%s line settles %v, which is no earlier line write", w.party, s["settles"])
+				continue
+			}
+			if historyCaseAmount(target, w.target) != w.amount ||
+				historyCaseText(target, "account") != historyCaseText(s, "account") ||
+				historyCaseText(target, w.party) != historyCaseText(s, w.party) {
+				t.Errorf("%s line %v settles %v; want a %s line of %v with the same account and %s",
+					w.party, s, target, w.target, w.amount, w.party)
+			}
+		}
+		if !found {
+			t.Errorf("no %s line of %v with %s settles\nlines: %v", w.party, w.amount, w.side, lines)
+		}
 	}
 }

@@ -157,6 +157,12 @@ describe('help/import-from-quickbooks.md', () => {
         expect(said).toContain('(help://books-quickbooks-import:include-history)')
     })
 
+    it('says a payment line of the history settles the line it pays, with a link to the full text', () => {
+        const history = plainText(/^History$/)
+        expect(history).toMatch(/settles the invoice or bill line that it pays/)
+        expect(history).toContain('(help://books-quickbooks-import:include-history)')
+    })
+
     it('says how to run each history report, and that they need Include history', () => {
         for (const kind of [/^History$/, /^Inventory history$/, /^Unpaid bills$/]) {
             expect(plainText(kind), String(kind)).toMatch(/All Dates/)

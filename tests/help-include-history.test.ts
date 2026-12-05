@@ -63,14 +63,38 @@ describe('help/include-history.md', () => {
         expect(said).toMatch(/Closed purchase orders do not come in/)
     })
 
-    // A journal entry line on Accounts receivable or payable is its own open
-    // item in Books, so a paid invoice and its payment never settle.
-    it('says what the aging reports and statements show, and what to collect and pay', () => {
+    describe('"More about On"', () => {
         const more = said.match(/^## More about On$([\s\S]*?)^## /m)?.[1] ?? ''
-        expect(more).toMatch(/A\/R Aging.*A\/P Aging.*Open items statement/is)
-        expect(more).toMatch(/paid invoice and its payment/i)
-        expect(more).toMatch(/balances and the totals are correct/i)
-        expect(more).toMatch(/open invoices and unpaid bills.*collect and pay/is)
+
+        it('no longer says that a paid invoice and its payment both show', () => {
+            expect(more).not.toBe('')
+            expect(more).not.toMatch(/its own item/)
+            expect(more).not.toMatch(/both show/)
+            expect(more).not.toMatch(/balances and the totals are correct/)
+        })
+
+        it('says a payment settles the invoice or bill it pays, and what the aging reports and the statement show', () => {
+            expect(more).toMatch(/settles the invoice or bill that it pays/)
+            expect(more).toMatch(/A\/R Aging.*A\/P Aging.*Open items statement/is)
+            expect(more).toContain('These show only what is still open.')
+        })
+
+        it('says how the import pairs the lines', () => {
+            expect(more).toMatch(/each customer and of each vendor/)
+            expect(more).toMatch(/same open amount[\s\S]*oldest invoices or bills first/)
+            expect(more).toContain('one line for each invoice')
+        })
+
+        it('says the pairs can differ from QuickBooks and the totals do not', () => {
+            expect(more).toMatch(/pairs can differ from QuickBooks/)
+            expect(more).toMatch(/every total are the same as in QuickBooks/)
+        })
+
+        it('says what stays open, what an error does, and the void rule', () => {
+            expect(more).toMatch(/stays an open item/)
+            expect(more).toContain('This transaction pays or credits …, which has an error.')
+            expect(more).toMatch(/cannot void a journal entry of the history/)
+        })
     })
 
     it('names the clearing accounts and the product, and says to leave them', () => {

@@ -31,7 +31,12 @@ Choose Off for a clean start. Choose On to keep the full ledger and to continue 
 - With On, the Journal report is required. The other three reports are optional. Without the Inventory Valuation Detail report, the Inventory items come in without stock. Without Open Invoices and Unpaid Bills, the open amounts stay in Accounts receivable and Accounts payable through the journal entries, and there are no documents.
 - Invoices and bills that are closed in QuickBooks, payments, credit memos and vendor credits are journal entries, not documents. You cannot open, print or send them again from Books.
 - A part-paid invoice or bill comes in as a document for its open balance only. The paid part is in its journal entry.
-- The A/R Aging and A/P Aging reports and the Open items statement show each line of the history on Accounts receivable or Accounts payable as its own item. Thus a paid invoice and its payment both show, though together they come to 0. The balances and the totals are correct. To know what to collect and pay, use the imported open invoices and unpaid bills.
+- A payment or credit of the history settles the invoice or bill that it pays: its line on Accounts receivable or Accounts payable names the line of the invoice or bill. Thus a paid invoice or bill and its payment do not show in the A/R Aging and A/P Aging reports and in the Open items statement. These show only what is still open.
+- The import pairs the lines of each customer and of each vendor. A payment or credit first takes the oldest invoice or bill with the same open amount. When there is none, it takes the oldest invoices or bills first. A payment that pays more than one invoice comes in as one line for each invoice.
+- The Journal report does not say which invoice a payment paid. Thus the pairs can differ from QuickBooks when QuickBooks applied a payment to another invoice of the same customer. The open amounts of each customer and vendor and every total are the same as in QuickBooks.
+- A payment or credit that pays nothing in the files stays an open item, for example a payment that is not applied in QuickBooks.
+- When a transaction has an error on the Review step, each transaction that pays or credits it has the error "This transaction pays or credits …, which has an error." Correct the first error and import again: both then come in together.
+- In Books, you cannot void a journal entry of the history while a line of another entry settles one of its lines. Books names the entry to void first.
 - Open purchase orders come in with both choices. Closed purchase orders do not come in.
 - Only transactions dated on or before the starting date come in. A later transaction of a file is skipped.
 
