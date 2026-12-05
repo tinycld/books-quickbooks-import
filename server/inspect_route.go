@@ -5,7 +5,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"tinycld.org/packages/books-quickbooks-import/api"
 	"tinycld.org/packages/books-quickbooks-import/qbo"
