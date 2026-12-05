@@ -1,4 +1,13 @@
-import { SourceDesktop, SourceOnline } from '@tinycld/app-generated/books-quickbooks-import-api'
+import {
+    KindAccountsExport,
+    KindHistoryExport,
+    KindInventoryHistoryExport,
+    KindListsExport,
+    KindOpenInvoicesExport,
+    KindUnpaidBillsExport,
+    SourceDesktop,
+    SourceOnline,
+} from '@tinycld/app-generated/books-quickbooks-import-api'
 import { describe, expect, it } from 'vitest'
 import {
     ALL_KINDS,
@@ -11,14 +20,11 @@ import {
     USE_AS_KINDS,
 } from '../tinycld/books-quickbooks-import/lib/kinds'
 
-const LISTS_EXPORT = 'File → Utilities → Export → Lists to IIF Files'
-
-const ACCOUNTS_EXPORT = 'Account List report'
-
 const DESKTOP_IDS = ['lists', 'inventory', 'balances', 'purchase-orders']
 
+// The brief asserts these four Desktop texts word for word, so they stay literal.
 const DESKTOP_EXPORTS = [
-    LISTS_EXPORT,
+    'File → Utilities → Export → Lists to IIF Files',
     'Inventory Valuation Summary report, as of the starting date',
     'Trial Balance report, as of the starting date, accrual basis',
     'Open Purchase Orders Detail report, all dates',
@@ -50,10 +56,10 @@ describe('kinds', () => {
 
     it('names the QuickBooks Online export of each history kind', () => {
         expect(HISTORY_KINDS.map(kind => kind.exportName)).toEqual([
-            'Journal report, All Dates',
-            'Inventory Valuation Detail report, All Dates',
-            'A/R Aging Detail report, as of the starting date',
-            'A/P Aging Detail report, as of the starting date',
+            KindHistoryExport,
+            KindInventoryHistoryExport,
+            KindOpenInvoicesExport,
+            KindUnpaidBillsExport,
         ])
     })
 
@@ -117,11 +123,11 @@ describe('kinds', () => {
     it('keeps a kind that holds a file in the other source', () => {
         const desktop = shownKinds(SourceDesktop, false, ['accounts', 'open-invoices'])
         expect(desktop.map(kind => kind.id)).toEqual([...DESKTOP_IDS, 'open-invoices', 'accounts'])
-        expect(desktop.find(kind => kind.id === 'accounts')?.exportName).toBe(ACCOUNTS_EXPORT)
+        expect(desktop.find(kind => kind.id === 'accounts')?.exportName).toBe(KindAccountsExport)
 
         const online = shownKinds(SourceOnline, false, ['lists'])
         expect(online.map(kind => kind.id)).toEqual([...CUTOVER_IDS, 'lists'])
-        expect(online.at(-1)?.exportName).toBe(LISTS_EXPORT)
+        expect(online.at(-1)?.exportName).toBe(KindListsExport)
     })
 
     // An IIF file is always read as lists, so no CSV is "used as" lists.
