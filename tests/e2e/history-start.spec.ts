@@ -135,8 +135,8 @@ test.describe('history-start: the field', () => {
         await continueToReview(page)
 
         await page.getByTestId('qbo-review-tab-history').click()
-        // The history tab's list is the table (wide) or the cards (phone); the other tabs'
-        // rows are not mounted, but scoping keeps stock rows out of this count.
+        // The history tab's list is the table (wide) or the cards (phone); the count reads
+        // this list only, so it does not depend on which rows the Review step mounts elsewhere.
         const list = page.locator(
             '[data-testid="qbo-review-table"], [data-testid="qbo-review-cards"]'
         )
