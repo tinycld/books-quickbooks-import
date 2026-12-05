@@ -53,10 +53,13 @@ function isDateFormat(value: string | undefined): boolean {
 // Each required field of each file needs a column, and a kind with a date field needs
 // one of the three date formats; the message names the file and field.
 function schemaOf(files: ImportFile[]): z.ZodType<MapValues, MapValues> {
+    const filesOfKind = new Map<ImportFile['kind'], number>()
+    for (const file of files) {
+        filesOfKind.set(file.kind, (filesOfKind.get(file.kind) ?? 0) + 1)
+    }
     return z.record(z.string(), kindMappingSchema).superRefine((values, ctx) => {
         for (const file of files) {
-            const sameKind = files.filter(other => other.kind === file.kind).length
-            const label = fileLabel(file.kind, file.picked.name, sameKind)
+            const label = fileLabel(file.kind, file.picked.name, filesOfKind.get(file.kind) ?? 1)
             const hasDate = file.inspect.fields.some(field => field.is_date)
             if (hasDate && !isDateFormat(values[file.key]?.dateFormat)) {
                 ctx.addIssue({

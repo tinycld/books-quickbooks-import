@@ -8,7 +8,7 @@ import { CONTINUE_SHORTCUT } from './FilesStep'
 import { FrameFooter, useImportLayout } from './ImportFrame'
 import { KindMapCard } from './KindMapCard'
 
-// The columns of each file that has no problem, one card for each kind.
+// The columns of each file that has no problem, one card for each file.
 export function MapStep({ scopeOwner }: { scopeOwner: ScopeOwner }) {
     const { isStacked } = useImportLayout()
     const { control, errors, isSubmitted, files, openKeys, toggle, onContinue, onBack } =

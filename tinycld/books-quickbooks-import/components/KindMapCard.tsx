@@ -104,7 +104,7 @@ function MapBody({ file, control, isOpen, isStacked }: Omit<CardProps, 'onToggle
     )
 }
 
-// One kind's mapping: folded to a summary line, or open to a row for each field.
+// One file's mapping: folded to a summary line, or open to a row for each field.
 export function KindMapCard({ file, control, isOpen, onToggle, isStacked }: CardProps) {
     const muted = useThemeColor('muted-foreground')
     const mapping = useWatch({ control, name: `${file.key}.mapping` })
